@@ -660,11 +660,16 @@ final class GameScene: SKScene {
                            def: c, dmg: c.dmg, rate: c.rate, range: c.range)
             e.stun = deployDelay
             let art = Art.unit(c, team: team)
-            if (c.id == "medusa" || c.id == "riccio") && team == 1 { art.alpha = 0.12 }   // la medusa nemica è quasi invisibile
+            if (c.behavior == "medusa" || c.behavior == "riccio") && team == 1 { art.alpha = 0.12 }   // la medusa nemica è quasi invisibile
             e.node.addChild(art)
             e.art = art
             e.walkFrames = Sprites.walkFrames(c.id)
             e.dirFrames = Sprites.dirFrames(c.id)
+            if e.walkFrames.isEmpty && e.dirFrames.isEmpty && !c.base.isEmpty && Sprites.external("unit_" + c.id) == nil {
+                // carta nuova senza disegno: usa le animazioni della carta di base
+                e.walkFrames = Sprites.walkFrames(c.base)
+                e.dirFrames = Sprites.dirFrames(c.base)
+            }
             if !e.dirFrames.isEmpty, let sp = Art.sprite(of: art) {
                 // le tue truppe salgono (di schiena), quelle nemiche scendono (di fronte)
                 e.dir = team == 0 ? "back" : "front"
@@ -695,7 +700,7 @@ final class GameScene: SKScene {
                     SKAction.run { sp.run(SKAction.repeatForever(SKAction.sequence([
                         SKAction.scaleY(to: 1.05, duration: 0.55), SKAction.scaleY(to: 1.0, duration: 0.55)])), withKey: "breath") }]))
             }
-            if !c.isBuilding || c.id == "cabina" || c.id == "faro" || c.id == "dj" {
+            if !c.isBuilding || c.behavior == "cabina" || c.behavior == "faro" || c.behavior == "dj" {
                 let ring = SKShapeNode(circleOfRadius: c.radius + 6)
                 ring.strokeColor = teamColors[team]
                 ring.lineWidth = 2.5
@@ -784,7 +789,7 @@ final class GameScene: SKScene {
     // MARK: - Incantesimi
 
     func castSpell(_ c: CardDef, team: Int, at p: CGPoint) {
-        switch c.id {
+        switch c.behavior {
         case "pallone": castBall(c, team: team, at: p)
         case "temporale": castStorm(c, team: team, at: p)
         case "crema": castHeal(c, team: team, at: p)
@@ -1138,10 +1143,10 @@ final class GameScene: SKScene {
         }
 
         // abilità speciali
-        switch e.id {
+        switch e.beh {
         case "medusa", "riccio":
-            let trigger: CGFloat = e.id == "medusa" ? 22 : 18
-            let blast: CGFloat = e.id == "medusa" ? 55 : 35
+            let trigger: CGFloat = e.beh == "medusa" ? 22 : 18
+            let blast: CGFloat = e.beh == "medusa" ? 55 : 35
             let victims = entities.filter { $0.team != e.team && !$0.dead && !$0.flying && !$0.isStructure && dist($0.pos, e.pos) < trigger + $0.radius }
             if !victims.isEmpty {
                 for v in entities where v.team != e.team && !v.dead && !v.flying && dist(v.pos, e.pos) < blast + v.radius {
@@ -1196,7 +1201,7 @@ final class GameScene: SKScene {
                 }
                 return
             }
-            if e.id == "dj" { return }
+            if e.beh == "dj" { return }
         }
 
         guard let t = findTarget(e) else { return }
@@ -1220,7 +1225,7 @@ final class GameScene: SKScene {
         for e in entities where e.team != u.team && !e.dead {
             if e.flying && !u.canHitAir { continue }
             if u.buildingsOnly && !e.isStructure { continue }
-            if e.id == "medusa" || e.id == "riccio" { continue }   // le trappole non si vedono
+            if e.beh == "medusa" || e.beh == "riccio" { continue }   // le trappole non si vedono
             let d = dist(u.pos, e.pos) - e.radius - u.radius
             if u.isStructure {
                 if d > u.range { continue }
@@ -1295,7 +1300,7 @@ final class GameScene: SKScene {
         if e.isTower { return 1 }
         if e.buff > 0 { return 1.4 }
         if e.frenzy > 0 { return 2 }
-        for o in entities where !o.dead && o.id == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
+        for o in entities where !o.dead && o.beh == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
             return 1.35
         }
         return 1
@@ -1303,18 +1308,18 @@ final class GameScene: SKScene {
 
     func speedFactor(_ e: Entity) -> CGFloat {
         var f: CGFloat = e.buff > 0 ? 1.4 : 1
-        for o in entities where !o.dead && o.id == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
+        for o in entities where !o.dead && o.beh == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
             f *= 1.25
             break
         }
         if e.slow > 0 { f *= 0.6 }
         if !e.flying {
-            for o in entities where !o.dead && o.id == "nonna" && o.team != e.team && dist(o.pos, e.pos) < 50 {
+            for o in entities where !o.dead && o.beh == "nonna" && o.team != e.team && dist(o.pos, e.pos) < 50 {
                 f *= 0.6
                 break
             }
         }
-        for o in entities where !o.dead && o.id == "animatore" && o.team == e.team && o !== e && dist(o.pos, e.pos) < 55 {
+        for o in entities where !o.dead && o.beh == "animatore" && o.team == e.team && o !== e && dist(o.pos, e.pos) < 55 {
             f *= 1.3
             break
         }
@@ -1338,7 +1343,7 @@ final class GameScene: SKScene {
     }
 
     func attack(_ a: Entity, _ t: Entity) {
-        if a.id == "barbecue" {
+        if a.beh == "barbecue" {
             splashDamage(center: a.pos, radius: a.range + a.radius, amount: a.dmg, team: a.team, hitsAir: false, except: nil, source: a.sourceId)
             for _ in 0..<8 {
                 let fl = Art.circle(CGFloat.random(in: 3...6), fill: UIColor(red: 1, green: CGFloat.random(in: 0.4...0.8), blue: 0.1, alpha: 0.9))
@@ -1351,12 +1356,12 @@ final class GameScene: SKScene {
             return
         }
         if a.range > 30 {
-            let node = Art.projectile(for: a.sourceId, team: a.team)
+            let node = Art.projectile(for: a.beh.isEmpty ? a.sourceId : a.beh, team: a.team)
             let p = Projectile(from: a.pos, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
             p.splash = a.def?.splash ?? 0
-            if a.id == "fotografo" { p.stunOnHit = 0.5 }
-            if a.id == "gelataio" { p.stunOnHit = 0.25 }
-            if a.id == "bagnina" { p.slowOnHit = 2.5 }
+            if a.beh == "fotografo" { p.stunOnHit = 0.5 }
+            if a.beh == "gelataio" { p.stunOnHit = 0.25 }
+            if a.beh == "bagnina" { p.slowOnHit = 2.5 }
             p.hitsAir = a.canHitAir
             fx.addChild(p.node)
             projectiles.append(p)
@@ -1364,8 +1369,8 @@ final class GameScene: SKScene {
         } else {
             var dmg = a.dmg
             if a.firstHit {
-                if a.id == "surfista" { dmg *= 2 }
-                if a.id == "bagnino" && !t.isStructure {
+                if a.beh == "surfista" { dmg *= 2 }
+                if a.beh == "bagnino" && !t.isStructure {
                     t.stun = max(t.stun, 0.8)
                     floatText("Fiii!", at: CGPoint(x: a.pos.x, y: a.pos.y + 18), color: .white)
                 }
@@ -1397,7 +1402,7 @@ final class GameScene: SKScene {
             if let sp = a.def?.splash, sp > 0 {
                 splashDamage(center: t.pos, radius: sp, amount: dmg * 0.8, team: a.team, hitsAir: a.canHitAir, except: t, source: a.sourceId)
             }
-            if a.id == "polpo" {
+            if a.beh == "polpo" {
                 for o in entities where o.team != a.team && !o.dead && o !== t && !o.flying && dist(o.pos, a.pos) < a.radius + o.radius + 26 {
                     applyDamage(o, dmg * 0.8, source: a.sourceId)
                 }
@@ -1528,7 +1533,7 @@ final class GameScene: SKScene {
                     splashDamage(center: e.pos, radius: 60, amount: dd, team: e.team, hitsAir: false, except: nil, source: e.sourceId)
                     shake(5)
                 }
-                if e.id == "pedalo", let crab = Cards.live("granchi") {
+                if e.beh == "pedalo", let crab = Cards.live("granchi") {
                     var two = crab
                     two.count = 2
                     spawn(two, team: e.team, at: e.pos, deployDelay: 0.3)
@@ -1861,7 +1866,7 @@ final class GameScene: SKScene {
             var p: CGPoint
             if c.isSpell {
                 p = th.pos
-            } else if c.id == "medusa" || c.id == "riccio" || c.id == "fenicottero" || c.id == "barbecue" {
+            } else if c.behavior == "medusa" || c.behavior == "riccio" || c.behavior == "fenicottero" || c.behavior == "barbecue" {
                 p = CGPoint(x: th.pos.x, y: th.pos.y + 35)
             } else if c.isBuilding {
                 p = CGPoint(x: W / 2 + (th.pos.x < W / 2 ? -40 : 40), y: 600)
@@ -1898,7 +1903,7 @@ final class GameScene: SKScene {
             if let soft = towers.min(by: { $0.hp < $1.hp }), soft.hp < soft.maxHp * 0.8 {
                 laneX = soft.pos.x < W / 2 ? bridgeXs[0] : bridgeXs[1]
             }
-            let slowTank = c.id == "nonna" || c.id == "re" || c.id == "balena"
+            let slowTank = c.behavior == "nonna" || c.behavior == "re" || c.behavior == "balena"
             let y: CGFloat = slowTank ? H - 70 : riverY + 70
             play(team: 1, index: i, at: clampBot(CGPoint(x: laneX, y: y), c))
         }
@@ -2062,7 +2067,7 @@ final class GameScene: SKScene {
             fx.addChild(g)
             ghost = g
             if !c.isSpell && c.range > 30 || c.isSpell {
-                let rad: CGFloat = c.isSpell ? spellRadius(c.id) : c.range + c.radius
+                let rad: CGFloat = c.isSpell ? spellRadius(c.behavior) : c.range + c.radius
                 let ring = SKShapeNode(circleOfRadius: rad)
                 ring.strokeColor = UIColor(white: 1, alpha: 0.8)
                 ring.lineWidth = 1.5

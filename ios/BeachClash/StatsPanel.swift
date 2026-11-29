@@ -61,7 +61,7 @@ func cardStatsPanel(_ c: CardDef) -> SKNode {
     let n = CGFloat(c.count)
     if c.isSpell {
         rows.append(("Attacco", min(1, c.dmg / 420), c.dmg > 0 ? "\(Int(c.dmg)) danni" : "—", UIColor(red: 1, green: 0.4, blue: 0.35, alpha: 1)))
-        rows.append(("Area", min(1, spellAreaRadius(c.id) / 120), "raggio \(Int(spellAreaRadius(c.id)))", UIColor(red: 0.4, green: 0.7, blue: 1, alpha: 1)))
+        rows.append(("Area", min(1, spellAreaRadius(c.behavior) / 120), "raggio \(Int(spellAreaRadius(c.behavior)))", UIColor(red: 0.4, green: 0.7, blue: 1, alpha: 1)))
     } else {
         let dps = c.rate > 0 ? c.dmg / c.rate * n : 0
         rows.append(("Attacco", min(1, dps / 220), c.dmg > 0 ? "\(Int(c.dmg))\(c.count > 1 ? " ×\(c.count)" : "") · \(Int(dps))/s" : "—", UIColor(red: 1, green: 0.4, blue: 0.35, alpha: 1)))

@@ -49,6 +49,13 @@ enum Content {
                 return
             }
             let serverVersion = js["versione"] as? Int ?? 0
+            var newCards = 0
+            if let carte = js["carte"] as? [[String: Any]] {
+                let before = Set(Cards.all.map { $0.id })
+                let parsed = RemoteCards.parse(carte)
+                newCards = parsed.filter { !before.contains($0.id) }.count
+                DispatchQueue.main.async { RemoteCards.save(carte) }
+            }
             var have = versions
             var todo: [(String, Int)] = []
             for f in files {
@@ -80,7 +87,7 @@ enum Content {
                 lastSync = f.string(from: Date())
                 if updated > 0 { Sprites.clearExternal() }
                 syncing = false
-                done(updated)
+                done(updated + newCards)
             }
         }.resume()
     }

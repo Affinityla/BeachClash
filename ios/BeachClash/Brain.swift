@@ -126,6 +126,7 @@ enum Lines {
 
     static func line(for id: String) -> String? {
         let all = (fromAehtra[id] ?? []) + (base[id] ?? [])
+        if all.isEmpty, let b = Cards.byId(id)?.base, !b.isEmpty { return line(for: b) }
         return all.randomElement()
     }
 

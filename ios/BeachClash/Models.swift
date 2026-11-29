@@ -50,10 +50,16 @@ struct CardDef {
     var spawnId: String = ""
     var spawnEvery: CGFloat = 0
     var deathDmg: CGFloat = 0
+    /// carta esistente di cui riusa abilità, immagine e animazioni (carte arrivate dal server)
+    var base: String = ""
+    var behavior: String { return base.isEmpty ? id : base }
 }
 
 enum Cards {
-    static let all: [CardDef] = [
+    /// carte incluse nell'app + carte arrivate dal server
+    static private(set) var all: [CardDef] = builtin + RemoteCards.load()
+    static func reloadRemote() { all = builtin + RemoteCards.load() }
+    static let builtin: [CardDef] = [
         // Comuni
         CardDef(id: "granchi", name: "Granchi", cost: 2, hp: 70, dmg: 28, rate: 0.8, range: 12, speed: 62, radius: 7, count: 3,
                 color: UIColor(red: 0.95, green: 0.42, blue: 0.20, alpha: 1), rarity: 0,
@@ -320,6 +326,7 @@ final class Entity {
     var buildingsOnly: Bool { return def?.buildingsOnly ?? false }
     var sourceId: String { return def?.id ?? "torre" }
     var id: String { return def?.id ?? "" }
+    var beh: String { return def?.behavior ?? "" }
 }
 
 final class Projectile {
@@ -440,5 +447,46 @@ extension Cards {
     static func live(_ id: String) -> CardDef? {
         guard let c = byId(id) else { return nil }
         return Balance.adjusted(c)
+    }
+}
+
+/// Carte scaricate dal server AFFINITY (salvate per l'uso offline)
+enum RemoteCards {
+    static func load() -> [CardDef] {
+        guard let data = UserDefaults.standard.data(forKey: "remote_cards"),
+              let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
+        return parse(arr)
+    }
+    static func save(_ arr: [[String: Any]]) {
+        if let d = try? JSONSerialization.data(withJSONObject: arr) { UserDefaults.standard.set(d, forKey: "remote_cards") }
+        Cards.reloadRemote()
+    }
+    static func parse(_ arr: [[String: Any]]) -> [CardDef] {
+        let builtinIds = Set(Cards.builtin.map { $0.id })
+        var out: [CardDef] = []
+        func f(_ d: [String: Any], _ k: String, _ def: CGFloat) -> CGFloat { return CGFloat((d[k] as? NSNumber)?.doubleValue ?? Double(def)) }
+        func b(_ d: [String: Any], _ k: String) -> Bool { return (d[k] as? Bool) ?? false }
+        for d in arr {
+            guard let id = d["id"] as? String, let name = d["name"] as? String, !builtinIds.contains(id),
+                  id.allSatisfy({ $0.isLowercase || $0.isNumber || $0 == "_" }), !out.contains(where: { $0.id == id }) else { continue }
+            let base = d["base"] as? String ?? ""
+            guard base.isEmpty || builtinIds.contains(base) else { continue }
+            let cost = min(9, max(1, (d["cost"] as? Int) ?? 3))
+            var c = CardDef(id: id, name: name, cost: cost)
+            c.hp = min(5000, max(0, f(d, "hp", 300))); c.dmg = min(600, max(0, f(d, "dmg", 50)))
+            c.rate = f(d, "rate", 1); c.range = min(200, f(d, "range", 14)); c.speed = min(130, f(d, "speed", 50))
+            c.radius = min(20, max(4, f(d, "radius", 10))); c.count = min(8, max(1, (d["count"] as? Int) ?? 1))
+            c.flying = b(d, "flying"); c.hitsAir = b(d, "hitsAir"); c.buildingsOnly = b(d, "buildingsOnly")
+            c.isBuilding = b(d, "isBuilding"); c.isSpell = b(d, "isSpell"); c.swims = b(d, "swims")
+            c.rarity = min(3, max(0, (d["rarity"] as? Int) ?? 0)); c.life = f(d, "life", 30)
+            c.desc = d["desc"] as? String ?? ""; c.splash = f(d, "splash", 0); c.deathDmg = f(d, "deathDmg", 0)
+            c.spawnId = d["spawnId"] as? String ?? ""; c.spawnEvery = f(d, "spawnEvery", 0)
+            c.base = base
+            if let col = d["color"] as? [NSNumber], col.count == 3 {
+                c.color = UIColor(red: CGFloat(col[0].doubleValue), green: CGFloat(col[1].doubleValue), blue: CGFloat(col[2].doubleValue), alpha: 1)
+            } else if let bc = Cards.builtin.first(where: { $0.id == base }) { c.color = bc.color }
+            out.append(c)
+        }
+        return out
     }
 }

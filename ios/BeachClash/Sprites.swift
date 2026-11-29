@@ -190,6 +190,7 @@ enum Sprites {
 
     static func unit(_ d: CardDef) -> SKTexture {
         if let ext = external("unit_" + d.id) { return ext }
+        if !d.base.isEmpty, let b = Cards.byId(d.base) { return unit(b) }   // disegno provvisorio: quello della carta di base
         let size = canvas(for: d)
         return make("unit-" + d.id, size, shadowed: true, outlined: true) { g, s in
             let c = CGPoint(x: s.width / 2, y: s.height / 2)
