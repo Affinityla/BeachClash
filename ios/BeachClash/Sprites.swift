@@ -8,21 +8,45 @@ enum Sprites {
     static let skin = UIColor(red: 0.98, green: 0.78, blue: 0.62, alpha: 1)
     static let tan = UIColor(red: 0.86, green: 0.62, blue: 0.42, alpha: 1)
 
-    static func make(_ key: String, _ size: CGSize, shadowed: Bool = false, _ draw: (CGContext, CGSize) -> Void) -> SKTexture {
+    static func make(_ key: String, _ size: CGSize, shadowed: Bool = false, outlined: Bool = false, _ draw: (CGContext, CGSize) -> Void) -> SKTexture {
         if let t = cache[key] { return t }
         let fmt = UIGraphicsImageRendererFormat()
         fmt.scale = 3
-        let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+        let renderer = UIGraphicsImageRenderer(size: size, format: fmt)
+        let raw = renderer.image { ctx in draw(ctx.cgContext, size) }
+        let img = (!shadowed && !outlined) ? raw : renderer.image { ctx in
             let g = ctx.cgContext
             if shadowed {
                 // ombra morbida unica per tutta la figura: dà profondità
-                g.setShadow(offset: CGSize(width: 1.2, height: 2.2), blur: 2.4, color: UIColor(white: 0, alpha: 0.45).cgColor)
-                g.beginTransparencyLayer(auxiliaryInfo: nil)
-                draw(g, size)
-                g.endTransparencyLayer()
-            } else {
-                draw(g, size)
+                g.setShadow(offset: CGSize(width: 1.2, height: 2.4), blur: 2.6, color: UIColor(white: 0, alpha: 0.45).cgColor)
             }
+            g.beginTransparencyLayer(auxiliaryInfo: nil)
+            if outlined {
+                // contorno spesso "a sticker": la sagoma dilatata e colorata di scuro dietro la figura
+                g.beginTransparencyLayer(auxiliaryInfo: nil)
+                for k in 0..<16 {
+                    let a = CGFloat(k) / 16 * .pi * 2
+                    raw.draw(at: CGPoint(x: cos(a) * 1.7, y: sin(a) * 1.7))
+                }
+                g.setBlendMode(.sourceIn)
+                g.setFillColor(UIColor(red: 0.10, green: 0.07, blue: 0.10, alpha: 1).cgColor)
+                g.fill(CGRect(origin: .zero, size: size))
+                g.endTransparencyLayer()
+                g.setBlendMode(.normal)
+            }
+            raw.draw(at: .zero)
+            // luce di contorno in alto a sinistra
+            if outlined {
+                g.beginTransparencyLayer(auxiliaryInfo: nil)
+                raw.draw(at: .zero)
+                g.setBlendMode(.sourceIn)
+                if let gr = gradient([UIColor(white: 1, alpha: 0.22), UIColor(white: 1, alpha: 0), UIColor(white: 0, alpha: 0), UIColor(white: 0, alpha: 0.18)], [0, 0.35, 0.65, 1]) {
+                    g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+                }
+                g.endTransparencyLayer()
+                g.setBlendMode(.normal)
+            }
+            g.endTransparencyLayer()
         }
         let t = SKTexture(image: img)
         t.filteringMode = .linear
@@ -134,7 +158,7 @@ enum Sprites {
     static func unit(_ d: CardDef) -> SKTexture {
         if let ext = external("unit_" + d.id) { return ext }
         let size = canvas(for: d)
-        return make("unit-" + d.id, size, shadowed: true) { g, s in
+        return make("unit-" + d.id, size, shadowed: true, outlined: true) { g, s in
             let c = CGPoint(x: s.width / 2, y: s.height / 2)
             let r = d.radius
             switch d.id {
@@ -1275,7 +1299,7 @@ enum Sprites {
     static func lifeguardTower(team: Int, color: UIColor? = nil) -> SKTexture {
         if let ext = external("torre_\(team)") { return ext }
         let col = color ?? teamColors[team]
-        return make("lgtower-\(team)-\(col.hashValue)", CGSize(width: 64, height: 86), shadowed: true) { g, s in
+        return make("lgtower-\(team)-\(col.hashValue)", CGSize(width: 64, height: 86), shadowed: true, outlined: true) { g, s in
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
             // gambe posteriori
             line(g, [CGPoint(x: 17, y: 50), CGPoint(x: 12, y: 82)], wood.darker(0.6), 4.5)
@@ -1333,7 +1357,7 @@ enum Sprites {
     static func beachBar(team: Int, color: UIColor? = nil) -> SKTexture {
         if let ext = external("bar_\(team)") { return ext }
         let col = color ?? teamColors[team]
-        return make("beachbar-\(team)-\(col.hashValue)", CGSize(width: 86, height: 80), shadowed: true) { g, s in
+        return make("beachbar-\(team)-\(col.hashValue)", CGSize(width: 86, height: 80), shadowed: true, outlined: true) { g, s in
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
             // pali
             for x in [14.0, 72.0] { line(g, [CGPoint(x: CGFloat(x), y: 30), CGPoint(x: CGFloat(x), y: 72)], wood.darker(0.7), 3.5) }
@@ -1532,7 +1556,7 @@ enum Sprites {
     // MARK: - Interfaccia
 
     static func cardBackground(rarity: Int) -> SKTexture {
-        return make("card2-\(rarity)", CGSize(width: 70, height: 88)) { g, s in
+        return make("card3-\(rarity)", CGSize(width: 70, height: 88)) { g, s in
             let outer = CGRect(x: 1, y: 1, width: s.width - 2, height: s.height - 2)
             let rc = rarityColors[rarity]
             // cornice metallica (arcobaleno per le leggendarie)
@@ -1579,10 +1603,22 @@ enum Sprites {
                 g.addPath(p)
             }
             g.fillPath()
-            // fascia per il nome
-            g.setFillColor(UIColor(white: 0, alpha: 0.6).cgColor)
-            g.fill(CGRect(x: inner.minX, y: inner.maxY - 17, width: inner.width, height: 17))
+            // pavimento d'ombra sotto il personaggio
+            g.setFillColor(UIColor(white: 0, alpha: 0.18).cgColor)
+            g.addPath(ellipse(CGPoint(x: inner.midX, y: inner.minY + inner.height * 0.7), inner.width * 0.32, 4))
+            g.fillPath()
             g.restoreGState()
+            // nastro del nome con le punte
+            let rb = CGRect(x: 1.5, y: s.height - 22, width: s.width - 3, height: 15)
+            let ribbon = CGMutablePath()
+            ribbon.move(to: CGPoint(x: rb.minX, y: rb.minY))
+            ribbon.addLine(to: CGPoint(x: rb.maxX, y: rb.minY))
+            ribbon.addLine(to: CGPoint(x: rb.maxX - 4, y: rb.midY))
+            ribbon.addLine(to: CGPoint(x: rb.maxX, y: rb.maxY))
+            ribbon.addLine(to: CGPoint(x: rb.minX, y: rb.maxY))
+            ribbon.addLine(to: CGPoint(x: rb.minX + 4, y: rb.midY))
+            ribbon.closeSubpath()
+            fill(g, ribbon, rarity == 3 ? UIColor(red: 0.35, green: 0.2, blue: 0.55, alpha: 1) : rc.darker(0.55), outline: 1.2, light: 0.25)
             g.addPath(roundRect(inner, 8))
             g.setStrokeColor(UIColor(white: 0, alpha: 0.35).cgColor)
             g.setLineWidth(1)

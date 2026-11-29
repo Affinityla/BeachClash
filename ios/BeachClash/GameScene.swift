@@ -31,6 +31,11 @@ final class GameScene: SKScene {
     var endingStarted = false
     var deployedCount = 0
     var spellCount = 0
+    var laneL = 0, laneR = 0, attackPlays = 0, defensePlays = 0
+    var firstDeploy: Double = -1
+    var surrendered = false
+    var botProfile = BotBrain.localProfile()
+    var lastLine: TimeInterval = 0
     var pressStart: CGPoint = .zero
     var vortices: [(pos: CGPoint, team: Int, time: CGFloat, dps: CGFloat, node: SKNode)] = []
 
@@ -343,14 +348,14 @@ final class GameScene: SKScene {
         bg.size = CGSize(width: 68, height: 86)
         n.addChild(bg)
         let art = SKSpriteNode(texture: Sprites.unit(c))
-        art.size = CGSize(width: 50, height: 50)
-        art.position = CGPoint(x: 0, y: 8)
+        art.size = CGSize(width: 58, height: 58)
+        art.position = CGPoint(x: 0, y: 10)
         n.addChild(art)
         let name = SKLabelNode(fontNamed: "AvenirNext-Bold")
         name.text = c.name
         name.fontSize = c.name.count > 9 ? 8.5 : 10
         name.verticalAlignmentMode = .center
-        name.position = CGPoint(x: 0, y: -32)
+        name.position = CGPoint(x: 0, y: -29.5)
         n.addChild(name)
         let pop = SKSpriteNode(texture: Sprites.popsicle())
         pop.size = CGSize(width: 18, height: 26)
@@ -369,6 +374,7 @@ final class GameScene: SKScene {
     func addShimmer(to card: SKNode) {
         let crop = SKCropNode()
         let mask = SKSpriteNode(texture: Sprites.cardBackground(rarity: 3))
+        mask.alpha = 1
         mask.size = CGSize(width: 68, height: 86)
         crop.maskNode = mask
         let streak = SKSpriteNode(color: UIColor(white: 1, alpha: 0.4), size: CGSize(width: 14, height: 120))
@@ -387,7 +393,7 @@ final class GameScene: SKScene {
             guard i < hands[0].count else { continue }
             let cn = cardNode(hands[0][i], small: false)
             slot.addChild(cn)
-            if hands[0][i].rarity == 3 { addShimmer(to: cn) }
+            if hands[0][i].rarity >= 2 { addShimmer(to: cn) }
             slot.setScale(selected == i ? 1.1 : 1.0)
             slot.position.y = selected == i ? 52 : 46
             if selected == i {
@@ -505,6 +511,10 @@ final class GameScene: SKScene {
         endingStarted = false
         deployedCount = 0
         spellCount = 0
+        laneL = 0; laneR = 0; attackPlays = 0; defensePlays = 0
+        firstDeploy = -1
+        surrendered = false
+        botProfile = BotBrain.current
         elixir = [5, 5]
         crowns = [0, 0]
         timeLeft = 180
@@ -522,7 +532,11 @@ final class GameScene: SKScene {
         let myDeck = Profile.deck.compactMap { Cards.byId($0) }.shuffled()
         hands[0] = Array(myDeck.prefix(4))
         queues[0] = Array(myDeck.dropFirst(4))
-        var botDeck = botDeckPick().shuffled()
+        var botDeck = botDeckPick()
+        for (k, cid) in botProfile.counters.prefix(2).enumerated() where !botDeck.contains(where: { $0.id == cid }) {
+            if let c = Cards.byId(cid), botDeck.count > 3 + k { botDeck[3 + k] = c }
+        }
+        botDeck = botDeck.shuffled()
         if let ad = GameScene.aehtraDeck {
             let cards = ad.compactMap { Cards.byId($0) }
             if cards.count == 8 { botDeck = cards.shuffled() }
@@ -542,6 +556,10 @@ final class GameScene: SKScene {
         countdown = 1.8
         doubleAnnounced = false
         banner("PRONTI?", color: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), hold: 0.9)
+        if GameScene.aehtraDeck == nil && !botProfile.note.isEmpty {
+            let note = (botProfile.byAehtra ? "✦ " : "") + botProfile.note
+            run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash(String(note.prefix(62))) }]))
+        }
         if GameScene.aehtraDeck != nil, let plan = GameScene.aehtraPlan, !plan.isEmpty {
             run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash("Aehtra: " + String(plan.prefix(60))) }]))
         }
@@ -676,6 +694,37 @@ final class GameScene: SKScene {
         }
     }
 
+    func speak(_ id: String, at node: SKNode, team: Int, radius: CGFloat) {
+        let now = Date().timeIntervalSince1970
+        guard now - lastLine > 1.4, Int.random(in: 0..<100) < 40, let text = Lines.line(for: id) else { return }
+        lastLine = now
+        let bubble = SKNode()
+        bubble.position = CGPoint(x: 0, y: radius + 30)
+        bubble.zPosition = 30
+        let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        l.text = text
+        l.fontSize = 10
+        l.fontColor = UIColor(red: 0.1, green: 0.08, blue: 0.1, alpha: 1)
+        l.verticalAlignmentMode = .center
+        let w = max(40, l.frame.width + 14)
+        let bg = SKShapeNode(rectOf: CGSize(width: w, height: 20), cornerRadius: 10)
+        bg.fillColor = .white
+        bg.strokeColor = teamColors[team]
+        bg.lineWidth = 2
+        let tail = SKShapeNode(rectOf: CGSize(width: 7, height: 7))
+        tail.fillColor = .white
+        tail.strokeColor = .clear
+        tail.zRotation = .pi / 4
+        tail.position = CGPoint(x: -6, y: -10)
+        bubble.addChild(tail)
+        bubble.addChild(bg)
+        bubble.addChild(l)
+        bubble.setScale(0.2)
+        node.addChild(bubble)
+        bubble.run(SKAction.sequence([SKAction.wait(forDuration: 0.35), SKAction.scale(to: 1.1, duration: 0.12), SKAction.scale(to: 1, duration: 0.06),
+                                      SKAction.wait(forDuration: 1.5), SKAction.fadeOut(withDuration: 0.25), SKAction.removeFromParent()]))
+    }
+
     func play(team: Int, index: Int, at p: CGPoint) {
         guard index < hands[team].count, !queues[team].isEmpty else { return }
         let card = hands[team][index]
@@ -686,7 +735,12 @@ final class GameScene: SKScene {
         matchPlays[team][card.id, default: 0] += 1
         if team == 0 {
             played[card.id, default: 0] += 1
-            if card.isSpell { spellCount += 1 } else { deployedCount += card.count }
+            if card.isSpell { spellCount += 1 } else {
+                deployedCount += card.count
+                if p.x < W / 2 { laneL += 1 } else { laneR += 1 }
+                if p.y > riverY - 110 { attackPlays += 1 } else if p.y < 260 { defensePlays += 1 }
+            }
+            if firstDeploy < 0 { firstDeploy = Double(180 - timeLeft) }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
         let live = Balance.adjusted(card)
@@ -694,6 +748,9 @@ final class GameScene: SKScene {
             castSpell(live, team: team, at: p)
         } else {
             spawn(live, team: team, at: p)
+            if let e = entities.last(where: { $0.team == team && $0.id == live.id }) {
+                speak(live.id, at: e.node, team: team, radius: live.radius)
+            }
         }
         if team == 0 {
             refreshHand()
@@ -1734,12 +1791,13 @@ final class GameScene: SKScene {
             }
         }
 
-        if elixir[1] >= 8.5 || (elixir[1] >= 6 && Int.random(in: 0..<5) == 0) {
+        let pushAt = 9.3 - CGFloat(botProfile.aggression) * 2.2
+        if elixir[1] >= pushAt || (elixir[1] >= 6 && Int.random(in: 0..<5) == 0) {
             let order = ["re", "balena", "granchione", "polpo", "pellicano", "tartaruga", "bagnanti", "nonna", "bodybuilder", "pedalo", "squalo", "delfino", "moto", "surfista", "sirena", "bagnino", "aquilone", "animatore", "pallavolista", "pescatore", "racchettoni", "gabbiani", "granchi", "scimmia"].shuffled()
             guard let i = find(order) else { return }
             let c = hand[i]
             let towers = entities.filter { $0.team == 0 && $0.isTower && !$0.isKing && !$0.dead }
-            var laneX: CGFloat = Bool.random() ? bridgeXs[0] : bridgeXs[1]
+            var laneX: CGFloat = Int.random(in: 0..<10) < 7 ? (botProfile.attackLeft ? bridgeXs[0] : bridgeXs[1]) : (Bool.random() ? bridgeXs[0] : bridgeXs[1])
             if let soft = towers.min(by: { $0.hp < $1.hp }), soft.hp < soft.maxHp * 0.8 {
                 laneX = soft.pos.x < W / 2 ? bridgeXs[0] : bridgeXs[1]
             }
@@ -1862,6 +1920,7 @@ final class GameScene: SKScene {
                 confirmPanel = nil
                 isPaused = false
                 crowns[1] = 3
+                surrendered = true
                 pendingEnd = true
                 return
             case "btnNoSurrender":
@@ -2178,6 +2237,10 @@ final class GameScene: SKScene {
         let before = Profile.trophies
         Profile.trophies = before + delta
         let winnerTeam: Int? = crowns[0] > crowns[1] ? 0 : (crowns[1] > crowns[0] ? 1 : nil)
+        Style.record(left: laneL, right: laneR, attack: attackPlays, defense: defensePlays, surrendered: surrendered,
+                     seconds: Double(overtime ? 180 + (60 - timeLeft) : 180 - timeLeft), firstDeploy: max(0, firstDeploy))
+        Chronicle.bestTrophies = Chronicle.bestTrophies
+        BotBrain.askAehtra()
         Missions.report(MatchReport(won: winnerTeam == 0, towers: crowns[0], deployed: deployedCount, spells: spellCount, plays: matchPlays[0]))
         let coinsWin = winnerTeam == 0 ? 20 : 5
         Missions.coins += coinsWin

@@ -135,7 +135,7 @@ func pressAnimation(_ node: SKNode?) {
 }
 
 final class MenuScene: SKScene {
-    enum Tab { case deck, battle, missions, rules }
+    enum Tab { case deck, news, battle, missions, rules }
     var tab: Tab = .battle
     let content = SKNode()
     var navButtons: [Tab: SKNode] = [:]
@@ -150,7 +150,7 @@ final class MenuScene: SKScene {
         buildAehtraChip()
         show(.battle, animated: false)
         NotificationCenter.default.addObserver(self, selector: #selector(aehtraChanged), name: Aehtra.statusChanged, object: nil)
-        Aehtra.refresh(force: true)
+        Aehtra.refresh(force: true) { on in if on { Lines.refresh(); BotBrain.askAehtra() } }
         run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 30), SKAction.run { Aehtra.refresh(force: true) }])))
     }
 
@@ -473,14 +473,14 @@ final class MenuScene: SKScene {
         rim.position = CGPoint(x: W / 2, y: 74)
         rim.zPosition = 31
         addChild(rim)
-        let items: [(Tab, String, String, CGFloat)] = [(.deck, "Mazzo", "navDeck", 45), (.battle, "Battaglia", "navBattle", 135),
-                                                       (.missions, "Missioni", "navMissions", 225), (.rules, "Regole", "navRules", 315)]
+        let items: [(Tab, String, String, CGFloat)] = [(.deck, "Mazzo", "navDeck", 36), (.news, "Gazzetta", "navNews", 108), (.battle, "Battaglia", "navBattle", 180),
+                                                       (.missions, "Missioni", "navMissions", 252), (.rules, "Regole", "navRules", 324)]
         for (t, title, name, x) in items {
             let n = SKNode()
             n.position = CGPoint(x: x, y: 37)
             n.zPosition = 32
             n.name = name
-            let bg = SKShapeNode(rectOf: CGSize(width: 84, height: 62), cornerRadius: 14)
+            let bg = SKShapeNode(rectOf: CGSize(width: 68, height: 62), cornerRadius: 14)
             bg.fillColor = UIColor(white: 1, alpha: 0.001)
             bg.strokeColor = .clear
             bg.name = name
@@ -494,6 +494,11 @@ final class MenuScene: SKScene {
             case .battle:
                 let c = SKSpriteNode(texture: Sprites.umbrella(team: 1, radius: 19))
                 c.size = CGSize(width: 32, height: 32)
+                icon = c
+            case .news:
+                let c = SKLabelNode(text: "📰")
+                c.fontSize = 22
+                c.verticalAlignmentMode = .center
                 icon = c
             case .missions:
                 let c = SKLabelNode(text: "🐚")
@@ -526,7 +531,7 @@ final class MenuScene: SKScene {
             n.alpha = on ? 1 : 0.6
             n.childNode(withName: "sel")?.removeFromParent()
             if on {
-                let sel = SKShapeNode(rectOf: CGSize(width: 84, height: 62), cornerRadius: 14)
+                let sel = SKShapeNode(rectOf: CGSize(width: 68, height: 62), cornerRadius: 14)
                 sel.fillColor = UIColor(white: 1, alpha: 0.12)
                 sel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 0.8)
                 sel.lineWidth = 1.5
@@ -548,6 +553,7 @@ final class MenuScene: SKScene {
         case .deck: buildDeck()
         case .rules: buildRules()
         case .missions: buildMissions()
+        case .news: buildNews()
         }
         coinLabel.text = "🐚 \(Missions.coins)"
         if animated {
@@ -740,15 +746,30 @@ final class MenuScene: SKScene {
         bg.size = CGSize(width: 70, height: 88)
         n.addChild(bg)
         let art = SKSpriteNode(texture: Sprites.unit(c))
-        let side: CGFloat = 52
+        let side: CGFloat = 60
         art.size = CGSize(width: side, height: side)
-        art.position = CGPoint(x: 0, y: 8)
+        art.position = CGPoint(x: 0, y: 10)
+        if c.rarity >= 2 {
+            // scintille per epiche e leggendarie
+            for k in 0..<3 {
+                let sp = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+                sp.text = "✦"
+                sp.fontSize = 8
+                sp.fontColor = c.rarity == 3 ? UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 1) : UIColor(red: 0.85, green: 0.7, blue: 1, alpha: 1)
+                sp.position = CGPoint(x: CGFloat([-22, 20, 4][k]), y: CGFloat([28, 18, -6][k]))
+                sp.alpha = 0
+                sp.zPosition = 3
+                n.addChild(sp)
+                sp.run(SKAction.sequence([SKAction.wait(forDuration: Double(k) * 0.4),
+                                          SKAction.repeatForever(SKAction.sequence([SKAction.fadeIn(withDuration: 0.3), SKAction.fadeOut(withDuration: 0.5), SKAction.wait(forDuration: 0.6)]))]))
+            }
+        }
         n.addChild(art)
         let name = SKLabelNode(fontNamed: "AvenirNext-Bold")
         name.text = c.name
         name.fontSize = c.name.count > 9 ? 8.5 : 10
         name.verticalAlignmentMode = .center
-        name.position = CGPoint(x: 0, y: -33)
+        name.position = CGPoint(x: 0, y: -29.5)
         n.addChild(name)
         let pop = SKSpriteNode(texture: Sprites.popsicle())
         pop.size = CGSize(width: 18, height: 26)
@@ -823,6 +844,13 @@ final class MenuScene: SKScene {
         avgL.verticalAlignmentMode = .center
         avgL.position = CGPoint(x: W / 2 - 122, y: 648)
         content.addChild(avgL)
+        let verdict = DeckAdvisor.evaluate(deck)
+        let stars = String(repeating: "★", count: Int(round(verdict.score / 2))) + String(repeating: "☆", count: 5 - Int(round(verdict.score / 2)))
+        let rate = chunkyButton("\(stars) Voto \(String(format: "%.1f", verdict.score)) ›", name: "btnRate",
+                                color: verdict.score >= 8 ? UIColor(red: 0.2, green: 0.7, blue: 0.4, alpha: 1) : (verdict.score >= 6 ? UIColor(red: 0.95, green: 0.6, blue: 0.15, alpha: 1) : UIColor(red: 0.85, green: 0.3, blue: 0.3, alpha: 1)),
+                                size: CGSize(width: 158, height: 26), fontSize: 11)
+        rate.position = CGPoint(x: W / 2 + 80, y: 646)
+        content.addChild(rate)
 
         // gli 8 slot del mazzo
         for (i, id) in deck.enumerated() {
@@ -951,6 +979,187 @@ final class MenuScene: SKScene {
         o.userData = ["id": id]
         addChild(o)
         popup = o
+    }
+
+    var pendingVerdict: DeckVerdict?
+
+    func showVerdict(_ v: DeckVerdict) {
+        pendingVerdict = v
+        infoOverlay?.removeFromParent()
+        let o = SKNode()
+        o.zPosition = 60
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.6), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let panel = SKShapeNode(rectOf: CGSize(width: 320, height: 330), cornerRadius: 20)
+        panel.fillColor = UIColor(red: 0.04, green: 0.18, blue: 0.24, alpha: 0.98)
+        panel.strokeColor = v.byAehtra ? UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1) : UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        panel.lineWidth = 3
+        panel.position = CGPoint(x: W / 2, y: H / 2 + 20)
+        o.addChild(panel)
+        let t = outlinedLabel(v.byAehtra ? "✦ VOTO DI AEHTRA" : "VOTO DEL MAZZO", size: 20, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 1.8)
+        t.position = CGPoint(x: W / 2, y: H / 2 + 160)
+        o.addChild(t)
+        let big = outlinedLabel(String(format: "%.1f / 10", v.score), size: 34, fill: .white, thickness: 2.4)
+        big.position = CGPoint(x: W / 2, y: H / 2 + 118)
+        o.addChild(big)
+        let c = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        c.text = v.comment
+        c.fontSize = 13
+        c.numberOfLines = 0
+        c.preferredMaxLayoutWidth = 280
+        c.verticalAlignmentMode = .top
+        c.position = CGPoint(x: W / 2, y: H / 2 + 88)
+        o.addChild(c)
+        if let r = v.remove, let a = v.add, let rc = Cards.byId(r), let ac = Cards.byId(a) {
+            let out = cardTile(rc)
+            out.setScale(0.7)
+            out.position = CGPoint(x: W / 2 - 70, y: H / 2 - 10)
+            out.alpha = 0.6
+            o.addChild(out)
+            let arrow = outlinedLabel("→", size: 30, fill: .white, thickness: 2)
+            arrow.position = CGPoint(x: W / 2, y: H / 2 - 10)
+            o.addChild(arrow)
+            let inn = cardTile(ac)
+            inn.setScale(0.7)
+            inn.position = CGPoint(x: W / 2 + 70, y: H / 2 - 10)
+            inn.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 0.76, duration: 0.5), SKAction.scale(to: 0.7, duration: 0.5)])))
+            o.addChild(inn)
+            let why = SKLabelNode(fontNamed: "AvenirNext-Medium")
+            why.text = v.reason
+            why.fontSize = 11
+            why.fontColor = UIColor(white: 1, alpha: 0.8)
+            why.numberOfLines = 2
+            why.preferredMaxLayoutWidth = 280
+            why.verticalAlignmentMode = .top
+            why.position = CGPoint(x: W / 2, y: H / 2 - 50)
+            o.addChild(why)
+            let ap = chunkyButton("APPLICA SCAMBIO", name: "btnApplySwap", color: UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1), size: CGSize(width: 150, height: 36), fontSize: 12)
+            ap.position = CGPoint(x: W / 2 - 74, y: H / 2 - 108)
+            o.addChild(ap)
+        }
+        if !v.byAehtra {
+            let ask = chunkyButton(Aehtra.online ? "✦ CHIEDI AD AEHTRA" : "AEHTRA SPENTA", name: "btnAskRate",
+                                   color: Aehtra.online ? UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1) : UIColor(white: 0.4, alpha: 1),
+                                   size: CGSize(width: 150, height: 36), fontSize: 12)
+            ask.position = CGPoint(x: W / 2 + 76, y: H / 2 - 108)
+            o.addChild(ask)
+        }
+        let close = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        close.text = "Tocca fuori per chiudere"
+        close.fontSize = 11
+        close.fontColor = UIColor(white: 1, alpha: 0.6)
+        close.position = CGPoint(x: W / 2, y: H / 2 - 150)
+        o.addChild(close)
+        addChild(o)
+        infoOverlay = o
+    }
+
+    func buildNews() {
+        // pagina di giornale color crema
+        let paper = SKShapeNode(rectOf: CGSize(width: 336, height: 600), cornerRadius: 6)
+        paper.fillColor = UIColor(red: 0.97, green: 0.94, blue: 0.85, alpha: 1)
+        paper.strokeColor = UIColor(red: 0.3, green: 0.25, blue: 0.2, alpha: 1)
+        paper.lineWidth = 2
+        paper.position = CGPoint(x: W / 2, y: 392)
+        paper.zRotation = -0.01
+        content.addChild(paper)
+        let head = SKLabelNode(fontNamed: "Baskerville-Bold")
+        head.text = "La Gazzetta del Lido"
+        head.fontSize = 28
+        head.fontColor = UIColor(red: 0.12, green: 0.1, blue: 0.1, alpha: 1)
+        head.position = CGPoint(x: W / 2, y: 650)
+        content.addChild(head)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = "EEEE d MMMM"
+        let aehtraIssue = Chronicle.aehtraIssue
+        let sub = SKLabelNode(fontNamed: "Baskerville-Italic")
+        sub.text = f.string(from: Date()).capitalized + (aehtraIssue.isEmpty ? " · edizione locale" : " · ✦ a cura di Aehtra")
+        sub.fontSize = 12
+        sub.fontColor = UIColor(red: 0.35, green: 0.3, blue: 0.25, alpha: 1)
+        sub.position = CGPoint(x: W / 2, y: 628)
+        content.addChild(sub)
+        for y in [620.0, 616.0] {
+            let rule = SKSpriteNode(color: UIColor(red: 0.2, green: 0.18, blue: 0.15, alpha: 1), size: CGSize(width: 300, height: y == 620 ? 2 : 0.8))
+            rule.position = CGPoint(x: W / 2, y: CGFloat(y))
+            content.addChild(rule)
+        }
+        let articles = aehtraIssue.isEmpty ? Chronicle.localArticles() : aehtraIssue
+        var y: CGFloat = 596
+        for (k, a) in articles.prefix(4).enumerated() {
+            let t = SKLabelNode(fontNamed: "Baskerville-Bold")
+            t.text = a.0
+            t.fontSize = k == 0 ? 20 : 16
+            t.fontColor = UIColor(red: 0.12, green: 0.1, blue: 0.1, alpha: 1)
+            t.numberOfLines = 2
+            t.preferredMaxLayoutWidth = 296
+            t.verticalAlignmentMode = .top
+            t.position = CGPoint(x: W / 2, y: y)
+            content.addChild(t)
+            y -= t.frame.height + 6
+            let b = SKLabelNode(fontNamed: "Baskerville")
+            b.text = a.1
+            b.fontSize = 13
+            b.fontColor = UIColor(red: 0.2, green: 0.18, blue: 0.15, alpha: 1)
+            b.numberOfLines = 0
+            b.preferredMaxLayoutWidth = 296
+            b.verticalAlignmentMode = .top
+            b.position = CGPoint(x: W / 2, y: y)
+            content.addChild(b)
+            y -= b.frame.height + 14
+            if k < articles.count - 1 && y > 130 {
+                let sep = SKSpriteNode(color: UIColor(red: 0.5, green: 0.45, blue: 0.38, alpha: 1), size: CGSize(width: 120, height: 0.8))
+                sep.position = CGPoint(x: W / 2, y: y + 7)
+                content.addChild(sep)
+            }
+            if y < 140 { break }
+        }
+        if Aehtra.online && aehtraIssue.isEmpty {
+            showLoading("✦ Aehtra sta scrivendo la Gazzetta di oggi…")
+            Chronicle.refreshGazzetta { [weak self] _ in
+                self?.hideLoading()
+                if self?.tab == .news { self?.show(.news, animated: false) }
+            }
+        }
+    }
+
+    func showReport() {
+        infoOverlay?.removeFromParent()
+        let o = SKNode()
+        o.zPosition = 60
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.65), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let panel = SKShapeNode(rectOf: CGSize(width: 330, height: 500), cornerRadius: 20)
+        panel.fillColor = UIColor(red: 0.06, green: 0.08, blue: 0.2, alpha: 0.98)
+        panel.strokeColor = UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1)
+        panel.lineWidth = 2.5
+        panel.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(panel)
+        let t = outlinedLabel("RAPPORTO PER ANDREI", size: 19, fill: UIColor(red: 0.6, green: 0.9, blue: 1, alpha: 1), thickness: 1.6)
+        t.position = CGPoint(x: W / 2, y: H / 2 + 220)
+        o.addChild(t)
+        let body = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        body.text = Chronicle.localReport().map { "• " + $0 }.joined(separator: "\n") + (Aehtra.online ? "\n\n✦ Aehtra sta preparando le priorità…" : "\n\nAccendi Aehtra per avere le priorità consigliate.")
+        body.fontSize = 12
+        body.fontColor = .white
+        body.numberOfLines = 0
+        body.preferredMaxLayoutWidth = 296
+        body.verticalAlignmentMode = .top
+        body.position = CGPoint(x: W / 2, y: H / 2 + 196)
+        o.addChild(body)
+        addChild(o)
+        infoOverlay = o
+        if Aehtra.online {
+            Aehtra.ask("rapporto", dati: Chronicle.reportData()) { j in
+                let sintesi = (j?["sintesi"] as? String) ?? ""
+                let prio = (j?["priorita"] as? [String]) ?? []
+                guard !sintesi.isEmpty || !prio.isEmpty else { return }
+                body.text = Chronicle.localReport().map { "• " + $0 }.joined(separator: "\n") + "\n\n✦ Aehtra: " + String(sintesi.prefix(200)) +
+                    (prio.isEmpty ? "" : "\n" + prio.prefix(3).enumerated().map { "\($0.offset + 1). " + String($0.element.prefix(110)) }.joined(separator: "\n"))
+            }
+        }
     }
 
     var infoOverlay: SKNode?
@@ -1130,6 +1339,10 @@ final class MenuScene: SKScene {
         body.position = CGPoint(x: W / 2, y: 610)
         content.addChild(body)
 
+        let rep = chunkyButton("📊 RAPPORTO PER ANDREI", name: "btnReport", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1),
+                               size: CGSize(width: 230, height: 36), fontSize: 13)
+        rep.position = CGPoint(x: W / 2, y: 130)
+        content.addChild(rep)
         let bt = outlinedLabel("BILANCIATORE IA", size: 18, fill: UIColor(red: 0.5, green: 1, blue: 0.8, alpha: 1), thickness: 1.6)
         bt.position = CGPoint(x: W / 2, y: 250)
         content.addChild(bt)
@@ -1171,12 +1384,33 @@ final class MenuScene: SKScene {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let p = touches.first?.location(in: self), !dragging else { return }
+        let all = names(at: p)
         if let info = infoOverlay {
+            if all.contains("btnApplySwap"), let v = pendingVerdict, let r = v.remove, let a = v.add, let i = Profile.deck.firstIndex(of: r) {
+                var d = Profile.deck
+                d[i] = a
+                Profile.deck = d
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                info.removeFromParent()
+                infoOverlay = nil
+                show(.deck, animated: false)
+                return
+            }
+            if all.contains("btnAskRate") {
+                guard Aehtra.online else { return }
+                info.removeFromParent()
+                infoOverlay = nil
+                showLoading("✦ Aehtra sta valutando il tuo mazzo…")
+                DeckAdvisor.askAehtra(Profile.deck) { [weak self] v in
+                    self?.hideLoading()
+                    if let v = v { self?.showVerdict(v) } else { self?.toast("Aehtra non ha risposto in tempo.") }
+                }
+                return
+            }
             info.removeFromParent()
             infoOverlay = nil
             return
         }
-        let all = names(at: p)
         // il popup ha la precedenza
         if let pop = popup, let id = pop.userData?["id"] as? String {
             if all.contains("btnUse") {
@@ -1201,6 +1435,9 @@ final class MenuScene: SKScene {
         case "navBattle": pendingCard = nil; show(.battle)
         case "navRules": pendingCard = nil; show(.rules)
         case "navMissions": pendingCard = nil; show(.missions)
+        case "navNews": pendingCard = nil; show(.news)
+        case "btnRate": showVerdict(DeckAdvisor.evaluate(Profile.deck))
+        case "btnReport": showReport()
         case "btnModeClassic":
             GameScene.doubleMode = false
             show(.battle, animated: false)
