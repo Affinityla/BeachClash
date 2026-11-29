@@ -766,6 +766,7 @@ final class GameScene: SKScene {
             if firstDeploy < 0 { firstDeploy = Double(180 - timeLeft) }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
+        if team == 0 { Sfx.play("pop", on: self) }
         let live = leveled(Balance.adjusted(card), team: team)
         if live.isSpell {
             castSpell(live, team: team, at: p)
@@ -789,6 +790,8 @@ final class GameScene: SKScene {
     // MARK: - Incantesimi
 
     func castSpell(_ c: CardDef, team: Int, at p: CGPoint) {
+        Sfx.play("splash", on: self)
+        if ["fuochi", "maremoto", "temporale"].contains(c.behavior) { shake(4) }
         switch c.behavior {
         case "pallone": castBall(c, team: team, at: p)
         case "temporale": castStorm(c, team: team, at: p)
@@ -1356,6 +1359,7 @@ final class GameScene: SKScene {
             return
         }
         if a.range > 30 {
+            Sfx.play("shoot", on: self, minGap: 0.09)
             let node = Art.projectile(for: a.beh.isEmpty ? a.sourceId : a.beh, team: a.team)
             let p = Projectile(from: a.pos, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
             p.splash = a.def?.splash ?? 0
@@ -1417,6 +1421,7 @@ final class GameScene: SKScene {
     func applyDamage(_ t: Entity, _ amount: CGFloat, source: String) {
         guard !t.dead else { return }
         t.hp -= amount
+        if amount >= 20 { Sfx.play("hit", on: self, minGap: 0.08) }
         if source != "torre" { matchDealt[1 - t.team][source, default: 0] += amount }
         if t.isKing { t.active = true }
         if t.team == 0 && t.isTower {
@@ -1619,6 +1624,7 @@ final class GameScene: SKScene {
 
     func towerDestroyed(_ t: Entity) {
         let winner = 1 - t.team
+        Sfx.play("boom", on: self, minGap: 0.2)
         shake(t.isKing ? 9 : 6)
         let wreck = Art.brokenUmbrella(radius: t.radius)
         wreck.position = t.pos
@@ -2346,10 +2352,16 @@ final class GameScene: SKScene {
         Missions.report(MatchReport(won: winnerTeam == 0, towers: crowns[0], deployed: deployedCount, spells: spellCount, plays: matchPlays[0]))
         let coinsWin = winnerTeam == 0 ? 20 : 5
         Missions.coins += coinsWin
-        let prize = Levels.reward(won: winnerTeam == 0, deck: Profile.deck)
-        let prizeText = "\n\nCarte vinte: " + prize.map { "+\($0.n) \(Cards.byId($0.id)?.name ?? $0.id)" }.joined(separator: ", ")
-            + (Profile.deck.contains(where: { Levels.canUpgrade($0) }) ? "\n⬆ Hai carte da migliorare nel mazzo!" : "")
+        var prizeText = ""
+        if winnerTeam == 0, let ct = Chests.award() {
+            prizeText = "\n\nHai vinto un baule: \(Chests.types[ct].icon) \(Chests.types[ct].name)! Aprilo dalla schermata Battaglia."
+        } else {
+            let prize = Levels.reward(won: winnerTeam == 0, deck: Profile.deck)
+            prizeText = (winnerTeam == 0 ? "\n\nPosti dei bauli pieni, carte vinte: " : "\n\nCarte vinte: ") + prize.map { "+\($0.n) \(Cards.byId($0.id)?.name ?? $0.id)" }.joined(separator: ", ")
+        }
+        prizeText += Profile.deck.contains(where: { Levels.canUpgrade($0) }) ? "\n⬆ Hai carte da migliorare nel mazzo!" : ""
         let changes = Balance.record(plays: matchPlays, dealt: matchDealt, winner: winnerTeam)
+        if winnerTeam == 0 { Sfx.play("win", on: self) } else if winnerTeam == 1 { Sfx.play("lose", on: self) }
         if winnerTeam == 0 { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         else if winnerTeam == 1 { UINotificationFeedbackGenerator().notificationOccurred(.error) }
         let balanceText = changes.isEmpty ? "" : "\n\nBilanciatore IA:\n" + changes.prefix(3).map { "• " + $0 }.joined(separator: "\n")

@@ -7,6 +7,11 @@ enum Profile {
         ("Lido di Paese", 0), ("Pineta", 300), ("Scogliera", 600), ("Porto", 1000),
         ("Spiaggia Libera", 1400), ("Isola", 1800), ("Lido VIP", 2300), ("Costa Smeralda", 3000)
     ]
+    /// Arena attuale in base ai trofei (0 = Lido di Paese)
+    static var arenaIndex: Int {
+        let t = trophies
+        return arenas.lastIndex(where: { t >= $0.trophies }) ?? 0
+    }
     static var trophies: Int {
         get { return UserDefaults.standard.integer(forKey: "trophies") }
         set { UserDefaults.standard.set(max(0, newValue), forKey: "trophies") }
@@ -135,7 +140,7 @@ func pressAnimation(_ node: SKNode?) {
 }
 
 final class MenuScene: SKScene {
-    enum Tab { case deck, news, battle, missions, rules }
+    enum Tab { case shop, deck, news, battle, missions, rules }
     var tab: Tab = .battle
     let content = SKNode()
     var navButtons: [Tab: SKNode] = [:]
@@ -483,20 +488,25 @@ final class MenuScene: SKScene {
         rim.position = CGPoint(x: W / 2, y: 74)
         rim.zPosition = 31
         addChild(rim)
-        let items: [(Tab, String, String, CGFloat)] = [(.deck, "Mazzo", "navDeck", 36), (.news, "Gazzetta", "navNews", 108), (.battle, "Battaglia", "navBattle", 180),
-                                                       (.missions, "Missioni", "navMissions", 252), (.rules, "Regole", "navRules", 324)]
+        let items: [(Tab, String, String, CGFloat)] = [(.shop, "Negozio", "navShop", 30), (.deck, "Mazzo", "navDeck", 90), (.battle, "Battaglia", "navBattle", 150),
+                                                       (.missions, "Missioni", "navMissions", 210), (.news, "Gazzetta", "navNews", 270), (.rules, "Regole", "navRules", 330)]
         for (t, title, name, x) in items {
             let n = SKNode()
             n.position = CGPoint(x: x, y: 37)
             n.zPosition = 32
             n.name = name
-            let bg = SKShapeNode(rectOf: CGSize(width: 68, height: 62), cornerRadius: 14)
+            let bg = SKShapeNode(rectOf: CGSize(width: 58, height: 62), cornerRadius: 14)
             bg.fillColor = UIColor(white: 1, alpha: 0.001)
             bg.strokeColor = .clear
             bg.name = name
             n.addChild(bg)
             let icon: SKNode
             switch t {
+            case .shop:
+                let c = SKLabelNode(text: "🛍️")
+                c.fontSize = 22
+                c.verticalAlignmentMode = .center
+                icon = c
             case .deck:
                 let c = SKSpriteNode(texture: Sprites.cardBackground(rarity: 1))
                 c.size = CGSize(width: 22, height: 28)
@@ -525,7 +535,7 @@ final class MenuScene: SKScene {
             n.addChild(icon)
             let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
             l.text = title
-            l.fontSize = 12
+            l.fontSize = 10.5
             l.position = CGPoint(x: 0, y: -24)
             l.name = name
             n.addChild(l)
@@ -541,7 +551,7 @@ final class MenuScene: SKScene {
             n.alpha = on ? 1 : 0.6
             n.childNode(withName: "sel")?.removeFromParent()
             if on {
-                let sel = SKShapeNode(rectOf: CGSize(width: 68, height: 62), cornerRadius: 14)
+                let sel = SKShapeNode(rectOf: CGSize(width: 58, height: 62), cornerRadius: 14)
                 sel.fillColor = UIColor(white: 1, alpha: 0.12)
                 sel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 0.8)
                 sel.lineWidth = 1.5
@@ -564,6 +574,7 @@ final class MenuScene: SKScene {
         case .rules: buildRules()
         case .missions: buildMissions()
         case .news: buildNews()
+        case .shop: buildShop()
         }
         coinLabel.text = "🐚 \(Missions.coins)"
         if animated {
@@ -719,35 +730,364 @@ final class MenuScene: SKScene {
         ae.alpha = Aehtra.online ? 1 : 0.7
         content.addChild(ae)
 
-        // anteprima del mazzo (tocca per modificarlo)
-        let dk = SKShapeNode(rectOf: CGSize(width: 330, height: 62), cornerRadius: 16)
-        dk.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.88)
-        dk.strokeColor = UIColor(white: 1, alpha: 0.4)
-        dk.position = CGPoint(x: W / 2, y: 114)
-        dk.name = "navDeck"
-        content.addChild(dk)
-        let dl = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        dl.text = "Mazzo \(Profile.deckIndex + 1) ›"
-        dl.fontSize = 10
-        dl.fontColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
-        dl.position = CGPoint(x: W / 2 - 128, y: 136)
-        dl.name = "navDeck"
-        content.addChild(dl)
-        for (i, id) in Profile.deck.enumerated() {
-            guard let d = Cards.byId(id) else { continue }
-            let tile = SKSpriteNode(texture: Sprites.cardBackground(rarity: d.rarity))
-            tile.size = CGSize(width: 32, height: 40)
-            tile.position = CGPoint(x: W / 2 - 140 + CGFloat(i) * 40, y: 110)
-            tile.name = "navDeck"
-            content.addChild(tile)
-            let mini = SKSpriteNode(texture: Sprites.unit(d))
-            mini.size = CGSize(width: 26, height: 26)
-            mini.position = CGPoint(x: 0, y: 3)
-            mini.name = "navDeck"
-            tile.addChild(mini)
-            mini.run(SKAction.sequence([SKAction.wait(forDuration: Double(i) * 0.08),
-                                        SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 2, duration: 0.6), SKAction.moveBy(x: 0, y: -2, duration: 0.6)]))]))
+        buildChestSlots()
+        // strada dei trofei: tocca la barra dei trofei
+        let road = SKShapeNode(rectOf: CGSize(width: 300, height: 44), cornerRadius: 12)
+        road.fillColor = UIColor(white: 1, alpha: 0.001)
+        road.strokeColor = .clear
+        road.position = CGPoint(x: W / 2, y: 340)
+        road.name = "btnRoad"
+        road.zPosition = 6
+        content.addChild(road)
+        let n = TrophyRoad.claimable.count
+        let rl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        rl.text = n > 0 ? "🎁 \(n) premi da riscattare ›" : "Strada dei trofei ›"
+        rl.fontSize = 10
+        rl.fontColor = n > 0 ? UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1) : UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        rl.horizontalAlignmentMode = .right
+        rl.position = CGPoint(x: W / 2 + 160, y: 362)
+        rl.name = "btnRoad"
+        content.addChild(rl)
+        if n > 0 { rl.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.1, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)]))) }
+    }
+
+    // MARK: Bauli
+
+    func buildChestSlots() {
+        let slots = Chests.slots
+        for i in 0..<Chests.slotCount {
+            let x = W / 2 - 123 + CGFloat(i) * 82
+            let box = SKShapeNode(rectOf: CGSize(width: 76, height: 66), cornerRadius: 12)
+            box.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9)
+            box.strokeColor = UIColor(white: 1, alpha: 0.35)
+            box.lineWidth = 1.5
+            box.position = CGPoint(x: x, y: 112)
+            box.name = "btnChest\(i)"
+            content.addChild(box)
+            guard let s = slots[i] else {
+                let l = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+                l.text = "Posto libero"
+                l.fontSize = 9
+                l.fontColor = UIColor(white: 1, alpha: 0.45)
+                l.verticalAlignmentMode = .center
+                l.position = CGPoint(x: x, y: 112)
+                content.addChild(l)
+                continue
+            }
+            let ct = Chests.types[s.type]
+            let ic = SKLabelNode(text: ct.icon)
+            ic.fontSize = 30
+            ic.verticalAlignmentMode = .center
+            ic.position = CGPoint(x: x, y: 122)
+            ic.name = "btnChest\(i)"
+            content.addChild(ic)
+            let st = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            st.fontSize = 9.5
+            st.verticalAlignmentMode = .center
+            st.position = CGPoint(x: x, y: 92)
+            st.name = "btnChest\(i)"
+            content.addChild(st)
+            let update = { [weak st] in
+                guard let st = st else { return }
+                if Chests.isReady(i) {
+                    st.text = "APRI!"
+                    st.fontColor = UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1)
+                } else if Chests.unlocking == i {
+                    st.text = "⏳ " + Chests.remainingText(i)
+                    st.fontColor = UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)
+                } else {
+                    st.text = "\(Int(ct.hours))h · tocca"
+                    st.fontColor = UIColor(white: 1, alpha: 0.8)
+                }
+            }
+            update()
+            st.run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 1), SKAction.run(update)])))
+            if Chests.isReady(i) {
+                ic.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.15, duration: 0.12), SKAction.rotate(toAngle: -0.15, duration: 0.12),
+                                                                 SKAction.rotate(toAngle: 0, duration: 0.12), SKAction.wait(forDuration: 0.8)])))
+                box.strokeColor = UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1)
+            }
         }
+    }
+
+    func tapChest(_ i: Int) {
+        guard Chests.slots[i] != nil else { return }
+        if Chests.isReady(i) {
+            if let r = Chests.openSlot(i) { showChestOpen(type: r.type, cards: r.cards, coins: r.coins) }
+            return
+        }
+        if Chests.unlocking == nil {
+            if Chests.startUnlock(i) {
+                toast("⏳ Apertura avviata: pronto tra \(Chests.remainingText(i))")
+                show(.battle, animated: false)
+            }
+            return
+        }
+        // proposta di apertura immediata
+        let cost = Chests.rushCost(i)
+        let o = SKNode()
+        o.zPosition = 60
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.55), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let box = SKShapeNode(rectOf: CGSize(width: 300, height: 170), cornerRadius: 18)
+        box.fillColor = UIColor(red: 0.04, green: 0.18, blue: 0.24, alpha: 0.97)
+        box.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        box.lineWidth = 2
+        box.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(box)
+        let ct = Chests.types[Chests.slots[i]!.type]
+        let t = outlinedLabel(ct.icon + " " + ct.name, size: 17, fill: .white, thickness: 1.4)
+        t.position = CGPoint(x: W / 2, y: H / 2 + 50)
+        o.addChild(t)
+        let l = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        l.text = Chests.unlocking == i ? "Si apre tra \(Chests.remainingText(i))" : "Si sta già aprendo un altro baule"
+        l.fontSize = 12
+        l.position = CGPoint(x: W / 2, y: H / 2 + 18)
+        o.addChild(l)
+        let b = chunkyButton("APRI ORA \(cost) 🐚", name: "btnRush\(i)", color: Missions.coins >= cost ? UIColor(red: 0.2, green: 0.75, blue: 0.3, alpha: 1) : UIColor(white: 0.4, alpha: 1),
+                             size: CGSize(width: 170, height: 40), fontSize: 14)
+        b.position = CGPoint(x: W / 2, y: H / 2 - 30)
+        o.addChild(b)
+        let c = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        c.text = "Tocca fuori per chiudere"
+        c.fontSize = 11
+        c.fontColor = UIColor(white: 1, alpha: 0.7)
+        c.position = CGPoint(x: W / 2, y: H / 2 - 70)
+        o.addChild(c)
+        addChild(o)
+        infoOverlay = o
+        infoCardId = nil
+    }
+
+    func showChestOpen(type t: Int, cards: [(id: String, n: Int)], coins: Int) {
+        infoOverlay?.removeFromParent()
+        Sfx.play("chest", on: self)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        coinLabel.text = "🐚 \(Missions.coins)"
+        let o = SKNode()
+        o.zPosition = 70
+        let dim = SKSpriteNode(color: UIColor(red: 0.02, green: 0.08, blue: 0.14, alpha: 0.9), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let rays = SKShapeNode(circleOfRadius: 120)
+        rays.fillColor = UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 0.18)
+        rays.strokeColor = .clear
+        rays.position = CGPoint(x: W / 2, y: H / 2 + 170)
+        o.addChild(rays)
+        rays.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.15, duration: 0.6), SKAction.scale(to: 0.95, duration: 0.6)])))
+        let ct = Chests.types[t]
+        let ic = SKLabelNode(text: ct.icon)
+        ic.fontSize = 80
+        ic.verticalAlignmentMode = .center
+        ic.position = CGPoint(x: W / 2, y: H / 2 + 170)
+        o.addChild(ic)
+        ic.setScale(0.2)
+        ic.run(SKAction.sequence([SKAction.scale(to: 1.2, duration: 0.25), SKAction.scale(to: 1, duration: 0.15),
+                                  SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.08, duration: 0.5), SKAction.rotate(toAngle: -0.08, duration: 0.5)]))]))
+        let title = outlinedLabel(ct.name.uppercased(), size: 20, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 1.8)
+        title.position = CGPoint(x: W / 2, y: H / 2 + 90)
+        o.addChild(title)
+        let cl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        cl.text = "+\(coins) 🐚"
+        cl.fontSize = 20
+        cl.position = CGPoint(x: W / 2, y: H / 2 + 58)
+        o.addChild(cl)
+        for (k, c) in cards.prefix(8).enumerated() {
+            guard let d = Cards.byId(c.id) else { continue }
+            let tile = cardTile(d)
+            tile.setScale(0.8)
+            let col = k % 4, row = k / 4
+            tile.position = CGPoint(x: W / 2 - 120 + CGFloat(col) * 80, y: H / 2 - 10 - CGFloat(row) * 100)
+            tile.alpha = 0
+            o.addChild(tile)
+            tile.run(SKAction.sequence([SKAction.wait(forDuration: 0.35 + Double(k) * 0.12), SKAction.group([SKAction.fadeIn(withDuration: 0.15), SKAction.sequence([SKAction.scale(to: 0.95, duration: 0.1), SKAction.scale(to: 0.8, duration: 0.1)])])]))
+            let n = outlinedLabel("+\(c.n)", size: 16, fill: UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1), thickness: 1.5)
+            n.position = CGPoint(x: 0, y: -52)
+            tile.addChild(n)
+        }
+        let close = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        close.text = "Tocca per continuare"
+        close.fontSize = 13
+        close.position = CGPoint(x: W / 2, y: H / 2 - 240)
+        o.addChild(close)
+        addChild(o)
+        infoOverlay = o
+        infoCardId = nil
+    }
+
+    // MARK: Strada dei trofei
+
+    func showRoad() {
+        infoOverlay?.removeFromParent()
+        let o = SKNode()
+        o.zPosition = 60
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.6), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let panel = SKShapeNode(rectOf: CGSize(width: 330, height: 560), cornerRadius: 20)
+        panel.fillColor = UIColor(red: 0.04, green: 0.18, blue: 0.24, alpha: 0.97)
+        panel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        panel.lineWidth = 2.5
+        panel.position = CGPoint(x: W / 2, y: H / 2 + 10)
+        o.addChild(panel)
+        let t = outlinedLabel("STRADA DEI TROFEI", size: 20, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 1.8)
+        t.position = CGPoint(x: W / 2, y: H / 2 + 258)
+        o.addChild(t)
+        let sub = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        sub.text = "Hai \(Profile.trophies) 🏆 · arena: \(Profile.arenas[Profile.arenaIndex].name)"
+        sub.fontSize = 12
+        sub.position = CGPoint(x: W / 2, y: H / 2 + 234)
+        o.addChild(sub)
+        let claimed = TrophyRoad.claimed
+        let ready = TrophyRoad.claimable
+        let next = TrophyRoad.rewards.filter { $0.trophies > Profile.trophies }
+        let rows = Array(ready.prefix(4)) + Array(next.prefix(8 - min(4, ready.count)))
+        for (k, r) in rows.enumerated() {
+            let y = H / 2 + 190 - CGFloat(k) * 56
+            let row = SKShapeNode(rectOf: CGSize(width: 300, height: 48), cornerRadius: 12)
+            let can = r.trophies <= Profile.trophies && !claimed.contains(r.trophies)
+            row.fillColor = can ? UIColor(red: 0.15, green: 0.45, blue: 0.25, alpha: 0.9) : UIColor(white: 1, alpha: 0.07)
+            row.strokeColor = can ? UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1) : UIColor(white: 1, alpha: 0.2)
+            row.position = CGPoint(x: W / 2, y: y)
+            o.addChild(row)
+            let tl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            let arena = Profile.arenas.first { $0.trophies == r.trophies }
+            tl.text = "🏆 \(r.trophies)" + (arena != nil ? " · \(arena!.name)" : "")
+            tl.fontSize = 12
+            tl.horizontalAlignmentMode = .left
+            tl.position = CGPoint(x: W / 2 - 140, y: y + 4)
+            o.addChild(tl)
+            let rl = SKLabelNode(fontNamed: "AvenirNext-Medium")
+            rl.text = r.text
+            rl.fontSize = 11
+            rl.fontColor = UIColor(white: 1, alpha: 0.8)
+            rl.horizontalAlignmentMode = .left
+            rl.position = CGPoint(x: W / 2 - 140, y: y - 14)
+            o.addChild(rl)
+            if can {
+                let b = chunkyButton("RISCATTA", name: "btnRoadClaim\(r.trophies)", color: UIColor(red: 1, green: 0.74, blue: 0.12, alpha: 1),
+                                     size: CGSize(width: 86, height: 30), fontSize: 11)
+                b.position = CGPoint(x: W / 2 + 100, y: y)
+                o.addChild(b)
+            } else {
+                let lk = SKLabelNode(text: "🔒")
+                lk.fontSize = 16
+                lk.verticalAlignmentMode = .center
+                lk.position = CGPoint(x: W / 2 + 120, y: y)
+                o.addChild(lk)
+            }
+        }
+        let close = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        close.text = "Tocca fuori per chiudere"
+        close.fontSize = 12
+        close.position = CGPoint(x: W / 2, y: H / 2 - 262)
+        o.addChild(close)
+        addChild(o)
+        infoOverlay = o
+        infoCardId = nil
+    }
+
+    // MARK: Negozio
+
+    func buildShop() {
+        let panel = SKShapeNode(rectOf: CGSize(width: 340, height: 590), cornerRadius: 22)
+        panel.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.93)
+        panel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        panel.lineWidth = 3
+        panel.position = CGPoint(x: W / 2, y: 385)
+        content.addChild(panel)
+        let title = outlinedLabel("NEGOZIO", size: 24, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 2)
+        title.position = CGPoint(x: W / 2, y: 650)
+        content.addChild(title)
+        // regalo del giorno
+        let gift = SKShapeNode(rectOf: CGSize(width: 310, height: 52), cornerRadius: 14)
+        gift.fillColor = Shop.giftClaimed ? UIColor(white: 1, alpha: 0.06) : UIColor(red: 0.2, green: 0.5, blue: 0.3, alpha: 0.9)
+        gift.strokeColor = UIColor(white: 1, alpha: 0.3)
+        gift.position = CGPoint(x: W / 2, y: 600)
+        content.addChild(gift)
+        let gl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        gl.text = "🎁 Regalo del giorno"
+        gl.fontSize = 15
+        gl.horizontalAlignmentMode = .left
+        gl.verticalAlignmentMode = .center
+        gl.position = CGPoint(x: W / 2 - 140, y: 600)
+        content.addChild(gl)
+        if Shop.giftClaimed {
+            let d = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+            d.text = "Torna domani"
+            d.fontSize = 12
+            d.fontColor = UIColor(white: 1, alpha: 0.6)
+            d.verticalAlignmentMode = .center
+            d.position = CGPoint(x: W / 2 + 95, y: 600)
+            content.addChild(d)
+        } else {
+            let b = chunkyButton("GRATIS", name: "btnGift", color: UIColor(red: 1, green: 0.74, blue: 0.12, alpha: 1), size: CGSize(width: 86, height: 34), fontSize: 13)
+            b.position = CGPoint(x: W / 2 + 95, y: 600)
+            b.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.08, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)])))
+            content.addChild(b)
+        }
+        // offerte del giorno
+        let ol = outlinedLabel("OFFERTE DEL GIORNO", size: 15, fill: .white, thickness: 1.4)
+        ol.position = CGPoint(x: W / 2, y: 552)
+        content.addChild(ol)
+        for (i, of) in Shop.offers.enumerated() {
+            guard let c = Cards.byId(of.cardId) else { continue }
+            let x = W / 2 - 105 + CGFloat(i) * 105
+            let tile = cardTile(c)
+            tile.position = CGPoint(x: x, y: 482)
+            tile.name = "btnOffer\(i)"
+            content.addChild(tile)
+            let q = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            q.text = "x\(of.copies) copie"
+            q.fontSize = 11
+            q.position = CGPoint(x: x, y: 422)
+            content.addChild(q)
+            let done = Shop.bought(i)
+            let b = chunkyButton(done ? "PRESA ✓" : "\(of.price) 🐚", name: "btnOffer\(i)",
+                                 color: done ? UIColor(white: 0.4, alpha: 1) : (Missions.coins >= of.price ? UIColor(red: 0.2, green: 0.75, blue: 0.3, alpha: 1) : UIColor(red: 0.6, green: 0.4, blue: 0.2, alpha: 1)),
+                                 size: CGSize(width: 90, height: 30), fontSize: 12)
+            b.position = CGPoint(x: x, y: 397)
+            content.addChild(b)
+        }
+        // bauli
+        let bl = outlinedLabel("BAULI", size: 15, fill: .white, thickness: 1.4)
+        bl.position = CGPoint(x: W / 2, y: 352)
+        content.addChild(bl)
+        for (k, (t, price)) in Shop.chestPrices.enumerated() {
+            let x = W / 2 - 105 + CGFloat(k) * 105
+            let ct = Chests.types[t]
+            let box = SKShapeNode(rectOf: CGSize(width: 96, height: 110), cornerRadius: 14)
+            box.fillColor = UIColor(white: 1, alpha: 0.08)
+            box.strokeColor = UIColor(white: 1, alpha: 0.25)
+            box.position = CGPoint(x: x, y: 282)
+            box.name = "btnBuyChest\(k)"
+            content.addChild(box)
+            let ic = SKLabelNode(text: ct.icon)
+            ic.fontSize = 36
+            ic.verticalAlignmentMode = .center
+            ic.position = CGPoint(x: x, y: 300)
+            ic.name = "btnBuyChest\(k)"
+            content.addChild(ic)
+            let nm = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            nm.text = ct.name
+            nm.fontSize = 9
+            nm.position = CGPoint(x: x, y: 262)
+            content.addChild(nm)
+            let b = chunkyButton("\(price) 🐚", name: "btnBuyChest\(k)", color: Missions.coins >= price ? UIColor(red: 0.2, green: 0.75, blue: 0.3, alpha: 1) : UIColor(red: 0.6, green: 0.4, blue: 0.2, alpha: 1),
+                                 size: CGSize(width: 80, height: 28), fontSize: 12)
+            b.position = CGPoint(x: x, y: 214)
+            content.addChild(b)
+        }
+        let sk = chunkyButton("🎨 ASPETTO TORRETTE", name: "btnSkins", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1), size: CGSize(width: 220, height: 36), fontSize: 13)
+        sk.position = CGPoint(x: W / 2, y: 150)
+        content.addChild(sk)
+        let info = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        info.text = "Le offerte cambiano ogni giorno. Solo conchiglie, niente soldi veri."
+        info.fontSize = 10
+        info.fontColor = UIColor(white: 1, alpha: 0.7)
+        info.position = CGPoint(x: W / 2, y: 110)
+        content.addChild(info)
     }
 
     func cardTile(_ c: CardDef) -> SKNode {
@@ -1475,6 +1815,8 @@ final class MenuScene: SKScene {
         content.addChild(cv)
         let body = SKLabelNode(fontNamed: "AvenirNext-Medium")
         body.text = """
+        • Vinci partite per ottenere bauli: si aprono col tempo (4 posti in Battaglia). Nel Negozio: regalo del giorno, offerte di carte e bauli.
+        • Strada dei trofei: tocca la barra dei trofei per riscattare i premi.
         • Ogni carta va dal livello 1 al 10: vinci partite per ottenere copie, poi migliorala dal mazzo con le conchiglie (+10% vita e danni a livello).
         • Trascina una carta sulla tua metà di spiaggia per schierarla. Tienila premuta per vedere le statistiche.
         • Le carte costano ghiaccioli: si ricaricano da soli e nell'ultimo minuto vanno al doppio.
@@ -1627,6 +1969,36 @@ final class MenuScene: SKScene {
                 return
             }
             if all.contains("btnUpgrade") { return }
+            if let r = all.first(where: { $0.hasPrefix("btnRush") }), let i = Int(r.dropFirst(7)) {
+                let cost = Chests.rushCost(i)
+                if Missions.coins >= cost, Chests.slots[i] != nil {
+                    Missions.coins -= cost
+                    info.removeFromParent()
+                    infoOverlay = nil
+                    if let res = Chests.openSlot(i) { showChestOpen(type: res.type, cards: res.cards, coins: res.coins) }
+                    show(.battle, animated: false)
+                } else {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                }
+                return
+            }
+            if let r = all.first(where: { $0.hasPrefix("btnRoadClaim") }), let t = Int(r.dropFirst(12)),
+               let rw = TrophyRoad.rewards.first(where: { $0.trophies == t }) {
+                info.removeFromParent()
+                infoOverlay = nil
+                if let res = TrophyRoad.claim(rw) {
+                    if let op = res.opened, let ct = rw.chest {
+                        showChestOpen(type: ct, cards: op.cards, coins: op.coins + rw.coins)
+                    } else {
+                        Sfx.play("coin", on: self)
+                        toast("🏆 Premio riscattato: " + res.text)
+                        showRoad()
+                    }
+                }
+                coinLabel.text = "🐚 \(Missions.coins)"
+                if tab == .battle { show(.battle, animated: false) }
+                return
+            }
             if all.contains("btnApplySwap"), let v = pendingVerdict, let r = v.remove, let a = v.add, let i = Profile.deck.firstIndex(of: r) {
                 var d = Profile.deck
                 d[i] = a
@@ -1673,6 +2045,41 @@ final class MenuScene: SKScene {
             return
         }
         switch tapped {
+        case "navShop": pendingCard = nil; show(.shop)
+        case "btnSkins": show(.missions)
+        case "btnRoad": showRoad()
+        case "btnGift":
+            if let g = Shop.claimGift() {
+                Sfx.play("coin", on: self)
+                toast("🎁 Regalo: " + g)
+                show(.shop, animated: false)
+            }
+        case let n where n.hasPrefix("btnChest"):
+            if let i = Int(n.dropFirst(8)) { tapChest(i) }
+        case let n where n.hasPrefix("btnOffer"):
+            if let i = Int(n.dropFirst(8)) {
+                if Shop.buy(i) {
+                    Sfx.play("coin", on: self)
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    toast("🛍️ Comprate \(Shop.offers[i].copies) copie di \(Cards.byId(Shop.offers[i].cardId)?.name ?? "")")
+                } else if !Shop.bought(i) {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                }
+                show(.shop, animated: false)
+            }
+        case let n where n.hasPrefix("btnBuyChest"):
+            if let k = Int(n.dropFirst(11)), k < Shop.chestPrices.count {
+                let (t, price) = Shop.chestPrices[k]
+                if Missions.coins >= price {
+                    Missions.coins -= price
+                    let r = Chests.open(type: t)
+                    show(.shop, animated: false)
+                    showChestOpen(type: t, cards: r.cards, coins: r.coins)
+                } else {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                    toast("Servono \(price) 🐚 (ne hai \(Missions.coins))")
+                }
+            }
         case "navDeck": pendingCard = nil; pendingSlot = nil; show(.deck)
         case "navBattle": pendingCard = nil; show(.battle)
         case "navRules": pendingCard = nil; show(.rules)

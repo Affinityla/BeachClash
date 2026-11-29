@@ -37,9 +37,15 @@ enum Art {
     // MARK: Arena disegnata una volta sola come texture
 
     static func arenaTexture() -> SKTexture {
-        if let t = Sprites.cache["arena"] { return t }
+        // ogni arena può avere il suo sfondo (arena_bg_1, arena_bg_2… dal server)
+        let idx = Profile.arenaIndex
+        if let t = Sprites.cache["arena\(idx)"] { return t }
+        if idx > 0, let ext = Sprites.external("arena_bg_\(idx)") {
+            Sprites.cache["arena\(idx)"] = ext
+            return ext
+        }
         if let ext = Sprites.external("arena_bg") {
-            Sprites.cache["arena"] = ext
+            Sprites.cache["arena\(idx)"] = ext
             return ext
         }
         let size = CGSize(width: W, height: H - arenaBottom)
@@ -222,7 +228,7 @@ enum Art {
             }
         }
         let tex = SKTexture(image: img)
-        Sprites.cache["arena"] = tex
+        Sprites.cache["arena\(idx)"] = tex
         return tex
     }
 

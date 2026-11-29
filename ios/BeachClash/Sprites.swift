@@ -167,7 +167,7 @@ enum Sprites {
 
     /// Dopo un aggiornamento dal server: rilegge le immagini esterne
     static func clearExternal() {
-        for k in cache.keys where k.hasPrefix("ext-") { cache.removeValue(forKey: k) }
+        for k in cache.keys where k.hasPrefix("ext-") || k.hasPrefix("arena") { cache.removeValue(forKey: k) }
     }
 
     /// Fogli di animazione a più viste (di fronte, di schiena, di profilo, attacco)
