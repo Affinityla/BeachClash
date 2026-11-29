@@ -111,7 +111,17 @@ enum Sprites {
         return CGSize(width: s, height: s)
     }
 
+    /// Immagine esterna opzionale (PNG nel progetto): se c'è, sostituisce il disegno in codice
+    static func external(_ name: String) -> SKTexture? {
+        if let t = cache["ext-" + name] { return t }
+        guard let img = UIImage(named: name) else { return nil }
+        let t = SKTexture(image: img)
+        cache["ext-" + name] = t
+        return t
+    }
+
     static func unit(_ d: CardDef) -> SKTexture {
+        if let ext = external("unit_" + d.id) { return ext }
         let size = canvas(for: d)
         return make("unit-" + d.id, size) { g, s in
             let c = CGPoint(x: s.width / 2, y: s.height / 2)
@@ -133,6 +143,12 @@ enum Sprites {
             case "squalo": shark(g, c, r, d.color)
             case "temporale": stormIcon(g, c, r)
             case "re": king(g, c, r, d.color)
+            case "fenicottero": flamingo(g, c, r, d.color)
+            case "pescatore": fisher(g, c, r, d.color)
+            case "moto": jetski(g, c, r, d.color)
+            case "crema": sunscreen(g, c, r)
+            case "tromba": twister(g, c, r)
+            case "polpo": octopus(g, c, r, d.color)
             default: ball(g, c, r, d.color)
             }
         }
@@ -527,6 +543,303 @@ enum Sprites {
         crown.closeSubpath()
         fill(g, crown, UIColor(red: 1, green: 0.8, blue: 0.15, alpha: 1), outline: 1.2, light: 0.6)
         ball(g, CGPoint(x: c.x, y: c.y - r * 1.02), r * 0.09, UIColor(red: 0.9, green: 0.1, blue: 0.3, alpha: 1), outline: 0.6)
+    }
+
+    static func flamingo(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        // ciambella
+        let ring = CGMutablePath()
+        ring.addEllipse(in: CGRect(x: c.x - r, y: c.y - r * 0.55, width: r * 2, height: r * 1.5))
+        ring.addEllipse(in: CGRect(x: c.x - r * 0.45, y: c.y - r * 0.15, width: r * 0.9, height: r * 0.6))
+        g.saveGState()
+        g.addPath(ring)
+        g.clip(using: .evenOdd)
+        if let gr = gradient([col.mixed(with: .white, 0.5), col, col.darker(0.65)], [0, 0.5, 1]) {
+            g.drawRadialGradient(gr, startCenter: CGPoint(x: c.x - r * 0.4, y: c.y - r * 0.3), startRadius: 0,
+                                 endCenter: c, endRadius: r * 1.2, options: [.drawsAfterEndLocation])
+        }
+        g.restoreGState()
+        g.addPath(ring)
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(1.5)
+        g.strokePath()
+        shine(g, CGPoint(x: c.x - r * 0.55, y: c.y - r * 0.2), r * 0.22, r * 0.1)
+        // collo e testa
+        let neck = CGMutablePath()
+        neck.move(to: CGPoint(x: c.x + r * 0.55, y: c.y - r * 0.2))
+        neck.addCurve(to: CGPoint(x: c.x + r * 0.35, y: c.y - r * 1.45), control1: CGPoint(x: c.x + r * 1.2, y: c.y - r * 0.7), control2: CGPoint(x: c.x - r * 0.1, y: c.y - r * 1.0))
+        g.addPath(neck)
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(r * 0.36)
+        g.setLineCap(.round)
+        g.strokePath()
+        g.addPath(neck)
+        g.setStrokeColor(col.cgColor)
+        g.setLineWidth(r * 0.24)
+        g.strokePath()
+        ball(g, CGPoint(x: c.x + r * 0.35, y: c.y - r * 1.5), r * 0.25, col, outline: 1.2)
+        let beak = CGMutablePath()
+        beak.move(to: CGPoint(x: c.x + r * 0.5, y: c.y - r * 1.58))
+        beak.addLine(to: CGPoint(x: c.x + r * 0.95, y: c.y - r * 1.35))
+        beak.addLine(to: CGPoint(x: c.x + r * 0.5, y: c.y - r * 1.4))
+        beak.closeSubpath()
+        fill(g, beak, UIColor(white: 0.95, alpha: 1), outline: 0.9)
+        g.setFillColor(ink.cgColor)
+        g.fill(CGRect(x: c.x + r * 0.78, y: c.y - r * 1.48, width: r * 0.18, height: r * 0.12))
+        g.addPath(ellipse(CGPoint(x: c.x + r * 0.32, y: c.y - r * 1.55), r * 0.06, r * 0.06))
+        g.fillPath()
+    }
+
+    static func fisher(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        // canna da pesca
+        line(g, [CGPoint(x: c.x + r * 0.7, y: c.y + r * 0.2), CGPoint(x: c.x + r * 1.35, y: c.y - r * 1.5)], UIColor(red: 0.45, green: 0.3, blue: 0.15, alpha: 1), r * 0.12)
+        g.move(to: CGPoint(x: c.x + r * 1.35, y: c.y - r * 1.5))
+        g.addQuadCurve(to: CGPoint(x: c.x + r * 1.55, y: c.y - r * 0.4), control: CGPoint(x: c.x + r * 1.7, y: c.y - r * 1.2))
+        g.setStrokeColor(UIColor(white: 1, alpha: 0.9).cgColor)
+        g.setLineWidth(0.6)
+        g.strokePath()
+        ball(g, CGPoint(x: c.x + r * 1.55, y: c.y - r * 0.35), r * 0.12, UIColor(red: 1, green: 0.3, blue: 0.2, alpha: 1), outline: 0.6)
+        ball(g, CGPoint(x: c.x + r * 0.75, y: c.y + r * 0.15), r * 0.27, skin, outline: 1)
+        ball(g, CGPoint(x: c.x - r * 0.8, y: c.y + r * 0.2), r * 0.27, skin, outline: 1)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.3), r * 0.75, r * 0.68), col, outline: 1.4)
+        for s in [-1.0, 1.0] {
+            fill(g, roundRect(CGRect(x: c.x + CGFloat(s) * r * 0.35 - r * 0.15, y: c.y + r * 0.2, width: r * 0.3, height: r * 0.3), r * 0.05), col.darker(0.8), outline: 0.8)
+        }
+        ball(g, CGPoint(x: c.x, y: c.y - r * 0.4), r * 0.5, skin, outline: 1.3)
+        // cappello da pescatore
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.68), r * 0.72, r * 0.25), UIColor(red: 0.85, green: 0.80, blue: 0.62, alpha: 1), outline: 1.1)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.82), r * 0.45, r * 0.3), UIColor(red: 0.88, green: 0.84, blue: 0.66, alpha: 1), outline: 1.1)
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.38), gap: r * 0.18, r: r * 0.11)
+        g.setFillColor(UIColor(white: 0.85, alpha: 1).cgColor)
+        g.addPath(ellipse(CGPoint(x: c.x, y: c.y - r * 0.08), r * 0.28, r * 0.16))
+        g.fillPath()
+    }
+
+    static func jetski(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for k in 0..<4 {
+            g.setFillColor(UIColor(white: 1, alpha: 0.75 - CGFloat(k) * 0.15).cgColor)
+            g.addPath(ellipse(CGPoint(x: c.x + CGFloat(k % 2 == 0 ? -1 : 1) * r * 0.35, y: c.y + r * (1.05 + CGFloat(k) * 0.18)), r * 0.25, r * 0.15))
+            g.fillPath()
+        }
+        let hull = CGMutablePath()
+        hull.move(to: CGPoint(x: c.x, y: c.y - r * 1.45))
+        hull.addQuadCurve(to: CGPoint(x: c.x + r * 0.7, y: c.y + r * 1.0), control: CGPoint(x: c.x + r * 0.85, y: c.y - r * 0.6))
+        hull.addLine(to: CGPoint(x: c.x - r * 0.7, y: c.y + r * 1.0))
+        hull.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r * 1.45), control: CGPoint(x: c.x - r * 0.85, y: c.y - r * 0.6))
+        fill(g, hull, UIColor(white: 0.96, alpha: 1), outline: 1.5)
+        g.saveGState()
+        g.addPath(hull)
+        g.clip()
+        g.setFillColor(col.cgColor)
+        g.fill(CGRect(x: c.x - r, y: c.y - r * 1.5, width: r * 2, height: r * 0.8))
+        g.setFillColor(UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1).cgColor)
+        g.fill(CGRect(x: c.x - r, y: c.y - r * 0.72, width: r * 2, height: r * 0.12))
+        g.restoreGState()
+        g.addPath(hull)
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(1.5)
+        g.strokePath()
+        fill(g, roundRect(CGRect(x: c.x - r * 0.28, y: c.y + r * 0.0, width: r * 0.56, height: r * 0.8), r * 0.25), UIColor(white: 0.15, alpha: 1), outline: 1)
+        line(g, [CGPoint(x: c.x - r * 0.55, y: c.y - r * 0.35), CGPoint(x: c.x + r * 0.55, y: c.y - r * 0.35)], ink, r * 0.12)
+        ball(g, CGPoint(x: c.x, y: c.y + r * 0.1), r * 0.38, tan, outline: 1.2)
+        g.setFillColor(ink.cgColor)
+        g.addPath(roundRect(CGRect(x: c.x - r * 0.3, y: c.y - r * 0.05, width: r * 0.6, height: r * 0.15), r * 0.07))
+        g.fillPath()
+    }
+
+    static func sunscreen(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        let body = roundRect(CGRect(x: c.x - r * 0.6, y: c.y - r * 0.7, width: r * 1.2, height: r * 1.9), r * 0.35)
+        fill(g, body, UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), outline: 1.4, light: 0.6)
+        fill(g, roundRect(CGRect(x: c.x - r * 0.3, y: c.y - r * 1.25, width: r * 0.6, height: r * 0.6), r * 0.12), UIColor(red: 1, green: 0.45, blue: 0.15, alpha: 1), outline: 1.2)
+        ball(g, CGPoint(x: c.x, y: c.y + r * 0.25), r * 0.32, UIColor(red: 1, green: 0.55, blue: 0.1, alpha: 1), outline: 1)
+        for k in 0..<8 {
+            let a = CGFloat(k) * .pi / 4
+            line(g, [CGPoint(x: c.x + cos(a) * r * 0.42, y: c.y + r * 0.25 + sin(a) * r * 0.42),
+                     CGPoint(x: c.x + cos(a) * r * 0.55, y: c.y + r * 0.25 + sin(a) * r * 0.55)], UIColor(red: 1, green: 0.55, blue: 0.1, alpha: 1), r * 0.09)
+        }
+        shine(g, CGPoint(x: c.x - r * 0.32, y: c.y - r * 0.2), r * 0.1, r * 0.4)
+    }
+
+    static func twister(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        for k in 0..<5 {
+            let y = c.y - r * 1.1 + CGFloat(k) * r * 0.5
+            let w = r * (1.3 - CGFloat(k) * 0.22)
+            let p = CGMutablePath()
+            p.addEllipse(in: CGRect(x: c.x - w + CGFloat(k) * r * 0.08, y: y - r * 0.18, width: w * 2, height: r * 0.36))
+            g.addPath(p)
+            g.setStrokeColor(ink.cgColor)
+            g.setLineWidth(r * 0.24)
+            g.strokePath()
+            g.addPath(p)
+            g.setStrokeColor(UIColor(red: 0.70, green: 0.80, blue: 0.90, alpha: 1).mixed(with: .white, CGFloat(k) * 0.08).cgColor)
+            g.setLineWidth(r * 0.15)
+            g.strokePath()
+        }
+    }
+
+    static func octopus(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for k in 0..<8 {
+            let a = CGFloat(k) / 8 * .pi * 2 + 0.2
+            let p = CGMutablePath()
+            let start = CGPoint(x: c.x + cos(a) * r * 0.5, y: c.y + r * 0.2 + sin(a) * r * 0.4)
+            let end = CGPoint(x: c.x + cos(a) * r * 1.45, y: c.y + r * 0.2 + sin(a) * r * 1.1)
+            p.move(to: start)
+            p.addCurve(to: end, control1: CGPoint(x: start.x + cos(a + 0.9) * r * 0.6, y: start.y + sin(a + 0.9) * r * 0.6),
+                       control2: CGPoint(x: end.x + cos(a - 1.2) * r * 0.4, y: end.y + sin(a - 1.2) * r * 0.4))
+            g.addPath(p)
+            g.setStrokeColor(ink.cgColor)
+            g.setLineWidth(r * 0.34)
+            g.setLineCap(.round)
+            g.strokePath()
+            g.addPath(p)
+            g.setStrokeColor(col.cgColor)
+            g.setLineWidth(r * 0.22)
+            g.strokePath()
+            g.setFillColor(UIColor(white: 1, alpha: 0.6).cgColor)
+            g.addPath(ellipse(CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2), r * 0.05, r * 0.05))
+            g.fillPath()
+        }
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.2), r * 0.85, r * 0.95), col, outline: 1.6)
+        shine(g, CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.65), r * 0.28, r * 0.16)
+        for (dx, dy) in [(0.4, -0.6), (-0.5, 0.1), (0.25, 0.15)] {
+            g.setFillColor(col.darker(0.75).cgColor)
+            g.addPath(ellipse(CGPoint(x: c.x + CGFloat(dx) * r, y: c.y + CGFloat(dy) * r), r * 0.1, r * 0.1))
+            g.fillPath()
+        }
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.05), gap: r * 0.3, r: r * 0.2)
+    }
+
+    // MARK: - Torri in vista 3/4
+
+    static func lifeguardTower(team: Int) -> SKTexture {
+        if let ext = external("torre_\(team)") { return ext }
+        return make("lgtower-\(team)", CGSize(width: 64, height: 86)) { g, s in
+            let col = teamColors[team]
+            let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
+            // gambe posteriori
+            line(g, [CGPoint(x: 17, y: 50), CGPoint(x: 12, y: 82)], wood.darker(0.6), 4.5)
+            line(g, [CGPoint(x: 47, y: 50), CGPoint(x: 52, y: 82)], wood.darker(0.6), 4.5)
+            // traverse a X
+            line(g, [CGPoint(x: 18, y: 60), CGPoint(x: 46, y: 80)], wood.darker(0.75), 2.5)
+            line(g, [CGPoint(x: 46, y: 60), CGPoint(x: 18, y: 80)], wood.darker(0.75), 2.5)
+            // scala
+            line(g, [CGPoint(x: 28, y: 52), CGPoint(x: 26, y: 84)], wood, 2)
+            line(g, [CGPoint(x: 36, y: 52), CGPoint(x: 38, y: 84)], wood, 2)
+            for k in 0..<5 { line(g, [CGPoint(x: 27, y: 57 + CGFloat(k) * 6), CGPoint(x: 37, y: 57 + CGFloat(k) * 6)], wood.darker(0.85), 1.6) }
+            // gambe anteriori
+            for (a, b) in [(CGPoint(x: 15, y: 48), CGPoint(x: 9, y: 84)), (CGPoint(x: 49, y: 48), CGPoint(x: 55, y: 84))] {
+                line(g, [a, b], ink, 6.5)
+                line(g, [a, b], wood, 4.5)
+            }
+            // piattaforma
+            fill(g, roundRect(CGRect(x: 9, y: 34, width: 46, height: 17), 3), col, outline: 1.6)
+            g.setFillColor(UIColor.white.cgColor)
+            g.fill(CGRect(x: 10, y: 40, width: 44, height: 4))
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont(name: "AvenirNext-Heavy", size: 6.5) ?? UIFont.boldSystemFont(ofSize: 6.5),
+                                                        .foregroundColor: col.darker(0.6)]
+            let sos = NSAttributedString(string: "SOS", attributes: attrs)
+            sos.draw(at: CGPoint(x: 32 - sos.size().width / 2, y: 38.5))
+            // bagnino di vedetta
+            ball(g, CGPoint(x: 32, y: 29), 7, tan, outline: 1.3)
+            g.setFillColor(ink.cgColor)
+            g.addPath(roundRect(CGRect(x: 26.5, y: 26.5, width: 11, height: 3.2), 1.5))
+            g.fillPath()
+            // pali e tettoia a strisce
+            line(g, [CGPoint(x: 12, y: 36), CGPoint(x: 12, y: 15)], wood.darker(0.8), 2.2)
+            line(g, [CGPoint(x: 52, y: 36), CGPoint(x: 52, y: 15)], wood.darker(0.8), 2.2)
+            let roof = CGMutablePath()
+            roof.move(to: CGPoint(x: 5, y: 18))
+            roof.addQuadCurve(to: CGPoint(x: 59, y: 18), control: CGPoint(x: 32, y: -6))
+            roof.addQuadCurve(to: CGPoint(x: 5, y: 18), control: CGPoint(x: 32, y: 13))
+            g.saveGState()
+            g.addPath(roof)
+            g.clip()
+            for k in 0..<7 {
+                (k % 2 == 0 ? col : UIColor.white).setFill()
+                g.fill(CGRect(x: 5 + CGFloat(k) * 54 / 7, y: 0, width: 54 / 7 + 0.5, height: 20))
+            }
+            if let gr = gradient([UIColor(white: 1, alpha: 0.35), UIColor(white: 0, alpha: 0.2)], [0, 1]) {
+                g.drawLinearGradient(gr, start: CGPoint(x: 0, y: 2), end: CGPoint(x: 0, y: 18), options: [])
+            }
+            g.restoreGState()
+            g.addPath(roof)
+            g.setStrokeColor(ink.cgColor)
+            g.setLineWidth(1.5)
+            g.strokePath()
+        }
+    }
+
+    static func beachBar(team: Int) -> SKTexture {
+        if let ext = external("bar_\(team)") { return ext }
+        return make("beachbar-\(team)", CGSize(width: 86, height: 80)) { g, s in
+            let col = teamColors[team]
+            let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
+            // pali
+            for x in [14.0, 72.0] { line(g, [CGPoint(x: CGFloat(x), y: 30), CGPoint(x: CGFloat(x), y: 72)], wood.darker(0.7), 3.5) }
+            // retro con bottiglie
+            fill(g, CGPath(rect: CGRect(x: 16, y: 32, width: 54, height: 18), transform: nil), wood.darker(0.55), outline: 1.2)
+            let bottles = [UIColor(red: 0.2, green: 0.6, blue: 0.3, alpha: 1), UIColor(red: 1, green: 0.5, blue: 0.1, alpha: 1),
+                           UIColor(red: 0.3, green: 0.5, blue: 0.9, alpha: 1), UIColor(red: 0.9, green: 0.2, blue: 0.3, alpha: 1),
+                           UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)]
+            for (k, b) in bottles.enumerated() {
+                fill(g, roundRect(CGRect(x: 21 + CGFloat(k) * 9.5, y: 37, width: 5, height: 11), 1.5), b, outline: 0.8)
+            }
+            // bancone
+            fill(g, roundRect(CGRect(x: 10, y: 50, width: 66, height: 24), 3), wood, outline: 1.6)
+            for k in 0..<3 { line(g, [CGPoint(x: 12, y: 57 + CGFloat(k) * 6), CGPoint(x: 74, y: 57 + CGFloat(k) * 6)], wood.darker(0.8), 1) }
+            fill(g, roundRect(CGRect(x: 6, y: 47, width: 74, height: 6), 2), col, outline: 1.3)
+            fill(g, roundRect(CGRect(x: 28, y: 55, width: 30, height: 13), 2.5), UIColor(red: 0.98, green: 0.96, blue: 0.9, alpha: 1), outline: 1.1)
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont(name: "AvenirNext-Heavy", size: 9) ?? UIFont.boldSystemFont(ofSize: 9),
+                                                        .foregroundColor: col.darker(0.7)]
+            let bar = NSAttributedString(string: "BAR", attributes: attrs)
+            bar.draw(at: CGPoint(x: 43 - bar.size().width / 2, y: 55.5))
+            // tetto di paglia con frange
+            let roof = CGMutablePath()
+            roof.move(to: CGPoint(x: 2, y: 34))
+            roof.addLine(to: CGPoint(x: 20, y: 6))
+            roof.addLine(to: CGPoint(x: 66, y: 6))
+            roof.addLine(to: CGPoint(x: 84, y: 34))
+            for k in 0..<14 {
+                let x = 84 - CGFloat(k + 1) * 82 / 14
+                roof.addLine(to: CGPoint(x: x + 82 / 28, y: k % 2 == 0 ? 40 : 37))
+                roof.addLine(to: CGPoint(x: x, y: 34))
+            }
+            roof.closeSubpath()
+            fill(g, roof, UIColor(red: 0.90, green: 0.74, blue: 0.40, alpha: 1), outline: 1.6, light: 0.35)
+            g.saveGState()
+            g.addPath(roof)
+            g.clip()
+            for k in 0..<18 {
+                let x = 4 + CGFloat(k) * 4.6
+                line(g, [CGPoint(x: 43 + (x - 43) * 0.55, y: 6), CGPoint(x: x, y: 40)], UIColor(red: 0.68, green: 0.50, blue: 0.24, alpha: 0.7), 0.8)
+            }
+            g.restoreGState()
+            fill(g, roundRect(CGRect(x: 18, y: 2, width: 50, height: 7), 3), col, outline: 1.2)
+        }
+    }
+
+    static func deckPanel() -> SKTexture {
+        return make("deck-panel", CGSize(width: W, height: arenaBottom)) { g, s in
+            for k in 0..<6 {
+                let y = CGFloat(k) * s.height / 6
+                let base = k % 2 == 0 ? UIColor(red: 0.55, green: 0.36, blue: 0.20, alpha: 1) : UIColor(red: 0.50, green: 0.33, blue: 0.18, alpha: 1)
+                if let gr = gradient([base.mixed(with: .white, 0.12), base, base.darker(0.8)], [0, 0.5, 1]) {
+                    g.saveGState()
+                    g.clip(to: CGRect(x: 0, y: y, width: s.width, height: s.height / 6))
+                    g.drawLinearGradient(gr, start: CGPoint(x: 0, y: y), end: CGPoint(x: 0, y: y + s.height / 6), options: [])
+                    g.restoreGState()
+                }
+                line(g, [CGPoint(x: 0, y: y), CGPoint(x: s.width, y: y)], UIColor(red: 0.30, green: 0.18, blue: 0.08, alpha: 1), 1.2)
+                for n in 0..<3 {
+                    let x = CGFloat((k * 97 + n * 131) % Int(s.width))
+                    g.setFillColor(UIColor(red: 0.30, green: 0.18, blue: 0.08, alpha: 0.8).cgColor)
+                    g.addPath(ellipse(CGPoint(x: x, y: y + s.height / 12), 1.2, 1.2))
+                    g.fillPath()
+                }
+            }
+            if let gr = gradient([UIColor(white: 0, alpha: 0.45), UIColor(white: 0, alpha: 0)], [0, 1]) {
+                g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: 14), options: [])
+            }
+        }
     }
 
     // MARK: - Torri

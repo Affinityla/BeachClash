@@ -409,7 +409,7 @@ final class MenuScene: SKScene {
         let preview = SKNode()
         preview.position = CGPoint(x: W / 2, y: 352)
         for (dx, team) in [(-70.0, 0), (70.0, 1)] {
-            let u = Art.umbrella(radius: 17, color: teamColors[team])
+            let u = Art.umbrellaIcon(radius: 19, color: teamColors[team])
             u.position = CGPoint(x: CGFloat(dx), y: 0)
             preview.addChild(u)
             u.run(SKAction.repeatForever(SKAction.rotate(byAngle: CGFloat(dx > 0 ? -1 : 1) * .pi * 2, duration: 14)))
@@ -511,9 +511,10 @@ final class MenuScene: SKScene {
         content.addChild(sub)
 
         for (i, c) in Cards.all.enumerated() {
-            let col = i % 4, row = i / 4
+            let col = i % 5, row = i / 5
             let tile = cardTile(c)
-            tile.position = CGPoint(x: W / 2 - 117 + CGFloat(col) * 78, y: 565 - CGFloat(row) * 98)
+            tile.setScale(0.85)
+            tile.position = CGPoint(x: W / 2 - 128 + CGFloat(col) * 64, y: 568 - CGFloat(row) * 84)
             let chosen = deckIds.contains(c.id)
             tile.alpha = chosen ? 1 : 0.4
             if chosen {
@@ -541,7 +542,7 @@ final class MenuScene: SKScene {
         info.numberOfLines = 0
         info.preferredMaxLayoutWidth = 300
         info.verticalAlignmentMode = .top
-        info.position = CGPoint(x: W / 2, y: 175)
+        info.position = CGPoint(x: W / 2, y: 170)
         content.addChild(info)
     }
 

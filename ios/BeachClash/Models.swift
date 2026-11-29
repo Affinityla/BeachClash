@@ -66,6 +66,9 @@ enum Cards {
         CardDef(id: "gabbiani", name: "Gabbiani", cost: 3, hp: 90, dmg: 32, rate: 1.0, range: 12, speed: 72, radius: 7, count: 3,
                 flying: true, hitsAir: true, color: UIColor(white: 0.97, alpha: 1), rarity: 0,
                 desc: "Stormo volante che ignora le passerelle."),
+        CardDef(id: "fenicottero", name: "Fenicottero", cost: 3, hp: 1100, dmg: 0, rate: 0, range: 0, speed: 0, radius: 15,
+                isBuilding: true, color: UIColor(red: 1.0, green: 0.50, blue: 0.70, alpha: 1), rarity: 0, life: 25,
+                desc: "Gonfiabile gigante: attira i nemici e li tiene occupati."),
         // Rare
         CardDef(id: "animatore", name: "Animatore", cost: 3, hp: 340, dmg: 40, rate: 1.0, range: 14, speed: 50, radius: 10,
                 color: UIColor(red: 0.20, green: 0.75, blue: 0.40, alpha: 1), rarity: 1,
@@ -82,6 +85,12 @@ enum Cards {
         CardDef(id: "pedalo", name: "Pedalò", cost: 5, hp: 750, dmg: 60, rate: 1.2, range: 14, speed: 44, radius: 15,
                 buildingsOnly: true, color: UIColor(white: 0.96, alpha: 1), rarity: 1, swims: true,
                 desc: "Attraversa l'acqua ovunque. Rotto, libera 2 Granchi."),
+        CardDef(id: "pescatore", name: "Pescatore", cost: 4, hp: 380, dmg: 75, rate: 1.6, range: 115, speed: 38, radius: 10,
+                hitsAir: true, color: UIColor(red: 0.45, green: 0.55, blue: 0.30, alpha: 1), rarity: 1,
+                desc: "Lancia l'amo da molto lontano, anche contro chi vola."),
+        CardDef(id: "moto", name: "Moto d'acqua", cost: 4, hp: 600, dmg: 110, rate: 1.2, range: 14, speed: 95, radius: 12,
+                buildingsOnly: true, color: UIColor(red: 0.95, green: 0.25, blue: 0.20, alpha: 1), rarity: 1, swims: true,
+                desc: "Velocissima: sfreccia anche sull'acqua verso gli edifici."),
         // Epiche
         CardDef(id: "onda", name: "Onda", cost: 3, hp: 0, dmg: 150, rate: 0, range: 0, speed: 0, radius: 12,
                 isSpell: true, color: UIColor(red: 0.20, green: 0.60, blue: 0.95, alpha: 1), rarity: 2,
@@ -95,13 +104,22 @@ enum Cards {
         CardDef(id: "squalo", name: "Squalo", cost: 5, hp: 950, dmg: 150, rate: 1.5, range: 14, speed: 55, radius: 14,
                 color: UIColor(red: 0.45, green: 0.55, blue: 0.65, alpha: 1), rarity: 2, swims: true,
                 desc: "Nuota ovunque e morde fortissimo."),
+        CardDef(id: "crema", name: "Crema solare", cost: 3, hp: 0, dmg: 260, rate: 0, range: 0, speed: 0, radius: 11,
+                isSpell: true, color: UIColor(red: 1.0, green: 0.85, blue: 0.25, alpha: 1), rarity: 2,
+                desc: "Cura le tue truppe e i tuoi ombrelloni nell'area."),
+        CardDef(id: "tromba", name: "Tromba d'aria", cost: 4, hp: 0, dmg: 45, rate: 0, range: 0, speed: 0, radius: 12,
+                isSpell: true, color: UIColor(red: 0.60, green: 0.70, blue: 0.80, alpha: 1), rarity: 2,
+                desc: "Risucchia i nemici al centro per 3 secondi e li danneggia."),
         // Leggendarie
         CardDef(id: "temporale", name: "Temporale", cost: 6, hp: 0, dmg: 230, rate: 0, range: 0, speed: 0, radius: 12,
                 isSpell: true, color: UIColor(red: 0.35, green: 0.38, blue: 0.50, alpha: 1), rarity: 3,
                 desc: "Fulmini ad area e sabbia bagnata che rallenta 5 s."),
         CardDef(id: "re", name: "Re del Lido", cost: 7, hp: 2600, dmg: 120, rate: 1.5, range: 16, speed: 32, radius: 17,
                 buildingsOnly: true, color: UIColor(red: 0.95, green: 0.55, blue: 0.30, alpha: 1), rarity: 3,
-                desc: "Boss che chiama un Bagnino ogni 7 secondi.")
+                desc: "Boss che chiama un Bagnino ogni 7 secondi."),
+        CardDef(id: "polpo", name: "Polpo", cost: 6, hp: 1300, dmg: 75, rate: 1.1, range: 16, speed: 40, radius: 15,
+                color: UIColor(red: 0.80, green: 0.30, blue: 0.45, alpha: 1), rarity: 3, swims: true,
+                desc: "Otto tentacoli: colpisce tutti i nemici attorno a sé.")
     ]
 
     static let defaultDeck = ["granchi", "bagnino", "scimmia", "gabbiani", "surfista", "nonna", "castello", "onda"]

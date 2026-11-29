@@ -51,11 +51,6 @@ enum Art {
                 g.drawLinearGradient(sand, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             }
 
-            // corsie battute dai passi
-            for bx in bridgeXs {
-                UIColor(white: 1, alpha: 0.16).setFill()
-                UIBezierPath(roundedRect: CGRect(x: bx - 17, y: 40, width: 34, height: size.height - 80), cornerRadius: 17).fill()
-            }
 
             // sabbia bagnata vicino all'acqua
             let wetColors = [UIColor(red: 0.78, green: 0.64, blue: 0.44, alpha: 0).cgColor,
@@ -134,7 +129,29 @@ enum Art {
                 UIBezierPath(ovalIn: CGRect(x: x, y: y, width: 3, height: 1.2)).fill()
             }
 
-            // passerelle di legno
+            // passerelle di legno lungo le corsie (dalle torri alla battigia)
+            for bx in bridgeXs {
+                for (y0, y1) in [(CGFloat(130), ry - 16), (ry + 16, CGFloat(525))] {
+                    UIColor(white: 0, alpha: 0.15).setFill()
+                    UIBezierPath(rect: CGRect(x: bx - 13, y: y0 + 3, width: 30, height: y1 - y0)).fill()
+                    var y = y0
+                    var k = 0
+                    while y < y1 {
+                        let h = min(7, y1 - y)
+                        (k % 2 == 0 ? UIColor(red: 0.80, green: 0.62, blue: 0.40, alpha: 1) : UIColor(red: 0.76, green: 0.58, blue: 0.36, alpha: 1)).setFill()
+                        UIBezierPath(rect: CGRect(x: bx - 15, y: y, width: 30, height: h - 1)).fill()
+                        UIColor(red: 0.55, green: 0.38, blue: 0.20, alpha: 0.6).setFill()
+                        UIBezierPath(rect: CGRect(x: bx - 15, y: y + h - 1, width: 30, height: 1)).fill()
+                        y += 7
+                        k += 1
+                    }
+                    UIColor(red: 0.50, green: 0.33, blue: 0.17, alpha: 1).setFill()
+                    UIBezierPath(rect: CGRect(x: bx - 16, y: y0, width: 2, height: y1 - y0)).fill()
+                    UIBezierPath(rect: CGRect(x: bx + 14, y: y0, width: 2, height: y1 - y0)).fill()
+                }
+            }
+
+            // passerelle sull'acqua
             for bx in bridgeXs {
                 UIColor(white: 0, alpha: 0.18).setFill()
                 UIBezierPath(rect: CGRect(x: bx - 19, y: ry - 22, width: 44, height: 48)).fill()
@@ -148,6 +165,12 @@ enum Art {
                 UIBezierPath(roundedRect: CGRect(x: bx - 24, y: ry - 26, width: 4, height: 52), cornerRadius: 2).fill()
                 UIBezierPath(roundedRect: CGRect(x: bx + 20, y: ry - 26, width: 4, height: 52), cornerRadius: 2).fill()
             }
+
+            // vignettatura ai bordi
+            if let vg = CGGradient(colorsSpace: cs, colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.28).cgColor] as CFArray, locations: [0.55, 1]) {
+                g.drawRadialGradient(vg, startCenter: CGPoint(x: size.width / 2, y: size.height / 2), startRadius: 0,
+                                     endCenter: CGPoint(x: size.width / 2, y: size.height / 2), endRadius: size.height * 0.62, options: [.drawsAfterEndLocation])
+            }
         }
         return SKTexture(image: img)
     }
@@ -157,14 +180,25 @@ enum Art {
     static func umbrella(radius r: CGFloat, color: UIColor) -> SKNode {
         let team = color == teamColors[0] ? 0 : 1
         let n = SKNode()
-        let sh = circle(r, fill: UIColor(white: 0, alpha: 0.25))
-        sh.position = CGPoint(x: 6, y: -7)
+        let sh = SKShapeNode(ellipseOf: CGSize(width: 58, height: 22))
+        sh.fillColor = UIColor(white: 0, alpha: 0.25)
+        sh.strokeColor = .clear
+        sh.position = CGPoint(x: 4, y: -14)
         n.addChild(sh)
-        let sp = SKSpriteNode(texture: Sprites.umbrella(team: team, radius: r))
-        sp.size = CGSize(width: r * 2 + 8, height: r * 2 + 8)
+        let sp = SKSpriteNode(texture: Sprites.lifeguardTower(team: team))
+        sp.size = CGSize(width: 64, height: 86)
+        sp.position = CGPoint(x: 0, y: 26)
         sp.name = "sprite"
         n.addChild(sp)
         return n
+    }
+
+    /// Icona dell'ombrellone visto dall'alto (menu e interfaccia)
+    static func umbrellaIcon(radius r: CGFloat, color: UIColor) -> SKNode {
+        let team = color == teamColors[0] ? 0 : 1
+        let sp = SKSpriteNode(texture: Sprites.umbrella(team: team, radius: r))
+        sp.size = CGSize(width: r * 2 + 8, height: r * 2 + 8)
+        return sp
     }
 
     static func brokenUmbrella(radius r: CGFloat) -> SKNode {
@@ -189,13 +223,18 @@ enum Art {
     static func kiosk(color: UIColor) -> SKNode {
         let team = color == teamColors[0] ? 0 : 1
         let n = SKNode()
-        n.addChild(rect(48, 48, fill: UIColor(white: 0, alpha: 0.25), corner: 9, at: CGPoint(x: 6, y: -7)))
-        let sp = SKSpriteNode(texture: Sprites.kiosk(team: team))
-        sp.size = CGSize(width: 60, height: 60)
+        let sh = SKShapeNode(ellipseOf: CGSize(width: 80, height: 26))
+        sh.fillColor = UIColor(white: 0, alpha: 0.25)
+        sh.strokeColor = .clear
+        sh.position = CGPoint(x: 4, y: -18)
+        n.addChild(sh)
+        let sp = SKSpriteNode(texture: Sprites.beachBar(team: team))
+        sp.size = CGSize(width: 86, height: 80)
+        sp.position = CGPoint(x: 0, y: 14)
         sp.name = "sprite"
         n.addChild(sp)
-        n.addChild(rect(2, 18, fill: UIColor(white: 0.3, alpha: 1), at: CGPoint(x: 16, y: 32)))
-        let flag = rect(12, 8, fill: color, at: CGPoint(x: 23, y: 37))
+        let flag = rect(12, 8, fill: color, at: CGPoint(x: 9, y: 58))
+        n.addChild(rect(1.5, 14, fill: UIColor(white: 0.3, alpha: 1), at: CGPoint(x: 2, y: 56)))
         flag.run(SKAction.repeatForever(SKAction.sequence([
             SKAction.scaleX(to: 0.75, duration: 0.35), SKAction.scaleX(to: 1.0, duration: 0.35)])))
         n.addChild(flag)
@@ -267,7 +306,9 @@ enum Art {
             }
         }
         let sprite = SKSpriteNode(texture: Sprites.unit(d))
-        sprite.size = size
+        let k: CGFloat = d.isBuilding || d.isSpell ? 1.2 : 1.4
+        sprite.size = CGSize(width: size.width * k, height: size.height * k)
+        sprite.position = CGPoint(x: 0, y: d.isSpell ? 0 : r * 0.25)
         sprite.name = "sprite"
         n.addChild(sprite)
         return n

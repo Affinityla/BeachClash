@@ -18,6 +18,7 @@ final class GameScene: SKScene {
     var lastTime: TimeInterval = 0
     var countdown: CGFloat = 0
     var doubleAnnounced = false
+    var vortices: [(pos: CGPoint, team: Int, time: CGFloat, dps: CGFloat, node: SKNode)] = []
 
     // Mazzo del giocatore (salvato sul telefono)
     var deckIds: [String] = Cards.defaultDeck
@@ -96,13 +97,13 @@ final class GameScene: SKScene {
             arena.addChild(cover)
         }
 
-        let panel = SKSpriteNode(color: UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 1), size: CGSize(width: W, height: arenaBottom))
+        let panel = SKSpriteNode(texture: Sprites.deckPanel(), size: CGSize(width: W, height: arenaBottom))
         panel.position = CGPoint(x: W / 2, y: arenaBottom / 2)
-        panel.zPosition = 79
+        panel.zPosition = -2
         ui.addChild(panel)
         let rim = SKSpriteNode(color: UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1), size: CGSize(width: W, height: 3))
         rim.position = CGPoint(x: W / 2, y: arenaBottom - 1)
-        rim.zPosition = 79
+        rim.zPosition = -1
         ui.addChild(rim)
     }
 
@@ -274,7 +275,7 @@ final class GameScene: SKScene {
 
     func showOverlay(title: String, subtitle: String, body: String, buttons: [(String, String, UIColor)]) {
         let o = basePanel(height: 520)
-        let umb = Art.umbrella(radius: 30, color: teamColors[1])
+        let umb = Art.umbrellaIcon(radius: 30, color: teamColors[1])
         umb.position = CGPoint(x: W / 2, y: H / 2 + 210)
         umb.run(SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: 12)))
         o.addChild(umb)
@@ -312,6 +313,7 @@ final class GameScene: SKScene {
         fx.removeAllChildren()
         entities = []
         projectiles = []
+        vortices = []
         elixir = [5, 5]
         crowns = [0, 0]
         timeLeft = 180
@@ -367,9 +369,9 @@ final class GameScene: SKScene {
 
     func botDeckPick() -> [CardDef] {
         // un mazzo sensato: almeno un tank, una difesa aerea e un incantesimo
-        var ids = [["nonna", "re", "pedalo", "squalo"].randomElement()!,
-                   ["scimmia", "gabbiani"].randomElement()!,
-                   ["onda", "pallone", "temporale"].randomElement()!]
+        var ids = [["nonna", "re", "pedalo", "squalo", "polpo"].randomElement()!,
+                   ["scimmia", "gabbiani", "pescatore"].randomElement()!,
+                   ["onda", "pallone", "temporale", "tromba"].randomElement()!]
         for c in Cards.all.shuffled() where ids.count < 8 && !ids.contains(c.id) {
             ids.append(c.id)
         }
@@ -383,6 +385,9 @@ final class GameScene: SKScene {
         e.node.addChild(art)
         e.art = art
         attachBar(e, alwaysVisible: true)
+        let barY: CGFloat = king ? 64 : 74
+        e.barBg.position = CGPoint(x: 0, y: barY)
+        e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: barY)
         add(e)
     }
 
@@ -475,6 +480,8 @@ final class GameScene: SKScene {
         switch c.id {
         case "pallone": castBall(c, team: team, at: p)
         case "temporale": castStorm(c, team: team, at: p)
+        case "crema": castHeal(c, team: team, at: p)
+        case "tromba": castVortex(c, team: team, at: p)
         default: castWave(c, team: team, at: p)
         }
     }
@@ -529,6 +536,76 @@ final class GameScene: SKScene {
         actions.append(SKAction.removeFromParent())
         ball.run(SKAction.group([SKAction.sequence(actions),
                                  SKAction.repeatForever(SKAction.rotate(byAngle: 8, duration: 0.6))]))
+    }
+
+    func castHeal(_ c: CardDef, team: Int, at p: CGPoint) {
+        let glow = Art.circle(75, fill: UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 0.35), stroke: UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1), width: 2)
+        glow.position = p
+        glow.zPosition = 6
+        glow.setScale(0.3)
+        world.addChild(glow)
+        glow.run(SKAction.sequence([SKAction.scale(to: 1, duration: 0.25), SKAction.wait(forDuration: 0.3), SKAction.fadeOut(withDuration: 0.4), SKAction.removeFromParent()]))
+        for _ in 0..<14 {
+            let sp = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            sp.text = "+"
+            sp.fontSize = CGFloat.random(in: 12...20)
+            sp.fontColor = UIColor(red: 0.5, green: 1, blue: 0.5, alpha: 1)
+            sp.position = CGPoint(x: p.x + CGFloat.random(in: -60...60), y: p.y + CGFloat.random(in: -50...50))
+            sp.zPosition = 80
+            fx.addChild(sp)
+            sp.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: 0, y: 30, duration: 0.8), SKAction.fadeOut(withDuration: 0.8)]), SKAction.removeFromParent()]))
+        }
+        for e in entities where e.team == team && !e.dead && dist(e.pos, p) < 75 + e.radius {
+            let amount = e.isTower ? c.dmg * 0.6 : c.dmg
+            let healed = min(e.maxHp - e.hp, amount)
+            if healed > 0 {
+                e.hp += healed
+                floatText("+\(Int(healed))", at: CGPoint(x: e.pos.x, y: e.pos.y + e.radius + 6), color: UIColor(red: 0.5, green: 1, blue: 0.5, alpha: 1))
+            }
+        }
+    }
+
+    func castVortex(_ c: CardDef, team: Int, at p: CGPoint) {
+        let n = SKNode()
+        n.position = p
+        n.zPosition = 65
+        for k in 0..<4 {
+            let ring = SKShapeNode(ellipseOf: CGSize(width: 150 - CGFloat(k) * 32, height: 90 - CGFloat(k) * 18))
+            ring.strokeColor = UIColor(red: 0.85, green: 0.9, blue: 1, alpha: 0.7 - CGFloat(k) * 0.1)
+            ring.lineWidth = 3
+            ring.fillColor = k == 0 ? UIColor(red: 0.6, green: 0.7, blue: 0.85, alpha: 0.15) : .clear
+            ring.run(SKAction.repeatForever(SKAction.rotate(byAngle: (k % 2 == 0 ? 1 : -1) * .pi * 2, duration: 0.9 + Double(k) * 0.2)))
+            n.addChild(ring)
+        }
+        n.setScale(0.2)
+        n.run(SKAction.scale(to: 1, duration: 0.2))
+        fx.addChild(n)
+        vortices.append((pos: p, team: team, time: 3, dps: c.dmg, node: n))
+    }
+
+    func updateVortices(dt: CGFloat) {
+        var keep: [(pos: CGPoint, team: Int, time: CGFloat, dps: CGFloat, node: SKNode)] = []
+        for var v in vortices {
+            v.time -= dt
+            for e in entities where e.team != v.team && !e.dead && dist(e.pos, v.pos) < 85 + e.radius {
+                if !e.isStructure {
+                    let dx = v.pos.x - e.pos.x, dy = v.pos.y - e.pos.y
+                    let d = max(hypot(dx, dy), 0.01)
+                    let step = min(d, 70 * dt)
+                    let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
+                    if e.ignoresWater || !illegalRiver(np) { e.pos = np }
+                }
+                e.hp -= v.dps * dt * (e.isTower ? 0.35 : 1)
+                if e.isKing { e.active = true }
+                if e.team == 0 && e.isTower { damageBy["tromba", default: 0] += v.dps * dt * 0.35 }
+            }
+            if v.time > 0 {
+                keep.append(v)
+            } else {
+                v.node.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 0.1, duration: 0.25), SKAction.fadeOut(withDuration: 0.25)]), SKAction.removeFromParent()]))
+            }
+        }
+        vortices = keep
     }
 
     func castStorm(_ c: CardDef, team: Int, at p: CGPoint) {
@@ -622,6 +699,7 @@ final class GameScene: SKScene {
             updateEntity(e, dt: dt)
         }
         updateProjectiles(dt: dt)
+        updateVortices(dt: dt)
         separate()
         cleanup(dt: dt)
         if pendingEnd {
@@ -795,6 +873,11 @@ final class GameScene: SKScene {
                 a.firstHit = false
             }
             applyDamage(t, dmg, source: a.sourceId)
+            if a.id == "polpo" {
+                for o in entities where o.team != a.team && !o.dead && o !== t && !o.flying && dist(o.pos, a.pos) < a.radius + o.radius + 26 {
+                    applyDamage(o, dmg * 0.8, source: a.sourceId)
+                }
+            }
             let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
             let d = max(hypot(dx, dy), 0.01)
             a.art?.run(SKAction.sequence([SKAction.moveBy(x: dx / d * 5, y: dy / d * 5, duration: 0.06),
@@ -1107,16 +1190,16 @@ final class GameScene: SKScene {
         if let th = threats.max(by: { $0.pos.y < $1.pos.y }) {
             let near = threats.filter { dist($0.pos, th.pos) < 60 }
             var pick: Int?
-            if near.count >= 3 { pick = find(["onda", "pallone", "temporale", "scimmia", "bagnino"]) }
-            if pick == nil && th.flying { pick = find(["scimmia", "gabbiani", "castello"]) }
-            if pick == nil && th.maxHp > 500 { pick = find(["granchi", "medusa", "squalo", "castello", "bagnino", "gabbiani"]) }
-            if pick == nil { pick = find(["bagnino", "scimmia", "animatore", "granchi", "gabbiani", "castello", "medusa"]) }
+            if near.count >= 3 { pick = find(["onda", "pallone", "tromba", "temporale", "polpo", "scimmia", "bagnino"]) }
+            if pick == nil && th.flying { pick = find(["scimmia", "pescatore", "gabbiani", "castello"]) }
+            if pick == nil && th.maxHp > 500 { pick = find(["granchi", "medusa", "fenicottero", "squalo", "castello", "bagnino", "gabbiani"]) }
+            if pick == nil { pick = find(["bagnino", "scimmia", "pescatore", "animatore", "granchi", "gabbiani", "castello", "medusa", "fenicottero"]) }
             guard let i = pick else { return }
             let c = hand[i]
             var p: CGPoint
             if c.isSpell {
                 p = th.pos
-            } else if c.id == "medusa" {
+            } else if c.id == "medusa" || c.id == "fenicottero" {
                 p = CGPoint(x: th.pos.x, y: th.pos.y + 35)
             } else if c.isBuilding {
                 p = CGPoint(x: W / 2 + (th.pos.x < W / 2 ? -40 : 40), y: 600)
@@ -1127,13 +1210,17 @@ final class GameScene: SKScene {
             return
         }
 
+        if let hurt = entities.first(where: { $0.team == 1 && $0.isTower && !$0.dead && $0.hp < $0.maxHp * 0.6 }), let i = find(["crema"]) {
+            play(team: 1, index: i, at: hurt.pos)
+            return
+        }
         if elixir[1] >= 7, let i = find(["carretto"]), Int.random(in: 0..<3) == 0 {
             play(team: 1, index: i, at: CGPoint(x: W / 2 + CGFloat.random(in: -50...50), y: 600))
             return
         }
 
         if elixir[1] >= 8.5 || (elixir[1] >= 6 && Int.random(in: 0..<5) == 0) {
-            let order = ["re", "nonna", "pedalo", "squalo", "surfista", "bagnino", "animatore", "gabbiani", "granchi", "scimmia"].shuffled()
+            let order = ["re", "polpo", "nonna", "pedalo", "squalo", "moto", "surfista", "bagnino", "animatore", "pescatore", "gabbiani", "granchi", "scimmia"].shuffled()
             guard let i = find(order) else { return }
             let c = hand[i]
             let towers = entities.filter { $0.team == 0 && $0.isTower && !$0.isKing && !$0.dead }
@@ -1342,12 +1429,18 @@ final class GameScene: SKScene {
             "carretto": "Il carretto dei Gelati dà ghiaccioli al bot: distruggilo presto.",
             "squalo": "Lo Squalo nuota ovunque: Granchi e Medusa lo fermano bene.",
             "temporale": "Il Temporale colpisce un'area grande: non tenere tutto vicino.",
-            "re": "Il Re del Lido chiama Bagnini: attaccalo con tanti colpi rapidi."
+            "re": "Il Re del Lido chiama Bagnini: attaccalo con tanti colpi rapidi.",
+            "fenicottero": "Il Fenicottero è solo un'esca: ignoralo con truppe che puntano agli edifici.",
+            "pescatore": "Il Pescatore colpisce da lontano: mandagli contro Gabbiani o Surfista.",
+            "moto": "La Moto d'acqua è velocissima: tieni un Castello o una Medusa pronti.",
+            "crema": "Il bot cura le torri con la Crema: concentra i danni su un solo ombrellone.",
+            "tromba": "La Tromba d'aria raggruppa le truppe: entra da più direzioni.",
+            "polpo": "Il Polpo colpisce tutti attorno: usa truppe a distanza come la Scimmia."
         ]
         if let worst = damageBy.max(by: { $0.value < $1.value }), let def = Cards.byId(worst.key), let a = advice[worst.key] {
             tips.append("La carta che ti ha fatto più danni è \(def.name). " + a)
         }
-        let tanks = ["nonna", "bagnino", "re", "pedalo", "squalo"].reduce(0) { $0 + (played[$1] ?? 0) }
+        let tanks = ["nonna", "bagnino", "re", "pedalo", "squalo", "polpo", "moto"].reduce(0) { $0 + (played[$1] ?? 0) }
         if tanks == 0 {
             tips.append("Non hai giocato tank: metti un'unità resistente davanti e la Scimmia dietro.")
         }
