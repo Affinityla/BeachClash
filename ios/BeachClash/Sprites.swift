@@ -165,6 +165,20 @@ enum Sprites {
         return out.count == 4 ? out : []
     }
 
+    /// Fogli di animazione a più viste (di fronte, di schiena, di profilo, attacco)
+    static func dirFrames(_ id: String) -> [String: [SKTexture]] {
+        var out: [String: [SKTexture]] = [:]
+        for v in ["front", "back", "side", "atk"] {
+            var fr: [SKTexture] = []
+            for k in 0..<4 {
+                guard let t = external("unit_\(id)_\(v)\(k)") else { break }
+                fr.append(t)
+            }
+            if fr.count == 4 { out[v] = fr }
+        }
+        return (out["front"] != nil && out["back"] != nil && out["side"] != nil) ? out : [:]
+    }
+
     static func attackFrame(_ id: String) -> SKTexture? {
         return external("unit_\(id)_a")
     }

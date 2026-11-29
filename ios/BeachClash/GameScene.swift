@@ -656,6 +656,12 @@ final class GameScene: SKScene {
             e.node.addChild(art)
             e.art = art
             e.walkFrames = Sprites.walkFrames(c.id)
+            e.dirFrames = Sprites.dirFrames(c.id)
+            if !e.dirFrames.isEmpty, let sp = Art.sprite(of: art) {
+                // le tue truppe salgono (di schiena), quelle nemiche scendono (di fronte)
+                e.dir = team == 0 ? "back" : "front"
+                sp.texture = e.dirFrames[e.dir]?.first
+            }
             e.baseTexture = Art.sprite(of: art)?.texture
             e.facing = team == 0 ? 1 : -1
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa" && c.id != "riccio")
@@ -1264,6 +1270,17 @@ final class GameScene: SKScene {
             e.pos = np
         }
         if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
+        if !e.dirFrames.isEmpty {
+            // vista in base alla direzione, con un margine per non cambiare di continuo
+            let ax = abs(dx), ay = abs(dy)
+            if e.dir == "side" {
+                if ax < ay * 0.9 { e.dir = dy > 0 ? "back" : "front" }
+            } else if ax > ay * 1.4 {
+                e.dir = "side"
+            } else {
+                e.dir = dy > 0 ? "back" : "front"
+            }
+        }
     }
 
     func attackFactor(_ e: Entity) -> CGFloat {
@@ -1346,7 +1363,13 @@ final class GameScene: SKScene {
                 }
                 a.firstHit = false
             }
-            if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
+            if let atkF = a.dirFrames["atk"], let sp = Art.sprite(of: a.art) {
+                sp.removeAction(forKey: "walk")
+                a.animDir = ""
+                let idle = a.dirFrames[a.dir]?.first
+                sp.run(SKAction.sequence([SKAction.animate(with: atkF, timePerFrame: 0.08, resize: false, restore: false),
+                                          SKAction.run { if let i = idle { sp.texture = i } }]), withKey: "atk")
+            } else if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
                 sp.removeAction(forKey: "walk")
                 let base = a.baseTexture
                 sp.run(SKAction.sequence([SKAction.setTexture(atk), SKAction.wait(forDuration: 0.22),
@@ -1535,10 +1558,20 @@ final class GameScene: SKScene {
                     }
                     if e.moving {
                         e.walk += dt * 9
-                        if e.walkFrames.isEmpty, let sp = sp, sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
+                        if e.walkFrames.isEmpty && e.dirFrames.isEmpty, let sp = sp, sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
                             sp.yScale = 1 + 0.04 * CGFloat(abs(sin(e.walk)))
                         }
-                        if !e.walkFrames.isEmpty, let sp = sp {
+                        if !e.dirFrames.isEmpty, let sp = sp {
+                            if sp.action(forKey: "atk") == nil && (sp.action(forKey: "walk") == nil || e.animDir != e.dir) {
+                                sp.removeAction(forKey: "walk")
+                                e.animDir = e.dir
+                                if let fr = e.dirFrames[e.dir] {
+                                    sp.run(SKAction.repeatForever(SKAction.animate(with: fr, timePerFrame: 0.11, resize: false, restore: false)), withKey: "walk")
+                                }
+                            }
+                            art.zRotation += (sin(e.walk) * 0.03 - art.zRotation) * min(1, dt * 10)
+                            art.position = CGPoint(x: 0, y: art.position.y + (abs(sin(e.walk)) * 0.8 - art.position.y) * min(1, dt * 12))
+                        } else if !e.walkFrames.isEmpty, let sp = sp {
                             if sp.action(forKey: "walk") == nil {
                                 sp.run(SKAction.repeatForever(SKAction.animate(with: e.walkFrames, timePerFrame: 0.11, resize: false, restore: false)), withKey: "walk")
                             }
@@ -1551,12 +1584,16 @@ final class GameScene: SKScene {
                     } else {
                         if let sp = sp, sp.action(forKey: "walk") != nil {
                             sp.removeAction(forKey: "walk")
-                            if let base = e.baseTexture, sp.action(forKey: "atk") == nil { sp.texture = base }
+                            e.animDir = ""
+                            if sp.action(forKey: "atk") == nil {
+                                if let idle = e.dirFrames[e.dir]?.first { sp.texture = idle }
+                                else if let base = e.baseTexture { sp.texture = base }
+                            }
                         }
                         art.zRotation += (0 - art.zRotation) * min(1, dt * 10)
                         art.position = CGPoint(x: 0, y: art.position.y * max(0, 1 - dt * 10))
                         // respiro da fermi per le illustrazioni singole
-                        if e.walkFrames.isEmpty, let sp = sp, sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
+                        if e.walkFrames.isEmpty && e.dirFrames.isEmpty, let sp = sp, sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
                             e.walk += dt * 3
                             sp.yScale = 1 + 0.025 * CGFloat(sin(e.walk))
                         }

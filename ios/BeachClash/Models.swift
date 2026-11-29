@@ -278,6 +278,9 @@ final class Entity {
     var moving = false
     var facing: CGFloat = 1
     var walkFrames: [SKTexture] = []
+    var dirFrames: [String: [SKTexture]] = [:]   // viste: front, back, side, atk
+    var dir = "front"
+    var animDir = ""
     var baseTexture: SKTexture?
     var firstHit = true
     var abilityUsed = false
