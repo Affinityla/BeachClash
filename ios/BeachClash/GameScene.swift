@@ -672,11 +672,12 @@ final class GameScene: SKScene {
             land.timingMode = .easeIn
             art.run(land)
             if let sp = Art.sprite(of: art) {
+                sp.xScale = e.facing
                 sp.run(SKAction.sequence([
                     SKAction.wait(forDuration: 0.22 + Double(i) * 0.05),
-                    SKAction.scaleX(to: 1.25, y: 0.75, duration: 0.06),
-                    SKAction.scaleX(to: 0.92, y: 1.1, duration: 0.08),
-                    SKAction.scale(to: 1.0, duration: 0.08),
+                    SKAction.scaleY(to: 0.75, duration: 0.06),
+                    SKAction.scaleY(to: 1.1, duration: 0.08),
+                    SKAction.scaleY(to: 1.0, duration: 0.08),
                     SKAction.run { sp.run(SKAction.repeatForever(SKAction.sequence([
                         SKAction.scaleY(to: 1.05, duration: 0.55), SKAction.scaleY(to: 1.0, duration: 0.55)])), withKey: "breath") }]))
             }
@@ -1329,6 +1330,8 @@ final class GameScene: SKScene {
             let p = Projectile(from: a.pos, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
             p.splash = a.def?.splash ?? 0
             if a.id == "fotografo" { p.stunOnHit = 0.5 }
+            if a.id == "gelataio" { p.stunOnHit = 0.25 }
+            if a.id == "bagnina" { p.slowOnHit = 2.5 }
             p.hitsAir = a.canHitAir
             fx.addChild(p.node)
             projectiles.append(p)
@@ -1409,6 +1412,7 @@ final class GameScene: SKScene {
             if d <= max(step, 6) {
                 applyDamage(t, p.dmg, source: p.source)
                 spark(at: t.pos, color: UIColor(white: 1, alpha: 0.95))
+                if p.slowOnHit > 0 && !t.isStructure { t.slow = max(t.slow, p.slowOnHit) }
                 if p.stunOnHit > 0 && !t.isTower {
                     t.stun = max(t.stun, p.stunOnHit)
                     let fl = Art.circle(14, fill: UIColor(white: 1, alpha: 0.85))
@@ -1514,9 +1518,12 @@ final class GameScene: SKScene {
                 if let art = e.art, !e.isStructure {
                     let sp = Art.sprite(of: art)
                     // gira il personaggio verso dove cammina, con una transizione morbida
-                    if let sp = sp {
-                        let target = abs(sp.xScale) * e.facing
-                        sp.xScale += (target - sp.xScale) * min(1, dt * 14)
+                    if let sp = sp, sp.action(forKey: "spawn") == nil {
+                        // larghezza sempre 1 (o -1 se guarda a sinistra): la rotazione passa per lo zero senza fermarcisi
+                        let target = e.facing >= 0 ? 1.0 : -1.0
+                        let step = CGFloat(min(1, dt * 12)) * 2
+                        if abs(target - sp.xScale) <= step { sp.xScale = CGFloat(target) }
+                        else { sp.xScale += target > Double(sp.xScale) ? step : -step }
                     }
                     if e.moving {
                         e.walk += dt * 9
@@ -1784,10 +1791,10 @@ final class GameScene: SKScene {
             let near = threats.filter { dist($0.pos, th.pos) < 60 }
             var pick: Int?
             if near.count >= 3 { pick = find(["anguria", "onda", "pallone", "secchiata", "maremoto", "tromba", "temporale", "granita", "barbecue", "polpo", "pallavolista", "cuoco", "scimmia", "bagnino"]) }
-            if pick == nil && th.flying { pick = find(["scimmia", "pistola", "fotografo", "pellicano", "pescatore", "zanzare", "aquilone", "sirena", "gabbiani", "castello"]) }
-            if pick == nil && th.maxHp > 500 { pick = find(["granchi", "vongole", "zanzare", "medusa", "riccio", "fenicottero", "granita", "squalo", "bodybuilder", "castello", "bagnino", "gabbiani", "fuochi"]) }
+            if pick == nil && th.flying { pick = find(["scimmia", "pistola", "gelataio", "bagnina", "cavalluccio", "fotografo", "pellicano", "pescatore", "zanzare", "aquilone", "sirena", "gabbiani", "castello"]) }
+            if pick == nil && th.maxHp > 500 { pick = find(["granchi", "stelle", "vongole", "zanzare", "medusa", "riccio", "fenicottero", "granita", "squalo", "bodybuilder", "castello", "bagnino", "gabbiani", "fuochi"]) }
             if pick == nil { pick = hand.firstIndex(where: { afford($0) && !$0.isSpell && !$0.isBuilding }) }
-            if pick == nil { pick = find(["paguro", "tartaruga", "bagnino", "racchettoni", "fotografo", "scimmia", "pistola", "pescatore", "sub", "animatore", "granchi", "gabbiani", "castello", "medusa", "fenicottero", "barbecue"]) }
+            if pick == nil { pick = find(["paguro", "foca", "tartaruga", "bagnino", "ciclista", "racchettoni", "fotografo", "scimmia", "pistola", "pescatore", "sub", "animatore", "granchi", "gabbiani", "castello", "medusa", "fenicottero", "barbecue"]) }
             guard let i = pick else { return }
             let c = hand[i]
             var p: CGPoint
@@ -1822,7 +1829,7 @@ final class GameScene: SKScene {
 
         let pushAt = 9.3 - CGFloat(botProfile.aggression) * 2.2
         if elixir[1] >= pushAt || (elixir[1] >= 6 && Int.random(in: 0..<5) == 0) {
-            let order = ["re", "balena", "granchione", "polpo", "pellicano", "tartaruga", "bagnanti", "nonna", "bodybuilder", "pedalo", "squalo", "delfino", "moto", "surfista", "sirena", "bagnino", "aquilone", "animatore", "pallavolista", "pescatore", "racchettoni", "gabbiani", "granchi", "scimmia"].shuffled()
+            let order = ["orca", "capitano", "pirata", "aragosta", "re", "balena", "granchione", "polpo", "pellicano", "tartaruga", "bagnanti", "nonna", "bodybuilder", "pedalo", "squalo", "delfino", "moto", "surfista", "sirena", "bagnino", "aquilone", "animatore", "pallavolista", "pescatore", "racchettoni", "gabbiani", "granchi", "scimmia"].shuffled()
             guard let i = find(order) else { return }
             let c = hand[i]
             let towers = entities.filter { $0.team == 0 && $0.isTower && !$0.isKing && !$0.dead }
@@ -2376,7 +2383,17 @@ final class GameScene: SKScene {
             "granchione": "Il Granchio gigante colpisce ad area: usa truppe singole resistenti.",
             "cocktail": "Il Cocktail velocizza il bot: rispondi subito, non aspettare.",
             "faro": "Il Faro tira lontanissimo: attaccalo con incantesimi o truppe resistenti.",
-            "maremoto": "Il Maremoto prende tutta la larghezza: non ammassare le truppe."
+            "maremoto": "Il Maremoto prende tutta la larghezza: non ammassare le truppe.",
+            "stelle": "Le Stelle marine sono quattro e fragili: un colpo ad area le spazza.",
+            "foca": "La Foca nuota ovunque: tieni una difesa vicino ai lettini.",
+            "ciclista": "Il Ciclista è velocissimo ma fragile: Granchi o Bagnino lo fermano.",
+            "bagnina": "La Bagnina rallenta le tue truppe: attaccala con unità resistenti.",
+            "gelataio": "Il Gelataio congela per un attimo: non contare troppo sui colpi lenti.",
+            "cavalluccio": "Il Cavalluccio colpisce da lontano: i Gabbiani lo raggiungono in fretta.",
+            "aragosta": "L'Aragosta colpisce ad area: usa truppe singole e resistenti.",
+            "pirata": "Il Pirata fa danni ad area: non ammassare truppe piccole davanti a lui.",
+            "capitano": "Il Capitano spara da lontano ad area: avvicinati con truppe veloci.",
+            "orca": "L'Orca punta solo le torri: Medusa, Granchi e Fenicottero la rallentano."
         ]
         if let worst = damageBy.max(by: { $0.value < $1.value }), let def = Cards.byId(worst.key), let a = advice[worst.key] {
             tips.append("La carta che ti ha fatto più danni è \(def.name). " + a)

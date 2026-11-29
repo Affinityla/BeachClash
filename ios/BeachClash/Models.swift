@@ -215,7 +215,38 @@ enum Cards {
                 desc: "Difesa dalla gittata enorme, illumina tutta la spiaggia."),
         CardDef(id: "maremoto", name: "Maremoto", cost: 7, hp: 0, dmg: 230, rate: 0, range: 0, speed: 0, radius: 12,
                 isSpell: true, color: UIColor(red: 0.10, green: 0.45, blue: 0.85, alpha: 1), rarity: 3,
-                desc: "Un'onda larga quanto la spiaggia travolge tutto.")
+                desc: "Un'onda larga quanto la spiaggia travolge tutto."),
+        // --- Espansione 3 ---
+        CardDef(id: "stelle", name: "Stelle marine", cost: 2, hp: 85, dmg: 22, rate: 0.9, range: 10, speed: 40, radius: 6, count: 4,
+                color: UIColor(red: 1.0, green: 0.55, blue: 0.35, alpha: 1), rarity: 0,
+                desc: "Quattro stelle marine testarde che non mollano mai."),
+        CardDef(id: "foca", name: "Foca", cost: 3, hp: 520, dmg: 55, rate: 1.1, range: 14, speed: 50, radius: 12,
+                color: UIColor(red: 0.6, green: 0.62, blue: 0.66, alpha: 1), rarity: 0, swims: true,
+                desc: "Scivola in acqua e in spiaggia con la stessa grazia."),
+        CardDef(id: "ciclista", name: "Ciclista", cost: 3, hp: 380, dmg: 62, rate: 1.0, range: 14, speed: 86, radius: 10,
+                color: UIColor(red: 0.25, green: 0.65, blue: 0.95, alpha: 1), rarity: 0,
+                desc: "Pedala velocissimo sul lungomare e colpisce di sorpresa."),
+        CardDef(id: "bagnina", name: "Bagnina", cost: 4, hp: 420, dmg: 50, rate: 1.2, range: 90, speed: 46, radius: 10,
+                hitsAir: true, color: UIColor(red: 0.9, green: 0.16, blue: 0.2, alpha: 1), rarity: 1,
+                desc: "Lancia il salvagente: chi viene colpito rallenta."),
+        CardDef(id: "gelataio", name: "Gelataio", cost: 3, hp: 320, dmg: 44, rate: 1.0, range: 85, speed: 46, radius: 10,
+                hitsAir: true, color: UIColor(red: 1.0, green: 0.6, blue: 0.75, alpha: 1), rarity: 1,
+                desc: "Tira palline di gelato che congelano per un attimo."),
+        CardDef(id: "cavalluccio", name: "Cavalluccio", cost: 3, hp: 290, dmg: 46, rate: 1.0, range: 80, speed: 44, radius: 10,
+                hitsAir: true, color: UIColor(red: 1.0, green: 0.68, blue: 0.25, alpha: 1), rarity: 1, swims: true,
+                desc: "Sputa bolle da lontano e nuota ovunque."),
+        CardDef(id: "aragosta", name: "Aragosta", cost: 5, hp: 1400, dmg: 95, rate: 1.4, range: 16, speed: 36, radius: 14,
+                color: UIColor(red: 0.86, green: 0.25, blue: 0.18, alpha: 1), rarity: 2,
+                desc: "Corazzata: le chele colpiscono chi le sta vicino.", splash: 20),
+        CardDef(id: "pirata", name: "Pirata", cost: 5, hp: 1050, dmg: 120, rate: 1.3, range: 16, speed: 44, radius: 13,
+                color: UIColor(red: 0.67, green: 0.16, blue: 0.16, alpha: 1), rarity: 2,
+                desc: "All'arrembaggio! La sciabola colpisce in un'area.", splash: 22),
+        CardDef(id: "capitano", name: "Capitano", cost: 6, hp: 1150, dmg: 110, rate: 1.6, range: 100, speed: 34, radius: 14,
+                hitsAir: true, color: UIColor(red: 0.12, green: 0.16, blue: 0.32, alpha: 1), rarity: 3, swims: true,
+                desc: "Comanda il porto: colpi di cannone ad area da lontano.", splash: 30),
+        CardDef(id: "orca", name: "Orca", cost: 7, hp: 2200, dmg: 220, rate: 1.6, range: 16, speed: 50, radius: 18,
+                buildingsOnly: true, color: UIColor(red: 0.12, green: 0.13, blue: 0.16, alpha: 1), rarity: 3, swims: true,
+                desc: "La regina del mare: punta dritta alle torri e morde fortissimo.")
     ]
 
     static let defaultDeck = ["granchi", "bagnino", "scimmia", "gabbiani", "surfista", "nonna", "castello", "onda"]
@@ -299,6 +330,7 @@ final class Projectile {
     var hitsAir = false
     var trail: CGFloat = 0
     var stunOnHit: CGFloat = 0
+    var slowOnHit: CGFloat = 0
 
     init(from: CGPoint, target: Entity, dmg: CGFloat, source: String, team: Int, node: SKNode) {
         self.pos = from

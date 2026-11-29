@@ -787,6 +787,12 @@ final class MenuScene: SKScene {
     // MARK: Mazzo in stile Clash: slot fissi + collezione da scorrere
 
     var pendingCard: String?
+    var pendingSlot: Int?
+    var dragCandidate: String?
+    var dragFromSlot: Int?
+    var dragGhost: SKNode?
+    var touchTime: TimeInterval = 0
+    var scrolling = false
     var popup: SKNode?
     var sortMode = 0     // 0 costo, 1 rarità, 2 nome
     var scrollY: CGFloat = 0
@@ -873,6 +879,22 @@ final class MenuScene: SKScene {
             tile.addChild(hit)
             if pendingCard != nil {
                 tile.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.05, duration: 0.1), SKAction.rotate(toAngle: -0.05, duration: 0.1)])))
+                let glow = SKShapeNode(rectOf: CGSize(width: 76, height: 94), cornerRadius: 12)
+                glow.strokeColor = UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1)
+                glow.lineWidth = 3
+                glow.glowWidth = 3
+                glow.zPosition = -1
+                tile.addChild(glow)
+            }
+            if pendingSlot == i {
+                tile.setScale(0.98)
+                let sel = SKShapeNode(rectOf: CGSize(width: 76, height: 94), cornerRadius: 12)
+                sel.strokeColor = UIColor(red: 0.4, green: 1, blue: 0.6, alpha: 1)
+                sel.lineWidth = 3.5
+                sel.glowWidth = 4
+                sel.zPosition = 6
+                tile.addChild(sel)
+                tile.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 4, duration: 0.35), SKAction.moveBy(x: 0, y: -4, duration: 0.35)])))
             }
             content.addChild(tile)
         }
@@ -914,7 +936,15 @@ final class MenuScene: SKScene {
             tile.setScale(0.8)
             tile.position = CGPoint(x: W / 2 - 128 + CGFloat(col) * 64, y: collectionTop - 42 - CGFloat(row) * 82)
             if pendingCard == c.id {
-                tile.alpha = 0.35
+                let sel = SKShapeNode(rectOf: CGSize(width: 76, height: 94), cornerRadius: 12)
+                sel.strokeColor = UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1)
+                sel.lineWidth = 4
+                sel.glowWidth = 4
+                sel.zPosition = 6
+                tile.addChild(sel)
+                tile.setScale(0.86)
+            } else if pendingSlot != nil {
+                tile.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.04, duration: 0.12), SKAction.rotate(toAngle: -0.04, duration: 0.12)])))
             }
             let hit = SKShapeNode(rectOf: CGSize(width: 72, height: 90), cornerRadius: 10)
             hit.fillColor = UIColor(white: 1, alpha: 0.001)
@@ -925,35 +955,69 @@ final class MenuScene: SKScene {
             collectionNode.addChild(tile)
         }
 
-        // modalità scambio: la carta scelta galleggia in basso
-        if let id = pendingCard, let c = Cards.byId(id) {
-            let hint = SKShapeNode(rectOf: CGSize(width: 344, height: 84), cornerRadius: 16)
-            hint.fillColor = UIColor(red: 0.95, green: 0.55, blue: 0.1, alpha: 0.97)
-            hint.strokeColor = .white
-            hint.lineWidth = 2
-            hint.position = CGPoint(x: W / 2, y: 125)
-            hint.zPosition = 20
-            hint.name = "btnCancelSwap"
-            content.addChild(hint)
+        // barra di scambio in basso
+        let selId = pendingCard ?? pendingSlot.map { Profile.deck[$0] }
+        if let id = selId, let c = Cards.byId(id) {
+            let bar = SKShapeNode(rectOf: CGSize(width: 344, height: 80), cornerRadius: 16)
+            bar.fillColor = pendingCard != nil ? UIColor(red: 0.95, green: 0.55, blue: 0.1, alpha: 0.97) : UIColor(red: 0.15, green: 0.6, blue: 0.35, alpha: 0.97)
+            bar.strokeColor = .white
+            bar.lineWidth = 2
+            bar.position = CGPoint(x: W / 2, y: 122)
+            bar.zPosition = 20
+            bar.name = "btnBar"
+            content.addChild(bar)
             let tile = cardTile(c)
-            tile.setScale(0.75)
-            tile.position = CGPoint(x: W / 2 - 128, y: 125)
+            tile.setScale(0.7)
+            tile.position = CGPoint(x: W / 2 - 132, y: 122)
             tile.zPosition = 21
-            tile.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 4, duration: 0.4), SKAction.moveBy(x: 0, y: -4, duration: 0.4)])))
             content.addChild(tile)
             let t = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-            t.text = "Tocca una carta del mazzo"
-            t.fontSize = 15
-            t.position = CGPoint(x: W / 2 + 30, y: 130)
+            t.text = pendingCard != nil ? "Tocca lo slot da sostituire" : "Tocca la carta da mettere"
+            t.fontSize = 14
+            t.horizontalAlignmentMode = .left
+            t.position = CGPoint(x: W / 2 - 92, y: 130)
             t.zPosition = 21
             content.addChild(t)
             let t2 = SKLabelNode(fontNamed: "AvenirNext-Medium")
-            t2.text = "da sostituire con \(c.name) · tocca qui per annullare"
+            t2.text = pendingCard != nil ? "oppure trascina \(c.name) sul mazzo" : "al posto di \(c.name)"
             t2.fontSize = 10
-            t2.position = CGPoint(x: W / 2 + 30, y: 110)
+            t2.horizontalAlignmentMode = .left
+            t2.position = CGPoint(x: W / 2 - 92, y: 112)
             t2.zPosition = 21
             content.addChild(t2)
+            let info = chunkyButton("INFO", name: "btnInfoSel", color: UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1), size: CGSize(width: 56, height: 28), fontSize: 11)
+            info.position = CGPoint(x: W / 2 + 104, y: 136)
+            info.zPosition = 22
+            content.addChild(info)
+            let cancel = chunkyButton("ANNULLA", name: "btnCancelSwap", color: UIColor(white: 0.35, alpha: 1), size: CGSize(width: 56, height: 28), fontSize: 9)
+            cancel.position = CGPoint(x: W / 2 + 104, y: 104)
+            cancel.zPosition = 22
+            content.addChild(cancel)
         }
+    }
+
+    func swap(slot k: Int, with id: String) {
+        var d = Profile.deck
+        guard k < d.count, !d.contains(id) || d[k] == id else { return }
+        let old = d[k]
+        d[k] = id
+        Profile.deck = d
+        pendingCard = nil
+        pendingSlot = nil
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        show(.deck, animated: false)
+        // piccola animazione sulla carta appena entrata
+        if let c = Cards.byId(id) {
+            let col = k % 4, row = k / 4
+            let flashTile = cardTile(c)
+            flashTile.setScale(1.3)
+            flashTile.alpha = 0.9
+            flashTile.zPosition = 30
+            flashTile.position = CGPoint(x: W / 2 - 117 + CGFloat(col) * 78, y: 585 - CGFloat(row) * 86)
+            content.addChild(flashTile)
+            flashTile.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 0.88, duration: 0.2), SKAction.fadeOut(withDuration: 0.25)]), SKAction.removeFromParent()]))
+        }
+        if let oc = Cards.byId(old) { toast("\(oc.name) esce · \(Cards.byId(id)?.name ?? "") entra") }
     }
 
     func showPopup(for id: String, at p: CGPoint, canUse: Bool) {
@@ -1370,26 +1434,97 @@ final class MenuScene: SKScene {
         return nodes(at: p).compactMap { $0.name }
     }
 
+    func cardId(atName n: String) -> (id: String, slot: Int?)? {
+        if n.hasPrefix("col:") { return (String(n.dropFirst(4)), nil) }
+        if n.hasPrefix("slot:"), let k = Int(n.dropFirst(5)), k < Profile.deck.count { return (Profile.deck[k], k) }
+        return nil
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let p = touches.first?.location(in: self) else { return }
         touchStart = p
         dragging = false
+        scrolling = false
         scrollStart = scrollY
+        touchTime = Date().timeIntervalSince1970
+        dragCandidate = nil
+        dragFromSlot = nil
+        if tab == .deck && infoOverlay == nil && !names(at: p).contains("btnBar") {
+            for n in names(at: p) {
+                if n.hasPrefix("col:") && !(p.y < collectionTop && p.y > collectionBottom) { continue }
+                if let c = cardId(atName: n) { dragCandidate = c.id; dragFromSlot = c.slot; break }
+            }
+        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let p = touches.first?.location(in: self), tab == .deck, infoOverlay == nil else { return }
-        if touchStart.y < collectionTop && touchStart.y > collectionBottom && (dragging || abs(p.y - touchStart.y) > 8) {
+        let moved = hypot(p.x - touchStart.x, p.y - touchStart.y)
+        let held = Date().timeIntervalSince1970 - touchTime
+        // tenendo premuto (o muovendo in orizzontale) si trascina la carta; in verticale si scorre la collezione
+        if !dragging && !scrolling, let id = dragCandidate, moved > 6, (held > 0.22 || abs(p.x - touchStart.x) > abs(p.y - touchStart.y) || dragFromSlot != nil),
+           let c = Cards.byId(id) {
             dragging = true
             popup?.removeFromParent()
             popup = nil
+            let g = cardTile(c)
+            g.setScale(0.95)
+            g.zPosition = 70
+            g.alpha = 0.92
+            addChild(g)
+            dragGhost = g
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
+        if dragging, let g = dragGhost {
+            g.position = CGPoint(x: p.x, y: p.y + 20)
+            g.zRotation = (p.x - touchStart.x) * 0.002
+            return
+        }
+        if touchStart.y < collectionTop && touchStart.y > collectionBottom && (scrolling || abs(p.y - touchStart.y) > 8) {
+            scrolling = true
             scrollY = min(max(0, scrollStart + (p.y - touchStart.y)), maxScroll())
             collectionNode.position = CGPoint(x: 0, y: scrollY)
         }
     }
 
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        dragGhost?.removeFromParent()
+        dragGhost = nil
+        dragging = false
+        scrolling = false
+    }
+
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let p = touches.first?.location(in: self), !dragging else { return }
+        guard let p = touches.first?.location(in: self) else { return }
+        if dragging {
+            dragging = false
+            let ghost = dragGhost
+            dragGhost = nil
+            if let id = dragCandidate {
+                let target = names(at: p).compactMap { n -> Int? in n.hasPrefix("slot:") ? Int(n.dropFirst(5)) : nil }.first
+                if let k = target, dragFromSlot == nil {
+                    ghost?.removeFromParent()
+                    swap(slot: k, with: id)
+                    return
+                } else if let k = target, let from = dragFromSlot, k != from {
+                    // riordina due carte del mazzo
+                    var d = Profile.deck
+                    d.swapAt(k, from)
+                    Profile.deck = d
+                    ghost?.removeFromParent()
+                    show(.deck, animated: false)
+                    return
+                } else if dragFromSlot != nil && p.y < collectionTop && p.y > collectionBottom,
+                          let colId = names(at: p).first(where: { $0.hasPrefix("col:") }).map({ String($0.dropFirst(4)) }), let from = dragFromSlot {
+                    ghost?.removeFromParent()
+                    swap(slot: from, with: colId)
+                    return
+                }
+            }
+            ghost?.run(SKAction.sequence([SKAction.group([SKAction.fadeOut(withDuration: 0.15), SKAction.scale(to: 0.5, duration: 0.15)]), SKAction.removeFromParent()]))
+            return
+        }
+        if scrolling { scrolling = false; return }
         let all = names(at: p)
         if let info = infoOverlay {
             if all.contains("btnApplySwap"), let v = pendingVerdict, let r = v.remove, let a = v.add, let i = Profile.deck.firstIndex(of: r) {
@@ -1433,11 +1568,12 @@ final class MenuScene: SKScene {
             pop.removeFromParent()
             popup = nil
         }
-        guard let tapped = all.first(where: { $0.hasPrefix("btn") || $0.hasPrefix("nav") || $0.hasPrefix("slot:") || $0.hasPrefix("col:") }) else {
+        let priority = all.first(where: { $0.hasPrefix("btn") && $0 != "btnBar" }) ?? (all.contains("btnBar") ? "btnBar" : nil)
+        guard let tapped = priority ?? all.first(where: { $0.hasPrefix("nav") || $0.hasPrefix("slot:") || $0.hasPrefix("col:") }) else {
             return
         }
         switch tapped {
-        case "navDeck": pendingCard = nil; show(.deck)
+        case "navDeck": pendingCard = nil; pendingSlot = nil; show(.deck)
         case "navBattle": pendingCard = nil; show(.battle)
         case "navRules": pendingCard = nil; show(.rules)
         case "navMissions": pendingCard = nil; show(.missions)
@@ -1456,7 +1592,10 @@ final class MenuScene: SKScene {
             show(.deck, animated: false)
         case "btnCancelSwap":
             pendingCard = nil
+            pendingSlot = nil
             show(.deck, animated: false)
+        case "btnInfoSel":
+            if let id = pendingCard ?? pendingSlot.map({ Profile.deck[$0] }) { showInfo(id) }
         case "btnAehtra":
             startAehtraChallenge()
         case "btnAehtraInfo":
@@ -1479,21 +1618,24 @@ final class MenuScene: SKScene {
             }
             if tapped.hasPrefix("slot:"), let k = Int(tapped.dropFirst(5)) {
                 if let id = pendingCard {
-                    var d = Profile.deck
-                    d[k] = id
-                    Profile.deck = d
-                    pendingCard = nil
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    show(.deck, animated: false)
+                    swap(slot: k, with: id)
                 } else {
-                    showPopup(for: Profile.deck[k], at: p, canUse: false)
+                    pendingSlot = pendingSlot == k ? nil : k
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    show(.deck, animated: false)
                 }
                 return
             }
             if tapped.hasPrefix("col:") {
                 guard p.y < collectionTop && p.y > collectionBottom else { return }
                 let id = String(tapped.dropFirst(4))
-                showPopup(for: id, at: p, canUse: true)
+                if let k = pendingSlot {
+                    swap(slot: k, with: id)
+                } else {
+                    pendingCard = pendingCard == id ? nil : id
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    show(.deck, animated: false)
+                }
                 return
             }
             if tapped.hasPrefix("btnClaim"), let i = Int(tapped.dropFirst(8)) {

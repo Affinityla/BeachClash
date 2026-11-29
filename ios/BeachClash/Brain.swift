@@ -113,7 +113,10 @@ enum Lines {
         "fuochi": ["Buon Ferragosto!"], "delfino": ["Iiih iiih!"], "retata": ["Rete piena!"], "sirena": ["Ascoltate il mio canto"],
         "balena": ["Fate largo..."], "dj": ["Alziamo il volume!"], "anguria": ["Rotolaaa!"], "bagnanti": ["Che acqua fresca!"],
         "tartaruga": ["Piano piano..."], "riccio": ["..."], "pellicano": ["Ho il becco pieno"], "fotografo": ["Sorridete!", "Click!"],
-        "granchione": ["Chi è il più grande?"], "cocktail": ["Salute!"], "faro": ["Vi vedo tutti"], "maremoto": ["Tutti a riva!"]
+        "granchione": ["Chi è il più grande?"], "cocktail": ["Salute!"], "faro": ["Vi vedo tutti"], "maremoto": ["Tutti a riva!"],
+        "stelle": ["Brilliamo insieme!"], "foca": ["Arf arf!"], "ciclista": ["Din din, largo!"], "bagnina": ["Tutti fuori dall'acqua!"],
+        "gelataio": ["Gelato al gusto sconfitta!"], "cavalluccio": ["Blub blub!"], "aragosta": ["Chele affilate!"],
+        "pirata": ["All'arrembaggio!", "Arrr!"], "capitano": ["Fuoco ai cannoni!"], "orca": ["Il mare è mio."]
     ]
 
     static var fromAehtra: [String: [String]] {
