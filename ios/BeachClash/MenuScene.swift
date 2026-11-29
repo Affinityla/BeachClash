@@ -107,6 +107,8 @@ final class MenuScene: SKScene {
     var navButtons: [Tab: SKNode] = [:]
     var deckIds: [String] = Profile.deck
     var deckInfo = ""
+    var page = 0
+    let perPage = 20
 
     override func didMove(to view: SKView) {
         backgroundColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 1)
@@ -510,7 +512,10 @@ final class MenuScene: SKScene {
         sub.position = CGPoint(x: W / 2, y: 627)
         content.addChild(sub)
 
-        for (i, c) in Cards.all.enumerated() {
+        let pages = (Cards.all.count + perPage - 1) / perPage
+        page = min(page, pages - 1)
+        let slice = Array(Cards.all.enumerated()).filter { $0.offset / perPage == page }.map { $0.element }
+        for (i, c) in slice.enumerated() {
             let col = i % 5, row = i / 5
             let tile = cardTile(c)
             tile.setScale(0.85)
@@ -535,6 +540,22 @@ final class MenuScene: SKScene {
             tile.addChild(hit)
             content.addChild(tile)
         }
+        // pagine
+        for (name, x, symbol) in [("btnPrev", W / 2 - 110, "‹"), ("btnNext", W / 2 + 110, "›")] {
+            let enabled = name == "btnPrev" ? page > 0 : page < pages - 1
+            let b = chunkyButton(symbol, name: name, color: enabled ? UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1) : UIColor(white: 0.45, alpha: 1),
+                                 size: CGSize(width: 54, height: 36), fontSize: 26)
+            b.position = CGPoint(x: x, y: 228)
+            b.alpha = enabled ? 1 : 0.5
+            content.addChild(b)
+        }
+        let pl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        pl.text = "Pagina \(page + 1) di \(pages) · \(Cards.all.count) carte"
+        pl.fontSize = 13
+        pl.verticalAlignmentMode = .center
+        pl.position = CGPoint(x: W / 2, y: 228)
+        content.addChild(pl)
+
         let info = SKLabelNode(fontNamed: "AvenirNext-Medium")
         info.text = deckInfo.isEmpty ? "Tocca una carta per aggiungerla o toglierla. Il mazzo si salva da solo con 8 carte." : deckInfo
         info.fontSize = 12
@@ -542,7 +563,7 @@ final class MenuScene: SKScene {
         info.numberOfLines = 0
         info.preferredMaxLayoutWidth = 300
         info.verticalAlignmentMode = .top
-        info.position = CGPoint(x: W / 2, y: 170)
+        info.position = CGPoint(x: W / 2, y: 196)
         content.addChild(info)
     }
 
@@ -592,6 +613,10 @@ final class MenuScene: SKScene {
         case "navDeck": show(.deck)
         case "navBattle": show(.battle)
         case "navRules": show(.rules)
+        case "btnPrev":
+            if page > 0 { page -= 1; show(.deck, animated: false) }
+        case "btnNext":
+            if (page + 1) * perPage < Cards.all.count { page += 1; show(.deck, animated: false) }
         case "btnBattle":
             if deckIds.count != 8 {
                 show(.deck)

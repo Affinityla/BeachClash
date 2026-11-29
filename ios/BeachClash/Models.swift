@@ -46,6 +46,10 @@ struct CardDef {
     var swims: Bool = false
     var life: CGFloat = 30
     var desc: String = ""
+    var splash: CGFloat = 0
+    var spawnId: String = ""
+    var spawnEvery: CGFloat = 0
+    var deathDmg: CGFloat = 0
 }
 
 enum Cards {
@@ -119,7 +123,68 @@ enum Cards {
                 desc: "Boss che chiama un Bagnino ogni 7 secondi."),
         CardDef(id: "polpo", name: "Polpo", cost: 6, hp: 1300, dmg: 75, rate: 1.1, range: 16, speed: 40, radius: 15,
                 color: UIColor(red: 0.80, green: 0.30, blue: 0.45, alpha: 1), rarity: 3, swims: true,
-                desc: "Otto tentacoli: colpisce tutti i nemici attorno a sé.")
+                desc: "Otto tentacoli: colpisce tutti i nemici attorno a sé."),
+        // --- Espansione: 20 carte nuove ---
+        CardDef(id: "paguro", name: "Paguro", cost: 1, hp: 230, dmg: 40, rate: 1.1, range: 12, speed: 45, radius: 8,
+                color: UIColor(red: 0.95, green: 0.60, blue: 0.35, alpha: 1), rarity: 0,
+                desc: "Costa solo 1: piccolo ma corazzato dalla conchiglia."),
+        CardDef(id: "pistola", name: "Pistola d'acqua", cost: 2, hp: 190, dmg: 34, rate: 0.8, range: 80, speed: 50, radius: 9,
+                hitsAir: true, color: UIColor(red: 0.20, green: 0.70, blue: 0.95, alpha: 1), rarity: 0,
+                desc: "Spruzzi rapidi da distanza, anche in aria."),
+        CardDef(id: "zanzare", name: "Zanzare", cost: 3, hp: 42, dmg: 18, rate: 0.7, range: 10, speed: 88, radius: 5, count: 5,
+                flying: true, hitsAir: true, color: UIColor(red: 0.30, green: 0.28, blue: 0.32, alpha: 1), rarity: 0,
+                desc: "Sciame di 5 zanzare velocissime e fastidiose."),
+        CardDef(id: "secchiata", name: "Secchiata", cost: 2, hp: 0, dmg: 120, rate: 0, range: 0, speed: 0, radius: 10,
+                isSpell: true, color: UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 1), rarity: 0,
+                desc: "Un secchio d'acqua gelata: danno e stordimento breve."),
+        CardDef(id: "racchettoni", name: "Racchettoni", cost: 3, hp: 300, dmg: 48, rate: 1.0, range: 14, speed: 55, radius: 9, count: 2,
+                color: UIColor(red: 0.95, green: 0.45, blue: 0.20, alpha: 1), rarity: 0,
+                desc: "Due giocatori di racchettoni che lavorano in coppia."),
+        CardDef(id: "vongole", name: "Vongole", cost: 2, hp: 38, dmg: 16, rate: 0.9, range: 10, speed: 52, radius: 5, count: 6,
+                color: UIColor(red: 0.88, green: 0.82, blue: 0.72, alpha: 1), rarity: 0,
+                desc: "Sei vongole che mordono tutto quello che incontrano."),
+        CardDef(id: "pallavolista", name: "Pallavolista", cost: 4, hp: 420, dmg: 60, rate: 1.3, range: 90, speed: 45, radius: 10,
+                hitsAir: true, color: UIColor(red: 0.20, green: 0.45, blue: 0.85, alpha: 1), rarity: 1,
+                desc: "Schiacciate ad area: colpisce anche chi sta vicino.", splash: 30),
+        CardDef(id: "cabina", name: "Cabina", cost: 5, hp: 850, dmg: 0, rate: 0, range: 0, speed: 0, radius: 15,
+                isBuilding: true, color: UIColor(red: 0.30, green: 0.60, blue: 0.95, alpha: 1), rarity: 1, life: 40,
+                desc: "Cabina del lido: fa uscire un Bagnino ogni 9 secondi.", spawnId: "bagnino", spawnEvery: 9),
+        CardDef(id: "aquilone", name: "Aquilone", cost: 4, hp: 360, dmg: 55, rate: 1.2, range: 70, speed: 50, radius: 10,
+                flying: true, hitsAir: true, color: UIColor(red: 0.95, green: 0.30, blue: 0.45, alpha: 1), rarity: 1,
+                desc: "Vola e attacca da lontano trascinato dal vento."),
+        CardDef(id: "bodybuilder", name: "Bodybuilder", cost: 5, hp: 1400, dmg: 140, rate: 1.5, range: 14, speed: 36, radius: 13,
+                color: UIColor(red: 0.85, green: 0.55, blue: 0.35, alpha: 1), rarity: 1,
+                desc: "Muscoli da spiaggia: tanta vita e pugni pesanti."),
+        CardDef(id: "cuoco", name: "Grigliatore", cost: 4, hp: 700, dmg: 80, rate: 1.2, range: 16, speed: 42, radius: 11,
+                color: UIColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1), rarity: 1,
+                desc: "Colpi di paletta ad area sulle truppe vicine.", splash: 26),
+        CardDef(id: "sub", name: "Sub", cost: 4, hp: 420, dmg: 85, rate: 1.4, range: 72, speed: 46, radius: 10,
+                color: UIColor(red: 0.15, green: 0.20, blue: 0.28, alpha: 1), rarity: 1, swims: true,
+                desc: "Nuota ovunque e colpisce con il fucile da sub."),
+        CardDef(id: "barbecue", name: "Barbecue", cost: 4, hp: 600, dmg: 55, rate: 1.0, range: 42, speed: 0, radius: 14,
+                isBuilding: true, color: UIColor(red: 0.25, green: 0.25, blue: 0.28, alpha: 1), rarity: 2,
+                desc: "Brucia tutti i nemici di terra vicini. Dura 30 s.", splash: 40),
+        CardDef(id: "granita", name: "Granita", cost: 4, hp: 0, dmg: 45, rate: 0, range: 0, speed: 0, radius: 11,
+                isSpell: true, color: UIColor(red: 0.45, green: 0.80, blue: 1.0, alpha: 1), rarity: 2,
+                desc: "Congela tutto nell'area per 2,5 secondi."),
+        CardDef(id: "fuochi", name: "Fuochi d'artificio", cost: 5, hp: 0, dmg: 420, rate: 0, range: 0, speed: 0, radius: 11,
+                isSpell: true, color: UIColor(red: 1.0, green: 0.35, blue: 0.35, alpha: 1), rarity: 2,
+                desc: "Il razzo di Ferragosto: danno enorme in un'area piccola."),
+        CardDef(id: "delfino", name: "Delfino", cost: 5, hp: 720, dmg: 160, rate: 1.3, range: 14, speed: 82, radius: 13,
+                buildingsOnly: true, color: UIColor(red: 0.45, green: 0.65, blue: 0.85, alpha: 1), rarity: 2, swims: true,
+                desc: "Salta tra le onde dritto verso gli edifici."),
+        CardDef(id: "retata", name: "Retata", cost: 3, hp: 0, dmg: 0, rate: 0, range: 0, speed: 0, radius: 11,
+                isSpell: true, color: UIColor(red: 0.55, green: 0.45, blue: 0.30, alpha: 1), rarity: 2,
+                desc: "Lancia 3 Granchi ovunque, anche nella metà nemica.", spawnId: "granchi"),
+        CardDef(id: "sirena", name: "Sirena", cost: 5, hp: 520, dmg: 55, rate: 1.1, range: 100, speed: 42, radius: 11,
+                hitsAir: true, color: UIColor(red: 0.20, green: 0.75, blue: 0.70, alpha: 1), rarity: 3, swims: true,
+                desc: "Canta da lontano e ogni 3 s cura gli alleati vicini."),
+        CardDef(id: "balena", name: "Balena", cost: 8, hp: 3300, dmg: 150, rate: 1.8, range: 16, speed: 22, radius: 19,
+                buildingsOnly: true, color: UIColor(red: 0.30, green: 0.45, blue: 0.70, alpha: 1), rarity: 3, swims: true,
+                desc: "Gigantesca. Quando cade, l'onda colpisce tutti attorno.", deathDmg: 320),
+        CardDef(id: "dj", name: "DJ del Lido", cost: 5, hp: 900, dmg: 0, rate: 0, range: 0, speed: 0, radius: 15,
+                isBuilding: true, color: UIColor(red: 0.55, green: 0.25, blue: 0.85, alpha: 1), rarity: 3, life: 35,
+                desc: "La musica carica gli alleati: più veloci e colpi più rapidi.")
     ]
 
     static let defaultDeck = ["granchi", "bagnino", "scimmia", "gabbiani", "surfista", "nonna", "castello", "onda"]
@@ -193,6 +258,9 @@ final class Projectile {
     let dmg: CGFloat
     let source: String
     let team: Int
+    var splash: CGFloat = 0
+    var hitsAir = false
+    var trail: CGFloat = 0
 
     init(from: CGPoint, target: Entity, dmg: CGFloat, source: String, team: Int, node: SKNode) {
         self.pos = from

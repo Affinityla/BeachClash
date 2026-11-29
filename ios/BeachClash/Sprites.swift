@@ -149,6 +149,26 @@ enum Sprites {
             case "crema": sunscreen(g, c, r)
             case "tromba": twister(g, c, r)
             case "polpo": octopus(g, c, r, d.color)
+            case "paguro": hermit(g, c, r, d.color)
+            case "pistola": person(g, c, r, shirt: UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), hair: UIColor(red: 0.3, green: 0.2, blue: 0.1, alpha: 1)); waterGun(g, c, r)
+            case "zanzare": mosquito(g, c, r, d.color)
+            case "secchiata": bucket(g, c, r)
+            case "racchettoni": person(g, c, r, shirt: d.color, hair: UIColor(red: 0.95, green: 0.8, blue: 0.4, alpha: 1)); paddle(g, c, r)
+            case "vongole": clam(g, c, r, d.color)
+            case "pallavolista": person(g, c, r, shirt: d.color, hair: UIColor(red: 0.2, green: 0.15, blue: 0.1, alpha: 1), headband: .white); volley(g, c, r)
+            case "cabina": hut(g, c, r, d.color)
+            case "aquilone": kite(g, c, r, d.color)
+            case "bodybuilder": bodybuilder(g, c, r, d.color)
+            case "cuoco": person(g, c, r, shirt: .white, hair: nil, chefHat: true); spatula(g, c, r)
+            case "sub": diver(g, c, r, d.color)
+            case "barbecue": grill(g, c, r)
+            case "granita": slush(g, c, r, d.color)
+            case "fuochi": rocket(g, c, r, d.color)
+            case "delfino": dolphin(g, c, r, d.color)
+            case "retata": netIcon(g, c, r)
+            case "sirena": mermaid(g, c, r, d.color)
+            case "balena": whale(g, c, r, d.color)
+            case "dj": djBooth(g, c, r, d.color)
             default: ball(g, c, r, d.color)
             }
         }
@@ -706,6 +726,359 @@ enum Sprites {
             g.fillPath()
         }
         eyes(g, CGPoint(x: c.x, y: c.y - r * 0.05), gap: r * 0.3, r: r * 0.2)
+    }
+
+    // MARK: - Espansione
+
+    static func person(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, shirt: UIColor, hair: UIColor?, skinTone: UIColor = skin,
+                       headband: UIColor? = nil, chefHat: Bool = false) {
+        ball(g, CGPoint(x: c.x - r * 0.85, y: c.y + r * 0.15), r * 0.28, skinTone, outline: 1.1)
+        ball(g, CGPoint(x: c.x + r * 0.85, y: c.y + r * 0.15), r * 0.28, skinTone, outline: 1.1)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.32), r * 0.76, r * 0.68), shirt, outline: 1.5)
+        ball(g, CGPoint(x: c.x, y: c.y - r * 0.42), r * 0.52, skinTone, outline: 1.4)
+        if let h = hair {
+            g.saveGState()
+            g.addPath(ellipse(CGPoint(x: c.x, y: c.y - r * 0.42), r * 0.52, r * 0.52))
+            g.clip()
+            g.setFillColor(h.cgColor)
+            g.addPath(ellipse(CGPoint(x: c.x, y: c.y - r * 0.85), r * 0.68, r * 0.42))
+            g.fillPath()
+            g.restoreGState()
+        }
+        if let hb = headband {
+            line(g, [CGPoint(x: c.x - r * 0.5, y: c.y - r * 0.62), CGPoint(x: c.x + r * 0.5, y: c.y - r * 0.62)], hb, r * 0.13)
+        }
+        if chefHat {
+            fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.95), r * 0.45, r * 0.32), .white, outline: 1.1)
+            fill(g, roundRect(CGRect(x: c.x - r * 0.35, y: c.y - r * 0.85, width: r * 0.7, height: r * 0.22), r * 0.05), .white, outline: 1)
+        }
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.38), gap: r * 0.18, r: r * 0.12)
+        smile(g, CGPoint(x: c.x, y: c.y - r * 0.15), r * 0.13)
+    }
+
+    static func hermit(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for s in [-1.0, 1.0] {
+            ball(g, CGPoint(x: c.x + CGFloat(s) * r * 0.7, y: c.y - r * 0.75), r * 0.32, UIColor(red: 0.95, green: 0.4, blue: 0.25, alpha: 1), outline: 1)
+        }
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.95), gap: r * 0.28, r: r * 0.2)
+        let shell = CGMutablePath()
+        shell.move(to: CGPoint(x: c.x - r * 0.95, y: c.y + r * 0.6))
+        shell.addQuadCurve(to: CGPoint(x: c.x + r * 0.2, y: c.y - r * 0.6), control: CGPoint(x: c.x - r * 1.0, y: c.y - r * 0.6))
+        shell.addQuadCurve(to: CGPoint(x: c.x + r * 0.95, y: c.y + r * 0.6), control: CGPoint(x: c.x + r * 1.1, y: c.y - r * 0.2))
+        shell.closeSubpath()
+        fill(g, shell, col, outline: 1.4, light: 0.5)
+        for k in 0..<3 {
+            g.addPath(ellipse(CGPoint(x: c.x - r * 0.05, y: c.y + r * 0.05), r * (0.65 - CGFloat(k) * 0.2), r * (0.45 - CGFloat(k) * 0.14)))
+        }
+        g.setStrokeColor(col.darker(0.6).cgColor)
+        g.setLineWidth(1)
+        g.strokePath()
+    }
+
+    static func waterGun(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        fill(g, roundRect(CGRect(x: c.x + r * 0.55, y: c.y - r * 0.55, width: r * 0.35, height: r * 0.8), r * 0.1), UIColor(red: 0.2, green: 0.75, blue: 0.3, alpha: 1), outline: 1)
+        ball(g, CGPoint(x: c.x + r * 0.72, y: c.y - r * 0.75), r * 0.2, UIColor(red: 1, green: 0.5, blue: 0.1, alpha: 1), outline: 0.9)
+        g.setFillColor(UIColor(red: 0.6, green: 0.85, blue: 1, alpha: 0.9).cgColor)
+        for k in 0..<3 {
+            g.addPath(ellipse(CGPoint(x: c.x + r * 0.72, y: c.y - r * (1.05 + CGFloat(k) * 0.25)), r * 0.08, r * 0.1))
+        }
+        g.fillPath()
+    }
+
+    static func mosquito(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for s in [-1.0, 1.0] {
+            g.saveGState()
+            g.setAlpha(0.7)
+            fill(g, ellipse(CGPoint(x: c.x + CGFloat(s) * r * 0.85, y: c.y - r * 0.1), r * 0.75, r * 0.4), UIColor(red: 0.85, green: 0.92, blue: 1, alpha: 1), outline: 0.8)
+            g.restoreGState()
+        }
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.35), r * 0.35, r * 0.7), col, outline: 1)
+        ball(g, CGPoint(x: c.x, y: c.y - r * 0.45), r * 0.38, col, outline: 1)
+        line(g, [CGPoint(x: c.x, y: c.y - r * 0.8), CGPoint(x: c.x, y: c.y - r * 1.5)], ink, r * 0.12)
+        g.setFillColor(UIColor(red: 1, green: 0.2, blue: 0.2, alpha: 1).cgColor)
+        for s in [-1.0, 1.0] { g.addPath(ellipse(CGPoint(x: c.x + CGFloat(s) * r * 0.18, y: c.y - r * 0.5), r * 0.12, r * 0.12)) }
+        g.fillPath()
+    }
+
+    static func bucket(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: c.x - r * 0.8, y: c.y - r * 0.5))
+        body.addLine(to: CGPoint(x: c.x + r * 0.8, y: c.y - r * 0.5))
+        body.addLine(to: CGPoint(x: c.x + r * 0.6, y: c.y + r * 1.0))
+        body.addLine(to: CGPoint(x: c.x - r * 0.6, y: c.y + r * 1.0))
+        body.closeSubpath()
+        fill(g, body, UIColor(red: 0.2, green: 0.55, blue: 0.95, alpha: 1), outline: 1.4)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.5), r * 0.8, r * 0.25), UIColor(red: 0.6, green: 0.85, blue: 1, alpha: 1), outline: 1.2)
+        g.addArc(center: CGPoint(x: c.x, y: c.y - r * 0.4), radius: r * 0.85, startAngle: .pi * 1.1, endAngle: .pi * 1.9, clockwise: false)
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(1.4)
+        g.strokePath()
+        for k in 0..<4 {
+            ball(g, CGPoint(x: c.x + CGFloat(k - 2) * r * 0.35 + r * 0.15, y: c.y - r * (0.95 + CGFloat(k % 2) * 0.3)), r * 0.14, UIColor(red: 0.6, green: 0.85, blue: 1, alpha: 1), outline: 0.7)
+        }
+    }
+
+    static func paddle(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        line(g, [CGPoint(x: c.x + r * 0.85, y: c.y + r * 0.15), CGPoint(x: c.x + r * 1.05, y: c.y - r * 0.35)], UIColor(red: 0.5, green: 0.35, blue: 0.2, alpha: 1), r * 0.14)
+        fill(g, ellipse(CGPoint(x: c.x + r * 1.15, y: c.y - r * 0.75), r * 0.42, r * 0.5), UIColor(red: 0.9, green: 0.3, blue: 0.3, alpha: 1), outline: 1.1)
+        ball(g, CGPoint(x: c.x - r * 1.0, y: c.y - r * 0.9), r * 0.16, UIColor(red: 1, green: 0.95, blue: 0.3, alpha: 1), outline: 0.8)
+    }
+
+    static func clam(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        let shell = CGMutablePath()
+        shell.move(to: CGPoint(x: c.x - r, y: c.y + r * 0.3))
+        shell.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y + r * 0.3), control: CGPoint(x: c.x, y: c.y - r * 1.5))
+        shell.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y + r * 0.3), control: CGPoint(x: c.x, y: c.y + r * 0.9))
+        fill(g, shell, col, outline: 1.2)
+        for k in -2...2 {
+            line(g, [CGPoint(x: c.x, y: c.y + r * 0.45), CGPoint(x: c.x + CGFloat(k) * r * 0.35, y: c.y - r * 0.4)], col.darker(0.7), 0.7)
+        }
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.05), gap: r * 0.35, r: r * 0.26)
+    }
+
+    static func volley(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        let b = CGPoint(x: c.x + r * 0.95, y: c.y - r * 0.85)
+        ball(g, b, r * 0.35, UIColor(white: 0.97, alpha: 1), outline: 1)
+        line(g, [CGPoint(x: b.x - r * 0.3, y: b.y), CGPoint(x: b.x + r * 0.3, y: b.y)], UIColor(red: 0.2, green: 0.45, blue: 0.85, alpha: 1), r * 0.08)
+        line(g, [CGPoint(x: b.x, y: b.y - r * 0.3), CGPoint(x: b.x, y: b.y + r * 0.3)], UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 1), r * 0.08)
+    }
+
+    static func hut(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        let box = CGRect(x: c.x - r * 0.85, y: c.y - r * 0.5, width: r * 1.7, height: r * 1.5)
+        g.saveGState()
+        g.addPath(roundRect(box, r * 0.1))
+        g.clip()
+        for k in 0..<6 {
+            (k % 2 == 0 ? col : UIColor.white).setFill()
+            g.fill(CGRect(x: box.minX + CGFloat(k) * box.width / 6, y: box.minY, width: box.width / 6 + 0.5, height: box.height))
+        }
+        if let gr = gradient([UIColor(white: 1, alpha: 0.25), UIColor(white: 0, alpha: 0.25)], [0, 1]) {
+            g.drawLinearGradient(gr, start: CGPoint(x: box.minX, y: 0), end: CGPoint(x: box.maxX, y: 0), options: [])
+        }
+        g.restoreGState()
+        g.addPath(roundRect(box, r * 0.1))
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(1.5)
+        g.strokePath()
+        fill(g, roundRect(CGRect(x: c.x - r * 0.3, y: c.y + r * 0.2, width: r * 0.6, height: r * 0.8), r * 0.08), UIColor(red: 0.6, green: 0.42, blue: 0.24, alpha: 1), outline: 1.1)
+        let roof = CGMutablePath()
+        roof.move(to: CGPoint(x: c.x - r * 1.05, y: c.y - r * 0.45))
+        roof.addLine(to: CGPoint(x: c.x, y: c.y - r * 1.35))
+        roof.addLine(to: CGPoint(x: c.x + r * 1.05, y: c.y - r * 0.45))
+        roof.closeSubpath()
+        fill(g, roof, UIColor(red: 0.95, green: 0.35, blue: 0.3, alpha: 1), outline: 1.4)
+        ball(g, CGPoint(x: c.x, y: c.y - r * 0.75), r * 0.15, UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 1), outline: 0.8)
+    }
+
+    static func kite(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        g.move(to: CGPoint(x: c.x, y: c.y + r * 0.9))
+        g.addCurve(to: CGPoint(x: c.x + r * 0.4, y: c.y + r * 1.6), control1: CGPoint(x: c.x + r * 0.5, y: c.y + r * 1.1), control2: CGPoint(x: c.x - r * 0.3, y: c.y + r * 1.4))
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(0.9)
+        g.strokePath()
+        for k in 0..<3 {
+            ball(g, CGPoint(x: c.x + r * (0.1 + CGFloat(k) * 0.12), y: c.y + r * (1.1 + CGFloat(k) * 0.2)), r * 0.1,
+                 [UIColor.yellow, UIColor.cyan, UIColor.green][k], outline: 0.6)
+        }
+        let cols = [col, UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), UIColor(red: 0.2, green: 0.6, blue: 1, alpha: 1), col.darker(0.8)]
+        let pts = [CGPoint(x: c.x, y: c.y - r * 1.2), CGPoint(x: c.x + r * 0.85, y: c.y - r * 0.15), CGPoint(x: c.x, y: c.y + r * 0.9), CGPoint(x: c.x - r * 0.85, y: c.y - r * 0.15)]
+        for k in 0..<4 {
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: c.x, y: c.y - r * 0.15))
+            p.addLine(to: pts[k])
+            p.addLine(to: pts[(k + 1) % 4])
+            p.closeSubpath()
+            fill(g, p, cols[k], outline: 1.1)
+        }
+    }
+
+    static func bodybuilder(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for s in [-1.0, 1.0] {
+            ball(g, CGPoint(x: c.x + CGFloat(s) * r * 0.95, y: c.y + r * 0.05), r * 0.38, col, outline: 1.3)
+            ball(g, CGPoint(x: c.x + CGFloat(s) * r * 1.05, y: c.y - r * 0.45), r * 0.28, col, outline: 1.2)
+        }
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.3), r * 0.82, r * 0.72), col, outline: 1.6)
+        line(g, [CGPoint(x: c.x, y: c.y + r * 0.0), CGPoint(x: c.x, y: c.y + r * 0.6)], col.darker(0.75), 1)
+        line(g, [CGPoint(x: c.x - r * 0.4, y: c.y + r * 0.15), CGPoint(x: c.x + r * 0.4, y: c.y + r * 0.15)], col.darker(0.75), 1)
+        fill(g, roundRect(CGRect(x: c.x - r * 0.55, y: c.y + r * 0.7, width: r * 1.1, height: r * 0.3), r * 0.1), UIColor(red: 0.2, green: 0.3, blue: 0.9, alpha: 1), outline: 1)
+        ball(g, CGPoint(x: c.x, y: c.y - r * 0.45), r * 0.45, col, outline: 1.4)
+        g.setFillColor(ink.cgColor)
+        g.addPath(roundRect(CGRect(x: c.x - r * 0.38, y: c.y - r * 0.55, width: r * 0.76, height: r * 0.17), r * 0.08))
+        g.fillPath()
+        smile(g, CGPoint(x: c.x, y: c.y - r * 0.25), r * 0.14)
+    }
+
+    static func spatula(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        line(g, [CGPoint(x: c.x + r * 0.85, y: c.y + r * 0.15), CGPoint(x: c.x + r * 1.1, y: c.y - r * 0.5)], UIColor(red: 0.35, green: 0.25, blue: 0.15, alpha: 1), r * 0.14)
+        fill(g, roundRect(CGRect(x: c.x + r * 0.9, y: c.y - r * 1.05, width: r * 0.45, height: r * 0.55), r * 0.08), UIColor(white: 0.75, alpha: 1), outline: 1)
+    }
+
+    static func diver(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for s in [-1.0, 1.0] {
+            fill(g, ellipse(CGPoint(x: c.x + CGFloat(s) * r * 0.35, y: c.y + r * 1.15), r * 0.22, r * 0.45), UIColor(red: 1, green: 0.85, blue: 0.1, alpha: 1), outline: 1)
+        }
+        fill(g, roundRect(CGRect(x: c.x - r * 0.25, y: c.y - r * 0.1, width: r * 0.5, height: r * 0.9), r * 0.2), UIColor(white: 0.7, alpha: 1), outline: 1)
+        person(g, c, r, shirt: col, hair: col, skinTone: tan)
+        fill(g, roundRect(CGRect(x: c.x - r * 0.42, y: c.y - r * 0.6, width: r * 0.84, height: r * 0.35), r * 0.12), UIColor(red: 0.5, green: 0.85, blue: 1, alpha: 0.9), outline: 1.2)
+        line(g, [CGPoint(x: c.x + r * 0.85, y: c.y + r * 0.15), CGPoint(x: c.x + r * 0.95, y: c.y - r * 1.1)], UIColor(white: 0.4, alpha: 1), r * 0.12)
+    }
+
+    static func grill(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        for s in [-1.0, 0.0, 1.0] {
+            line(g, [CGPoint(x: c.x, y: c.y + r * 0.3), CGPoint(x: c.x + CGFloat(s) * r * 0.75, y: c.y + r * 1.15)], UIColor(white: 0.25, alpha: 1), r * 0.12)
+        }
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.1), r * 1.0, r * 0.7), UIColor(white: 0.2, alpha: 1), outline: 1.5)
+        for k in 0..<5 {
+            let y = c.y - r * 0.25 + CGFloat(k) * r * 0.17
+            line(g, [CGPoint(x: c.x - r * 0.75, y: y), CGPoint(x: c.x + r * 0.75, y: y)], UIColor(white: 0.55, alpha: 1), 0.8)
+        }
+        for (dx, col) in [(-0.4, UIColor(red: 0.75, green: 0.35, blue: 0.2, alpha: 1)), (0.35, UIColor(red: 0.8, green: 0.4, blue: 0.25, alpha: 1))] {
+            fill(g, roundRect(CGRect(x: c.x + CGFloat(dx) * r - r * 0.12, y: c.y - r * 0.3, width: r * 0.24, height: r * 0.75), r * 0.12), col, outline: 0.9)
+        }
+        for k in 0..<3 {
+            let f = CGMutablePath()
+            let x = c.x + CGFloat(k - 1) * r * 0.45
+            f.move(to: CGPoint(x: x - r * 0.18, y: c.y - r * 0.4))
+            f.addQuadCurve(to: CGPoint(x: x, y: c.y - r * 1.1), control: CGPoint(x: x - r * 0.25, y: c.y - r * 0.8))
+            f.addQuadCurve(to: CGPoint(x: x + r * 0.18, y: c.y - r * 0.4), control: CGPoint(x: x + r * 0.25, y: c.y - r * 0.7))
+            f.closeSubpath()
+            fill(g, f, UIColor(red: 1, green: 0.55, blue: 0.1, alpha: 1), outline: 0.9, light: 0.7)
+        }
+    }
+
+    static func slush(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        let cup = CGMutablePath()
+        cup.move(to: CGPoint(x: c.x - r * 0.7, y: c.y - r * 0.2))
+        cup.addLine(to: CGPoint(x: c.x + r * 0.7, y: c.y - r * 0.2))
+        cup.addLine(to: CGPoint(x: c.x + r * 0.45, y: c.y + r * 1.1))
+        cup.addLine(to: CGPoint(x: c.x - r * 0.45, y: c.y + r * 1.1))
+        cup.closeSubpath()
+        fill(g, cup, UIColor(white: 0.96, alpha: 1), outline: 1.3)
+        line(g, [CGPoint(x: c.x - r * 0.6, y: c.y + r * 0.3), CGPoint(x: c.x + r * 0.6, y: c.y + r * 0.3)], UIColor(red: 1, green: 0.35, blue: 0.35, alpha: 1), r * 0.18)
+        for (dx, dy, rr) in [(-0.35, -0.35, 0.4), (0.3, -0.4, 0.42), (0.0, -0.7, 0.45)] {
+            ball(g, CGPoint(x: c.x + CGFloat(dx) * r, y: c.y + CGFloat(dy) * r), CGFloat(rr) * r, col, outline: 1.1)
+        }
+        line(g, [CGPoint(x: c.x + r * 0.2, y: c.y - r * 0.6), CGPoint(x: c.x + r * 0.55, y: c.y - r * 1.5)], UIColor(red: 1, green: 0.3, blue: 0.6, alpha: 1), r * 0.14)
+    }
+
+    static func rocket(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        line(g, [CGPoint(x: c.x, y: c.y + r * 0.4), CGPoint(x: c.x, y: c.y + r * 1.5)], UIColor(red: 0.6, green: 0.45, blue: 0.25, alpha: 1), r * 0.1)
+        fill(g, roundRect(CGRect(x: c.x - r * 0.3, y: c.y - r * 0.7, width: r * 0.6, height: r * 1.2), r * 0.1), col, outline: 1.3)
+        line(g, [CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.1), CGPoint(x: c.x + r * 0.3, y: c.y - r * 0.1)], UIColor(red: 1, green: 0.9, blue: 0.3, alpha: 1), r * 0.14)
+        let tip = CGMutablePath()
+        tip.move(to: CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.7))
+        tip.addLine(to: CGPoint(x: c.x, y: c.y - r * 1.3))
+        tip.addLine(to: CGPoint(x: c.x + r * 0.35, y: c.y - r * 0.7))
+        tip.closeSubpath()
+        fill(g, tip, UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1), outline: 1.1)
+        for k in 0..<8 {
+            let a = CGFloat(k) * .pi / 4
+            line(g, [CGPoint(x: c.x + cos(a) * r * 0.9, y: c.y - r * 1.25 + sin(a) * r * 0.4),
+                     CGPoint(x: c.x + cos(a) * r * 1.2, y: c.y - r * 1.25 + sin(a) * r * 0.55)], UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 1), r * 0.08)
+        }
+    }
+
+    static func dolphin(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        let tail = CGMutablePath()
+        tail.move(to: CGPoint(x: c.x, y: c.y + r * 0.9))
+        tail.addLine(to: CGPoint(x: c.x - r * 0.55, y: c.y + r * 1.4))
+        tail.addQuadCurve(to: CGPoint(x: c.x + r * 0.55, y: c.y + r * 1.4), control: CGPoint(x: c.x, y: c.y + r * 1.1))
+        tail.closeSubpath()
+        fill(g, tail, col.darker(0.85), outline: 1.1)
+        for s in [-1.0, 1.0] {
+            fill(g, ellipse(CGPoint(x: c.x + CGFloat(s) * r * 0.6, y: c.y + r * 0.1), r * 0.4, r * 0.18), col.darker(0.85), outline: 1)
+        }
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: c.x, y: c.y - r * 1.4))
+        body.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r * 1.0), control: CGPoint(x: c.x + r * 1.0, y: c.y - r * 0.3))
+        body.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r * 1.4), control: CGPoint(x: c.x - r * 1.0, y: c.y - r * 0.3))
+        fill(g, body, col, outline: 1.5)
+        line(g, [CGPoint(x: c.x, y: c.y - r * 0.6), CGPoint(x: c.x, y: c.y + r * 0.6)], col.mixed(with: .white, 0.45), r * 0.22)
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.75), gap: r * 0.25, r: r * 0.11)
+        smile(g, CGPoint(x: c.x, y: c.y - r * 1.15), r * 0.12)
+    }
+
+    static func netIcon(_ g: CGContext, _ c: CGPoint, _ r: CGFloat) {
+        crab(g, CGPoint(x: c.x, y: c.y + r * 0.15), r * 0.7, UIColor(red: 0.95, green: 0.42, blue: 0.2, alpha: 1))
+        g.saveGState()
+        g.addPath(ellipse(c, r * 1.15, r * 1.15))
+        g.clip()
+        for k in -4...4 {
+            let o = CGFloat(k) * r * 0.3
+            line(g, [CGPoint(x: c.x + o - r, y: c.y - r * 1.2), CGPoint(x: c.x + o + r, y: c.y + r * 1.2)], UIColor(red: 0.55, green: 0.45, blue: 0.3, alpha: 0.85), 0.9)
+            line(g, [CGPoint(x: c.x + o + r, y: c.y - r * 1.2), CGPoint(x: c.x + o - r, y: c.y + r * 1.2)], UIColor(red: 0.55, green: 0.45, blue: 0.3, alpha: 0.85), 0.9)
+        }
+        g.restoreGState()
+        g.addPath(ellipse(c, r * 1.15, r * 1.15))
+        g.setStrokeColor(UIColor(red: 0.45, green: 0.32, blue: 0.18, alpha: 1).cgColor)
+        g.setLineWidth(2)
+        g.strokePath()
+    }
+
+    static func mermaid(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        let tail = CGMutablePath()
+        tail.move(to: CGPoint(x: c.x - r * 0.55, y: c.y + r * 0.2))
+        tail.addQuadCurve(to: CGPoint(x: c.x + r * 0.1, y: c.y + r * 1.25), control: CGPoint(x: c.x - r * 0.5, y: c.y + r * 0.9))
+        tail.addLine(to: CGPoint(x: c.x - r * 0.35, y: c.y + r * 1.6))
+        tail.addLine(to: CGPoint(x: c.x + r * 0.55, y: c.y + r * 1.55))
+        tail.addLine(to: CGPoint(x: c.x + r * 0.3, y: c.y + r * 1.2))
+        tail.addQuadCurve(to: CGPoint(x: c.x + r * 0.55, y: c.y + r * 0.2), control: CGPoint(x: c.x + r * 0.6, y: c.y + r * 0.7))
+        tail.closeSubpath()
+        fill(g, tail, col, outline: 1.3, light: 0.55)
+        ball(g, CGPoint(x: c.x - r * 0.75, y: c.y - r * 0.05), r * 0.24, skin, outline: 1)
+        ball(g, CGPoint(x: c.x + r * 0.75, y: c.y - r * 0.05), r * 0.24, skin, outline: 1)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.05), r * 0.55, r * 0.45), skin, outline: 1.3)
+        for s in [-1.0, 1.0] {
+            fill(g, ellipse(CGPoint(x: c.x + CGFloat(s) * r * 0.22, y: c.y - r * 0.02), r * 0.2, r * 0.16), UIColor(red: 0.95, green: 0.45, blue: 0.6, alpha: 1), outline: 0.8)
+        }
+        // capelli lunghi
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.55), r * 0.72, r * 0.62), UIColor(red: 0.95, green: 0.35, blue: 0.25, alpha: 1), outline: 1.3)
+        ball(g, CGPoint(x: c.x, y: c.y - r * 0.5), r * 0.42, skin, outline: 1.2)
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.5), gap: r * 0.15, r: r * 0.1)
+        smile(g, CGPoint(x: c.x, y: c.y - r * 0.3), r * 0.1)
+        ball(g, CGPoint(x: c.x + r * 0.3, y: c.y - r * 0.85), r * 0.12, UIColor(red: 1, green: 0.85, blue: 0.9, alpha: 1), outline: 0.7)
+    }
+
+    static func whale(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        let tail = CGMutablePath()
+        tail.move(to: CGPoint(x: c.x, y: c.y + r * 0.95))
+        tail.addQuadCurve(to: CGPoint(x: c.x - r * 0.75, y: c.y + r * 1.45), control: CGPoint(x: c.x - r * 0.3, y: c.y + r * 1.4))
+        tail.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r * 1.2), control: CGPoint(x: c.x - r * 0.3, y: c.y + r * 1.15))
+        tail.addQuadCurve(to: CGPoint(x: c.x + r * 0.75, y: c.y + r * 1.45), control: CGPoint(x: c.x + r * 0.3, y: c.y + r * 1.15))
+        tail.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r * 0.95), control: CGPoint(x: c.x + r * 0.3, y: c.y + r * 1.4))
+        fill(g, tail, col.darker(0.85), outline: 1.3)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y - r * 0.05), r * 0.95, r * 1.15), col, outline: 1.8)
+        fill(g, ellipse(CGPoint(x: c.x, y: c.y + r * 0.2), r * 0.55, r * 0.7), col.mixed(with: .white, 0.5), outline: 0)
+        for k in 0..<4 {
+            line(g, [CGPoint(x: c.x - r * 0.4, y: c.y + r * (0.0 + CGFloat(k) * 0.2)), CGPoint(x: c.x + r * 0.4, y: c.y + r * (0.0 + CGFloat(k) * 0.2))], col.darker(0.8), 0.6)
+        }
+        eyes(g, CGPoint(x: c.x, y: c.y - r * 0.55), gap: r * 0.45, r: r * 0.12)
+        // spruzzo
+        for k in 0..<5 {
+            let a = -CGFloat.pi / 2 + CGFloat(k - 2) * 0.35
+            line(g, [CGPoint(x: c.x, y: c.y - r * 1.15), CGPoint(x: c.x + cos(a) * r * 0.5, y: c.y - r * 1.15 + sin(a) * r * 0.5)], UIColor(red: 0.7, green: 0.9, blue: 1, alpha: 1), r * 0.1)
+        }
+    }
+
+    static func djBooth(_ g: CGContext, _ c: CGPoint, _ r: CGFloat, _ col: UIColor) {
+        for s in [-1.0, 1.0] {
+            fill(g, roundRect(CGRect(x: c.x + CGFloat(s) * r * 0.95 - r * 0.3, y: c.y - r * 0.9, width: r * 0.6, height: r * 1.0), r * 0.1), UIColor(white: 0.18, alpha: 1), outline: 1.2)
+            ball(g, CGPoint(x: c.x + CGFloat(s) * r * 0.95, y: c.y - r * 0.55), r * 0.2, UIColor(white: 0.45, alpha: 1), outline: 0.8)
+        }
+        person(g, CGPoint(x: c.x, y: c.y - r * 0.35), r * 0.75, shirt: col, hair: UIColor(red: 0.15, green: 0.12, blue: 0.1, alpha: 1))
+        g.addArc(center: CGPoint(x: c.x, y: c.y - r * 0.7), radius: r * 0.45, startAngle: .pi, endAngle: 0, clockwise: false)
+        g.setStrokeColor(ink.cgColor)
+        g.setLineWidth(r * 0.12)
+        g.strokePath()
+        for s in [-1.0, 1.0] { ball(g, CGPoint(x: c.x + CGFloat(s) * r * 0.45, y: c.y - r * 0.65), r * 0.14, UIColor(red: 1, green: 0.3, blue: 0.6, alpha: 1), outline: 0.8) }
+        fill(g, roundRect(CGRect(x: c.x - r * 1.0, y: c.y + r * 0.2, width: r * 2.0, height: r * 0.8), r * 0.12), UIColor(white: 0.22, alpha: 1), outline: 1.4)
+        for s in [-1.0, 1.0] {
+            ball(g, CGPoint(x: c.x + CGFloat(s) * r * 0.5, y: c.y + r * 0.6), r * 0.28, UIColor(white: 0.08, alpha: 1), outline: 1)
+            g.setFillColor(col.cgColor)
+            g.addPath(ellipse(CGPoint(x: c.x + CGFloat(s) * r * 0.5, y: c.y + r * 0.6), r * 0.09, r * 0.09))
+            g.fillPath()
+        }
+        line(g, [CGPoint(x: c.x - r * 0.1, y: c.y + r * 0.4), CGPoint(x: c.x + r * 0.1, y: c.y + r * 0.8)], col.mixed(with: .white, 0.4), r * 0.08)
     }
 
     // MARK: - Torri in vista 3/4

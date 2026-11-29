@@ -46,6 +46,8 @@ final class GameScene: SKScene {
     var selected: Int?
     var ghost: SKNode?
     var zone: SKNode?
+    var shimmerNode: SKCropNode?
+    var rangeRing: SKShapeNode?
 
     // MARK: - Setup
 
@@ -97,6 +99,64 @@ final class GameScene: SKScene {
             arena.addChild(cover)
         }
 
+        // luce del sole calda dall'alto a sinistra
+        let sun = SKSpriteNode(texture: Sprites.make("sunlight", CGSize(width: 180, height: 320)) { g, sz in
+            if let gr = Sprites.gradient([UIColor(red: 1, green: 0.95, blue: 0.75, alpha: 0.55), UIColor(red: 1, green: 0.9, blue: 0.7, alpha: 0)], [0, 1]) {
+                g.drawRadialGradient(gr, startCenter: CGPoint(x: 0, y: 0), startRadius: 0, endCenter: CGPoint(x: 0, y: 0),
+                                     endRadius: sz.height, options: [])
+            }
+        }, size: CGSize(width: W, height: H - arenaBottom))
+        sun.position = CGPoint(x: W / 2, y: arenaBottom + (H - arenaBottom) / 2)
+        sun.blendMode = .add
+        sun.alpha = 0.35
+        sun.zPosition = 40
+        arena.addChild(sun)
+        sun.run(SKAction.repeatForever(SKAction.sequence([SKAction.fadeAlpha(to: 0.25, duration: 4), SKAction.fadeAlpha(to: 0.38, duration: 4)])))
+
+        // granelli di luce sospesi nell'aria
+        for _ in 0..<14 {
+            let mote = Art.circle(CGFloat.random(in: 1...2.2), fill: UIColor(white: 1, alpha: 0.5))
+            mote.position = CGPoint(x: CGFloat.random(in: 0...W), y: CGFloat.random(in: arenaBottom...H))
+            mote.zPosition = 41
+            arena.addChild(mote)
+            let dx = CGFloat.random(in: -30...30), dy = CGFloat.random(in: 20...50)
+            let dur = Double.random(in: 4...8)
+            mote.run(SKAction.repeatForever(SKAction.sequence([
+                SKAction.group([SKAction.moveBy(x: dx, y: dy, duration: dur), SKAction.sequence([SKAction.fadeAlpha(to: 0.8, duration: dur / 2), SKAction.fadeAlpha(to: 0.1, duration: dur / 2)])]),
+                SKAction.moveBy(x: -dx, y: -dy, duration: 0)])))
+        }
+
+        // riflessi sull'acqua
+        run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 0.25), SKAction.run { [weak self] in
+            guard let self = self else { return }
+            let glint = SKShapeNode(rectOf: CGSize(width: CGFloat.random(in: 6...14), height: 1.6), cornerRadius: 0.8)
+            glint.fillColor = UIColor(white: 1, alpha: 0.9)
+            glint.strokeColor = .clear
+            glint.position = CGPoint(x: CGFloat.random(in: 0...W), y: riverY + CGFloat.random(in: -8...8))
+            glint.zPosition = 2.5
+            glint.alpha = 0
+            self.arena.addChild(glint)
+            glint.run(SKAction.sequence([SKAction.fadeIn(withDuration: 0.3), SKAction.moveBy(x: 6, y: 0, duration: 0.5), SKAction.fadeOut(withDuration: 0.3), SKAction.removeFromParent()]))
+        }])), withKey: "glints")
+
+        // ombre di gabbiani che passano sulla spiaggia
+        run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 7, withRange: 6), SKAction.run { [weak self] in
+            guard let self = self else { return }
+            let sh = SKNode()
+            for k in 0..<2 {
+                let wing = SKShapeNode(ellipseOf: CGSize(width: 26, height: 7))
+                wing.fillColor = UIColor(white: 0, alpha: 0.14)
+                wing.strokeColor = .clear
+                wing.position = CGPoint(x: CGFloat(k) * 22 - 11, y: CGFloat(k) * 14)
+                sh.addChild(wing)
+            }
+            let y = CGFloat.random(in: arenaBottom + 60...H - 60)
+            sh.position = CGPoint(x: -40, y: y)
+            sh.zPosition = 39
+            self.arena.addChild(sh)
+            sh.run(SKAction.sequence([SKAction.move(to: CGPoint(x: W + 40, y: y + CGFloat.random(in: -80...80)), duration: 4), SKAction.removeFromParent()]))
+        }])))
+
         let panel = SKSpriteNode(texture: Sprites.deckPanel(), size: CGSize(width: W, height: arenaBottom))
         panel.position = CGPoint(x: W / 2, y: arenaBottom / 2)
         panel.zPosition = -2
@@ -116,6 +176,16 @@ final class GameScene: SKScene {
         pill.position = CGPoint(x: W / 2, y: H - 16)
         ui.addChild(pill)
 
+        for team in 0..<2 {
+            for k in 0..<3 {
+                let c = SKSpriteNode(texture: Sprites.crown(team: team))
+                c.size = CGSize(width: 18, height: 14)
+                c.position = CGPoint(x: (team == 0 ? 150 : 222) + CGFloat(k) * 18, y: H - 16)
+                c.alpha = 0.25
+                c.name = "crown-\(team)-\(k)"
+                ui.addChild(c)
+            }
+        }
         scoreLabel.fontSize = 15
         scoreLabel.horizontalAlignmentMode = .left
         scoreLabel.verticalAlignmentMode = .center
@@ -149,6 +219,21 @@ final class GameScene: SKScene {
             tick.zPosition = 4
             ui.addChild(tick)
         }
+        let shimmerCrop = SKCropNode()
+        let mask = SKSpriteNode(color: .white, size: CGSize(width: 270, height: 14))
+        mask.anchorPoint = CGPoint(x: 0, y: 0.5)
+        mask.position = CGPoint(x: 73, y: 104)
+        shimmerCrop.maskNode = elixirFill.copy() as? SKNode
+        shimmerCrop.zPosition = 3
+        let streak = SKSpriteNode(color: UIColor(white: 1, alpha: 0.45), size: CGSize(width: 18, height: 14))
+        streak.zRotation = 0.3
+        streak.position = CGPoint(x: 60, y: 104)
+        shimmerCrop.addChild(streak)
+        ui.addChild(shimmerCrop)
+        shimmerNode = shimmerCrop
+        streak.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveTo(x: 60, duration: 0), SKAction.moveTo(x: 350, duration: 1.4), SKAction.wait(forDuration: 1.2)])))
+        _ = mask
+
         let pop = Art.popsicle(scale: 1.3)
         pop.position = CGPoint(x: 42, y: 106)
         pop.zPosition = 2
@@ -215,6 +300,16 @@ final class GameScene: SKScene {
             slot.addChild(cardNode(hands[0][i], small: false))
             slot.setScale(selected == i ? 1.1 : 1.0)
             slot.position.y = selected == i ? 52 : 46
+            if selected == i {
+                let glow = SKShapeNode(rectOf: CGSize(width: 74, height: 92), cornerRadius: 13)
+                glow.strokeColor = UIColor(red: 1, green: 0.9, blue: 0.3, alpha: 1)
+                glow.lineWidth = 3
+                glow.glowWidth = 4
+                glow.fillColor = .clear
+                glow.zPosition = -1
+                glow.run(SKAction.repeatForever(SKAction.sequence([SKAction.fadeAlpha(to: 0.4, duration: 0.4), SKAction.fadeAlpha(to: 1, duration: 0.4)])))
+                slot.addChild(glow)
+            }
         }
         nextSlot.removeAllChildren()
         if let n = queues[0].first { nextSlot.addChild(cardNode(n, small: true)) }
@@ -481,6 +576,11 @@ final class GameScene: SKScene {
         case "pallone": castBall(c, team: team, at: p)
         case "temporale": castStorm(c, team: team, at: p)
         case "crema": castHeal(c, team: team, at: p)
+        case "secchiata": castFreeze(c, team: team, at: p, radius: 45, stun: 0.7, color: UIColor(red: 0.4, green: 0.7, blue: 1, alpha: 0.5))
+        case "granita": castFreeze(c, team: team, at: p, radius: 62, stun: 2.5, color: UIColor(red: 0.75, green: 0.92, blue: 1, alpha: 0.55))
+        case "fuochi": castRocket(c, team: team, at: p)
+        case "retata":
+            if let crab = Cards.byId(c.spawnId.isEmpty ? "granchi" : c.spawnId) { spawn(crab, team: team, at: p, deployDelay: 0.5) }
         case "tromba": castVortex(c, team: team, at: p)
         default: castWave(c, team: team, at: p)
         }
@@ -536,6 +636,81 @@ final class GameScene: SKScene {
         actions.append(SKAction.removeFromParent())
         ball.run(SKAction.group([SKAction.sequence(actions),
                                  SKAction.repeatForever(SKAction.rotate(byAngle: 8, duration: 0.6))]))
+    }
+
+    func castFreeze(_ c: CardDef, team: Int, at p: CGPoint, radius: CGFloat, stun: CGFloat, color: UIColor) {
+        let ice = Art.circle(radius, fill: color, stroke: .white, width: 2)
+        ice.position = p
+        ice.zPosition = 66
+        ice.setScale(0.2)
+        fx.addChild(ice)
+        ice.run(SKAction.sequence([SKAction.scale(to: 1, duration: 0.15), SKAction.wait(forDuration: Double(stun) * 0.6),
+                                   SKAction.fadeOut(withDuration: Double(stun) * 0.4), SKAction.removeFromParent()]))
+        for _ in 0..<10 {
+            let shard = SKShapeNode(rectOf: CGSize(width: 3, height: 9), cornerRadius: 1)
+            shard.fillColor = UIColor(white: 1, alpha: 0.9)
+            shard.strokeColor = .clear
+            shard.position = p
+            shard.zRotation = CGFloat.random(in: 0...6)
+            shard.zPosition = 70
+            fx.addChild(shard)
+            let a = CGFloat.random(in: 0...6.28), d = CGFloat.random(in: 10...radius)
+            shard.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: cos(a) * d, y: sin(a) * d, duration: 0.35), SKAction.fadeOut(withDuration: 0.5)]), SKAction.removeFromParent()]))
+        }
+        for e in entities where e.team != team && !e.dead && dist(e.pos, p) < radius + e.radius {
+            applyDamage(e, e.isTower ? c.dmg * 0.4 : c.dmg, source: c.id)
+            e.stun = max(e.stun, stun)
+            if let sp = Art.sprite(of: e.art) {
+                sp.run(SKAction.sequence([SKAction.colorize(with: UIColor(red: 0.5, green: 0.8, blue: 1, alpha: 1), colorBlendFactor: 0.6, duration: 0.05),
+                                          SKAction.wait(forDuration: Double(stun)), SKAction.colorize(withColorBlendFactor: 0, duration: 0.2)]))
+            }
+        }
+    }
+
+    func castRocket(_ c: CardDef, team: Int, at p: CGPoint) {
+        let start = CGPoint(x: W / 2, y: team == 0 ? 160 : 690)
+        let rocket = Art.unit(c, team: team, withBase: false)
+        rocket.position = start
+        rocket.zPosition = 90
+        rocket.zRotation = atan2(p.y - start.y, p.x - start.x) - .pi / 2
+        fx.addChild(rocket)
+        let fly = SKAction.move(to: p, duration: 0.7)
+        fly.timingMode = .easeIn
+        rocket.run(SKAction.sequence([fly, SKAction.run { [weak self] in
+            guard let self = self else { return }
+            for e in self.entities where e.team != team && !e.dead && dist(e.pos, p) < 38 + e.radius {
+                self.applyDamage(e, e.isTower ? c.dmg * 0.4 : c.dmg, source: c.id)
+            }
+            self.fireworkBurst(at: p)
+            self.shake(5)
+        }, SKAction.removeFromParent()]))
+        let trail = SKAction.repeatForever(SKAction.sequence([SKAction.run { [weak self, weak rocket] in
+            guard let self = self, let r = rocket else { return }
+            self.spark(at: r.position, color: UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1))
+        }, SKAction.wait(forDuration: 0.03)]))
+        rocket.run(trail)
+    }
+
+    func fireworkBurst(at p: CGPoint) {
+        let cols = [UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1), UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1),
+                    UIColor(red: 0.3, green: 0.7, blue: 1, alpha: 1), UIColor(red: 0.6, green: 1, blue: 0.4, alpha: 1)]
+        for k in 0..<28 {
+            let dot = Art.circle(2.5, fill: cols[k % cols.count])
+            dot.position = p
+            dot.zPosition = 92
+            dot.glowWidth = 0
+            fx.addChild(dot)
+            let a = CGFloat(k) / 28 * .pi * 2
+            let d = CGFloat.random(in: 30...55)
+            let out = SKAction.moveBy(x: cos(a) * d, y: sin(a) * d, duration: 0.45)
+            out.timingMode = .easeOut
+            dot.run(SKAction.sequence([out, SKAction.group([SKAction.moveBy(x: 0, y: -10, duration: 0.4), SKAction.fadeOut(withDuration: 0.4)]), SKAction.removeFromParent()]))
+        }
+        let flashC = Art.circle(40, fill: UIColor(white: 1, alpha: 0.7))
+        flashC.position = p
+        flashC.zPosition = 91
+        fx.addChild(flashC)
+        flashC.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1.4, duration: 0.2), SKAction.fadeOut(withDuration: 0.2)]), SKAction.removeFromParent()]))
     }
 
     func castHeal(_ c: CardDef, team: Int, at p: CGPoint) {
@@ -748,6 +923,20 @@ final class GameScene: SKScene {
                 floatText("+1", at: CGPoint(x: e.pos.x, y: e.pos.y + 20), color: UIColor(red: 1, green: 0.5, blue: 0.75, alpha: 1))
             }
             return
+        case "sirena":
+            e.tick += dt
+            if e.tick >= 3 {
+                e.tick = 0
+                let wave = Art.circle(60, fill: UIColor(red: 0.4, green: 1, blue: 0.8, alpha: 0.18), stroke: UIColor(red: 0.6, green: 1, blue: 0.9, alpha: 0.8), width: 1.5)
+                wave.position = e.pos
+                wave.zPosition = 6
+                wave.setScale(0.2)
+                fx.addChild(wave)
+                wave.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.4), SKAction.fadeOut(withDuration: 0.5)]), SKAction.removeFromParent()]))
+                for o in entities where o.team == e.team && !o.dead && !o.isTower && dist(o.pos, e.pos) < 60 + o.radius && o.hp < o.maxHp {
+                    o.hp = min(o.maxHp, o.hp + 70)
+                }
+            }
         case "re":
             e.tick += dt
             if e.tick >= 7, let bagnino = Cards.byId("bagnino") {
@@ -756,13 +945,22 @@ final class GameScene: SKScene {
                 spawn(bagnino, team: e.team, at: CGPoint(x: e.pos.x + CGFloat.random(in: -15...15), y: e.pos.y + dy), deployDelay: 0.4)
             }
         default:
-            break
+            if let d = e.def, d.spawnEvery > 0, let unit = Cards.byId(d.spawnId) {
+                e.tick += dt
+                if e.tick >= d.spawnEvery {
+                    e.tick = 0
+                    let dy: CGFloat = e.team == 0 ? 24 : -24
+                    spawn(unit, team: e.team, at: CGPoint(x: e.pos.x, y: e.pos.y + dy), deployDelay: 0.3)
+                }
+                return
+            }
+            if e.id == "dj" { return }
         }
 
         guard let t = findTarget(e) else { return }
         let gap = dist(e.pos, t.pos) - t.radius - e.radius
         if gap <= e.range {
-            e.atkTimer -= dt
+            e.atkTimer -= dt * attackFactor(e)
             if e.atkTimer <= 0 && e.rate > 0 {
                 e.atkTimer = e.rate
                 attack(e, t)
@@ -839,8 +1037,20 @@ final class GameScene: SKScene {
         }
     }
 
+    func attackFactor(_ e: Entity) -> CGFloat {
+        if e.isTower { return 1 }
+        for o in entities where !o.dead && o.id == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
+            return 1.35
+        }
+        return 1
+    }
+
     func speedFactor(_ e: Entity) -> CGFloat {
         var f: CGFloat = 1
+        for o in entities where !o.dead && o.id == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
+            f *= 1.25
+            break
+        }
         if e.slow > 0 { f *= 0.6 }
         if !e.flying {
             for o in entities where !o.dead && o.id == "nonna" && o.team != e.team && dist(o.pos, e.pos) < 50 {
@@ -855,10 +1065,40 @@ final class GameScene: SKScene {
         return f
     }
 
+    func splashDamage(center: CGPoint, radius: CGFloat, amount: CGFloat, team: Int, hitsAir: Bool, except: Entity?, source: String) {
+        for o in entities where o.team != team && !o.dead && o !== except && dist(o.pos, center) < radius + o.radius {
+            if o.flying && !hitsAir { continue }
+            applyDamage(o, amount, source: source)
+        }
+        let ring = SKShapeNode(circleOfRadius: radius)
+        ring.strokeColor = UIColor(white: 1, alpha: 0.7)
+        ring.lineWidth = 2
+        ring.fillColor = UIColor(white: 1, alpha: 0.12)
+        ring.position = center
+        ring.zPosition = 68
+        ring.setScale(0.3)
+        fx.addChild(ring)
+        ring.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.15), SKAction.fadeOut(withDuration: 0.25)]), SKAction.removeFromParent()]))
+    }
+
     func attack(_ a: Entity, _ t: Entity) {
+        if a.id == "barbecue" {
+            splashDamage(center: a.pos, radius: a.range + a.radius, amount: a.dmg, team: a.team, hitsAir: false, except: nil, source: a.sourceId)
+            for _ in 0..<8 {
+                let fl = Art.circle(CGFloat.random(in: 3...6), fill: UIColor(red: 1, green: CGFloat.random(in: 0.4...0.8), blue: 0.1, alpha: 0.9))
+                let ang = CGFloat.random(in: 0...6.28), d = CGFloat.random(in: 10...(a.range + a.radius))
+                fl.position = CGPoint(x: a.pos.x + cos(ang) * d, y: a.pos.y + sin(ang) * d)
+                fl.zPosition = 69
+                fx.addChild(fl)
+                fl.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: 0, y: 14, duration: 0.4), SKAction.fadeOut(withDuration: 0.4), SKAction.scale(to: 0.3, duration: 0.4)]), SKAction.removeFromParent()]))
+            }
+            return
+        }
         if a.range > 30 {
             let node = Art.projectile(for: a.sourceId, team: a.team)
             let p = Projectile(from: a.pos, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
+            p.splash = a.def?.splash ?? 0
+            p.hitsAir = a.canHitAir
             fx.addChild(p.node)
             projectiles.append(p)
             if a.isTower { a.art?.run(SKAction.sequence([SKAction.scale(to: 1.06, duration: 0.05), SKAction.scale(to: 1.0, duration: 0.1)])) }
@@ -873,6 +1113,10 @@ final class GameScene: SKScene {
                 a.firstHit = false
             }
             applyDamage(t, dmg, source: a.sourceId)
+            spark(at: CGPoint(x: (a.pos.x + t.pos.x) / 2, y: (a.pos.y + t.pos.y) / 2 + 4), color: UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1))
+            if let sp = a.def?.splash, sp > 0 {
+                splashDamage(center: t.pos, radius: sp, amount: dmg * 0.8, team: a.team, hitsAir: a.canHitAir, except: t, source: a.sourceId)
+            }
             if a.id == "polpo" {
                 for o in entities where o.team != a.team && !o.dead && o !== t && !o.flying && dist(o.pos, a.pos) < a.radius + o.radius + 26 {
                     applyDamage(o, dmg * 0.8, source: a.sourceId)
@@ -925,11 +1169,24 @@ final class GameScene: SKScene {
             let step: CGFloat = 320 * dt
             if d <= max(step, 6) {
                 applyDamage(t, p.dmg, source: p.source)
+                spark(at: t.pos, color: UIColor(white: 1, alpha: 0.95))
+                if p.splash > 0 {
+                    splashDamage(center: t.pos, radius: p.splash, amount: p.dmg * 0.8, team: p.team, hitsAir: p.hitsAir, except: t, source: p.source)
+                }
                 p.node.removeFromParent()
                 continue
             }
             p.pos = CGPoint(x: p.pos.x + dx / d * step, y: p.pos.y + dy / d * step)
             p.node.position = p.pos
+            p.trail += dt
+            if p.trail > 0.025 {
+                p.trail = 0
+                let ghostDot = Art.circle(2.2, fill: UIColor(white: 1, alpha: 0.55))
+                ghostDot.position = p.pos
+                ghostDot.zPosition = 59
+                fx.addChild(ghostDot)
+                ghostDot.run(SKAction.sequence([SKAction.group([SKAction.fadeOut(withDuration: 0.2), SKAction.scale(to: 0.2, duration: 0.2)]), SKAction.removeFromParent()]))
+            }
             keep.append(p)
         }
         projectiles = keep
@@ -977,6 +1234,10 @@ final class GameScene: SKScene {
         for e in entities {
             if e.dead {
                 if e.isTower { towerDestroyed(e) }
+                if let dd = e.def?.deathDmg, dd > 0 {
+                    splashDamage(center: e.pos, radius: 60, amount: dd, team: e.team, hitsAir: false, except: nil, source: e.sourceId)
+                    shake(5)
+                }
                 if e.id == "pedalo", let crab = Cards.byId("granchi") {
                     var two = crab
                     two.count = 2
@@ -1047,6 +1308,20 @@ final class GameScene: SKScene {
                                 SKAction.scale(to: 0.4, duration: 0.45)]),
                 SKAction.removeFromParent()
             ]))
+        }
+    }
+
+    func spark(at p: CGPoint, color: UIColor) {
+        for k in 0..<4 {
+            let l = SKShapeNode(rectOf: CGSize(width: 2, height: 7), cornerRadius: 1)
+            l.fillColor = color
+            l.strokeColor = .clear
+            l.position = p
+            l.zPosition = 75
+            let a = CGFloat(k) * .pi / 2 + CGFloat.random(in: -0.4...0.4)
+            l.zRotation = a - .pi / 2
+            fx.addChild(l)
+            l.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: cos(a) * 9, y: sin(a) * 9, duration: 0.15), SKAction.fadeOut(withDuration: 0.18)]), SKAction.removeFromParent()]))
         }
     }
 
@@ -1138,6 +1413,7 @@ final class GameScene: SKScene {
     func updateUI() {
         let w = 270 * elixir[0] / 10
         elixirFill.size = CGSize(width: max(w, 0.1), height: 14)
+        if let crop = shimmerNode, let m = crop.maskNode as? SKSpriteNode { m.size = elixirFill.size }
         elixirLabel.text = "\(Int(elixir[0]))"
         let secs = max(0, Int(ceil(timeLeft)))
         timeLabel.text = (overtime ? "SUPPL. " : "") + String(format: "%d:%02d", secs / 60, secs % 60)
@@ -1149,7 +1425,20 @@ final class GameScene: SKScene {
             timeLabel.setScale(1)
         }
         elixirFill.color = elixir[0] >= 10 ? UIColor(red: 1, green: 0.55, blue: 0.8, alpha: 1) : UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1)
-        scoreLabel.text = "Tu \(crowns[0])  –  \(crowns[1]) Bot"
+        scoreLabel.text = "TU  vs  BOT"
+        for team in 0..<2 {
+            for k in 0..<3 {
+                let on = k < crowns[team]
+                if let c = ui.childNode(withName: "crown-\(team)-\(k)") {
+                    if on && c.alpha < 1 {
+                        c.alpha = 1
+                        c.run(SKAction.sequence([SKAction.scale(to: 1.6, duration: 0.12), SKAction.scale(to: 1.0, duration: 0.15)]))
+                    } else if !on {
+                        c.alpha = 0.25
+                    }
+                }
+            }
+        }
         for (i, slot) in cardSlots.enumerated() where i < hands[0].count {
             slot.alpha = elixir[0] >= CGFloat(hands[0][i].cost) ? 1.0 : 0.45
         }
@@ -1190,16 +1479,17 @@ final class GameScene: SKScene {
         if let th = threats.max(by: { $0.pos.y < $1.pos.y }) {
             let near = threats.filter { dist($0.pos, th.pos) < 60 }
             var pick: Int?
-            if near.count >= 3 { pick = find(["onda", "pallone", "tromba", "temporale", "polpo", "scimmia", "bagnino"]) }
-            if pick == nil && th.flying { pick = find(["scimmia", "pescatore", "gabbiani", "castello"]) }
-            if pick == nil && th.maxHp > 500 { pick = find(["granchi", "medusa", "fenicottero", "squalo", "castello", "bagnino", "gabbiani"]) }
-            if pick == nil { pick = find(["bagnino", "scimmia", "pescatore", "animatore", "granchi", "gabbiani", "castello", "medusa", "fenicottero"]) }
+            if near.count >= 3 { pick = find(["onda", "pallone", "secchiata", "tromba", "temporale", "granita", "barbecue", "polpo", "pallavolista", "cuoco", "scimmia", "bagnino"]) }
+            if pick == nil && th.flying { pick = find(["scimmia", "pistola", "pescatore", "zanzare", "aquilone", "sirena", "gabbiani", "castello"]) }
+            if pick == nil && th.maxHp > 500 { pick = find(["granchi", "vongole", "zanzare", "medusa", "fenicottero", "granita", "squalo", "bodybuilder", "castello", "bagnino", "gabbiani", "fuochi"]) }
+            if pick == nil { pick = hand.firstIndex(where: { afford($0) && !$0.isSpell && !$0.isBuilding }) }
+            if pick == nil { pick = find(["paguro", "bagnino", "racchettoni", "scimmia", "pistola", "pescatore", "sub", "animatore", "granchi", "gabbiani", "castello", "medusa", "fenicottero", "barbecue"]) }
             guard let i = pick else { return }
             let c = hand[i]
             var p: CGPoint
             if c.isSpell {
                 p = th.pos
-            } else if c.id == "medusa" || c.id == "fenicottero" {
+            } else if c.id == "medusa" || c.id == "fenicottero" || c.id == "barbecue" {
                 p = CGPoint(x: th.pos.x, y: th.pos.y + 35)
             } else if c.isBuilding {
                 p = CGPoint(x: W / 2 + (th.pos.x < W / 2 ? -40 : 40), y: 600)
@@ -1214,13 +1504,20 @@ final class GameScene: SKScene {
             play(team: 1, index: i, at: hurt.pos)
             return
         }
-        if elixir[1] >= 7, let i = find(["carretto"]), Int.random(in: 0..<3) == 0 {
+        if elixir[1] >= 7, let i = find(["carretto", "cabina", "dj"]), Int.random(in: 0..<3) == 0 {
             play(team: 1, index: i, at: CGPoint(x: W / 2 + CGFloat.random(in: -50...50), y: 600))
             return
         }
+        if elixir[1] >= 5, let i = find(["retata", "fuochi"]), Int.random(in: 0..<4) == 0 {
+            let targets = entities.filter { $0.team == 0 && $0.isTower && !$0.dead }
+            if let t = targets.min(by: { $0.hp < $1.hp }) {
+                play(team: 1, index: i, at: CGPoint(x: t.pos.x, y: t.pos.y + 30))
+                return
+            }
+        }
 
         if elixir[1] >= 8.5 || (elixir[1] >= 6 && Int.random(in: 0..<5) == 0) {
-            let order = ["re", "polpo", "nonna", "pedalo", "squalo", "moto", "surfista", "bagnino", "animatore", "pescatore", "gabbiani", "granchi", "scimmia"].shuffled()
+            let order = ["re", "balena", "polpo", "nonna", "bodybuilder", "pedalo", "squalo", "delfino", "moto", "surfista", "sirena", "bagnino", "aquilone", "animatore", "pallavolista", "pescatore", "racchettoni", "gabbiani", "granchi", "scimmia"].shuffled()
             guard let i = find(order) else { return }
             let c = hand[i]
             let towers = entities.filter { $0.team == 0 && $0.isTower && !$0.isKing && !$0.dead }
@@ -1228,7 +1525,7 @@ final class GameScene: SKScene {
             if let soft = towers.min(by: { $0.hp < $1.hp }), soft.hp < soft.maxHp * 0.8 {
                 laneX = soft.pos.x < W / 2 ? bridgeXs[0] : bridgeXs[1]
             }
-            let slowTank = c.id == "nonna" || c.id == "re"
+            let slowTank = c.id == "nonna" || c.id == "re" || c.id == "balena"
             let y: CGFloat = slowTank ? H - 70 : riverY + 70
             play(team: 1, index: i, at: clampBot(CGPoint(x: laneX, y: y), c))
         }
@@ -1277,6 +1574,19 @@ final class GameScene: SKScene {
         z.run(SKAction.fadeIn(withDuration: 0.15))
         world.addChild(z)
         zone = z
+    }
+
+    func spellRadius(_ id: String) -> CGFloat {
+        switch id {
+        case "onda": return 60
+        case "pallone": return 120
+        case "temporale", "crema": return 75
+        case "tromba": return 85
+        case "secchiata": return 45
+        case "granita": return 62
+        case "fuochi": return 38
+        default: return 30
+        }
     }
 
     func clearSelection() {
@@ -1335,6 +1645,15 @@ final class GameScene: SKScene {
             g.isHidden = true
             fx.addChild(g)
             ghost = g
+            if !c.isSpell && c.range > 30 || c.isSpell {
+                let rad: CGFloat = c.isSpell ? spellRadius(c.id) : c.range + c.radius
+                let ring = SKShapeNode(circleOfRadius: rad)
+                ring.strokeColor = UIColor(white: 1, alpha: 0.8)
+                ring.lineWidth = 1.5
+                ring.fillColor = UIColor(white: 1, alpha: 0.08)
+                g.addChild(ring)
+                rangeRing = ring
+            }
             showZone(for: c)
             refreshHand()
         } else if let i = selected, p.y >= arenaBottom {
@@ -1435,12 +1754,32 @@ final class GameScene: SKScene {
             "moto": "La Moto d'acqua è velocissima: tieni un Castello o una Medusa pronti.",
             "crema": "Il bot cura le torri con la Crema: concentra i danni su un solo ombrellone.",
             "tromba": "La Tromba d'aria raggruppa le truppe: entra da più direzioni.",
-            "polpo": "Il Polpo colpisce tutti attorno: usa truppe a distanza come la Scimmia."
+            "polpo": "Il Polpo colpisce tutti attorno: usa truppe a distanza come la Scimmia.",
+            "paguro": "Il Paguro costa poco ma resiste: non sprecare carte costose contro di lui.",
+            "pistola": "La Pistola d'acqua ha pochi punti vita: un Pallone la elimina.",
+            "zanzare": "Le Zanzare cadono con un colpo ad area: Pallone, Secchiata o Pallavolista.",
+            "secchiata": "La Secchiata stordisce poco: rischiera subito dopo.",
+            "racchettoni": "I Racchettoni sono due: un colpo ad area li ferma entrambi.",
+            "vongole": "Le Vongole sono tante e fragili: usa danni ad area.",
+            "pallavolista": "La Pallavolista colpisce ad area: non ammassare truppe piccole.",
+            "cabina": "La Cabina sforna Bagnini: distruggila con i Fuochi o con truppe da edificio.",
+            "aquilone": "L'Aquilone vola: serve chi colpisce in aria, come la Scimmia.",
+            "bodybuilder": "Il Bodybuilder è lento: le Zanzare o i Granchi lo logorano.",
+            "cuoco": "Il Grigliatore colpisce ad area: usa truppe singole e resistenti.",
+            "sub": "Il Sub arriva dall'acqua: tieni la Scimmia vicino agli ombrelloni.",
+            "barbecue": "Il Barbecue brucia a terra ma non in aria: usa i Gabbiani.",
+            "granita": "La Granita congela: tieni ghiaccioli per dopo.",
+            "fuochi": "I Fuochi fanno danni enormi in poco spazio: tieni le truppe sparse.",
+            "delfino": "Il Delfino punta gli edifici: una Medusa o un Fenicottero lo fermano.",
+            "retata": "La Retata lancia Granchi vicino alle torri: tieni un Pallone pronto.",
+            "sirena": "La Sirena cura i compagni: eliminala per prima.",
+            "balena": "Quando cade, la Balena colpisce tutti attorno: allontanati prima.",
+            "dj": "Il DJ potenzia gli alleati: distruggilo prima che arrivino le truppe."
         ]
         if let worst = damageBy.max(by: { $0.value < $1.value }), let def = Cards.byId(worst.key), let a = advice[worst.key] {
             tips.append("La carta che ti ha fatto più danni è \(def.name). " + a)
         }
-        let tanks = ["nonna", "bagnino", "re", "pedalo", "squalo", "polpo", "moto"].reduce(0) { $0 + (played[$1] ?? 0) }
+        let tanks = ["nonna", "bagnino", "re", "pedalo", "squalo", "polpo", "moto", "bodybuilder", "balena", "delfino", "paguro"].reduce(0) { $0 + (played[$1] ?? 0) }
         if tanks == 0 {
             tips.append("Non hai giocato tank: metti un'unità resistente davanti e la Scimmia dietro.")
         }
