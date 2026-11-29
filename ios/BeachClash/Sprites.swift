@@ -155,6 +155,20 @@ enum Sprites {
         return t
     }
 
+    /// Fotogrammi di camminata (se esistono le illustrazioni)
+    static func walkFrames(_ id: String) -> [SKTexture] {
+        var out: [SKTexture] = []
+        for k in 0..<4 {
+            guard let t = external("unit_\(id)_w\(k)") else { break }
+            out.append(t)
+        }
+        return out.count == 4 ? out : []
+    }
+
+    static func attackFrame(_ id: String) -> SKTexture? {
+        return external("unit_\(id)_a")
+    }
+
     static func unit(_ d: CardDef) -> SKTexture {
         if let ext = external("unit_" + d.id) { return ext }
         let size = canvas(for: d)

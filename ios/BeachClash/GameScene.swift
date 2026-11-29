@@ -655,6 +655,9 @@ final class GameScene: SKScene {
             if (c.id == "medusa" || c.id == "riccio") && team == 1 { art.alpha = 0.12 }   // la medusa nemica è quasi invisibile
             e.node.addChild(art)
             e.art = art
+            e.walkFrames = Sprites.walkFrames(c.id)
+            e.baseTexture = Art.sprite(of: art)?.texture
+            e.facing = team == 0 ? 1 : -1
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa" && c.id != "riccio")
             // arrivo dall'alto con rimbalzo
             art.position = CGPoint(x: 0, y: 46)
@@ -1259,6 +1262,7 @@ final class GameScene: SKScene {
         if e.ignoresWater || !illegalRiver(np) {
             e.pos = np
         }
+        if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
     }
 
     func attackFactor(_ e: Entity) -> CGFloat {
@@ -1339,6 +1343,13 @@ final class GameScene: SKScene {
                 }
                 a.firstHit = false
             }
+            if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
+                sp.removeAction(forKey: "walk")
+                let base = a.baseTexture
+                sp.run(SKAction.sequence([SKAction.setTexture(atk), SKAction.wait(forDuration: 0.22),
+                                          SKAction.run { if let b = base { sp.texture = b } }]), withKey: "atk")
+            }
+            if t.pos.x != a.pos.x { a.facing = t.pos.x < a.pos.x ? -1 : 1 }
             applyDamage(t, dmg, source: a.sourceId)
             spark(at: CGPoint(x: (a.pos.x + t.pos.x) / 2, y: (a.pos.y + t.pos.y) / 2 + 4), color: UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1))
             if let sp = a.def?.splash, sp > 0 {
@@ -1501,13 +1512,31 @@ final class GameScene: SKScene {
                 }
                 // camminata: leggero dondolio
                 if let art = e.art, !e.isStructure {
+                    let sp = Art.sprite(of: art)
+                    // gira il personaggio verso dove cammina, con una transizione morbida
+                    if let sp = sp {
+                        let target = abs(sp.xScale) * e.facing
+                        sp.xScale += (target - sp.xScale) * min(1, dt * 14)
+                    }
                     if e.moving {
-                        e.walk += dt * 11
-                        art.zRotation = sin(e.walk) * 0.12
-                        art.position = CGPoint(x: 0, y: abs(sin(e.walk)) * 2.2)
+                        e.walk += dt * 9
+                        if !e.walkFrames.isEmpty, let sp = sp {
+                            if sp.action(forKey: "walk") == nil {
+                                sp.run(SKAction.repeatForever(SKAction.animate(with: e.walkFrames, timePerFrame: 0.11, resize: false, restore: false)), withKey: "walk")
+                            }
+                            art.zRotation += (sin(e.walk) * 0.04 - art.zRotation) * min(1, dt * 10)
+                            art.position = CGPoint(x: 0, y: art.position.y + (abs(sin(e.walk)) * 1.2 - art.position.y) * min(1, dt * 12))
+                        } else {
+                            art.zRotation += (sin(e.walk) * 0.12 - art.zRotation) * min(1, dt * 12)
+                            art.position = CGPoint(x: 0, y: art.position.y + (abs(sin(e.walk)) * 2.2 - art.position.y) * min(1, dt * 14))
+                        }
                     } else {
-                        art.zRotation *= 0.8
-                        art.position = CGPoint(x: 0, y: art.position.y * 0.8)
+                        if let sp = sp, sp.action(forKey: "walk") != nil {
+                            sp.removeAction(forKey: "walk")
+                            if let base = e.baseTexture, sp.action(forKey: "atk") == nil { sp.texture = base }
+                        }
+                        art.zRotation += (0 - art.zRotation) * min(1, dt * 10)
+                        art.position = CGPoint(x: 0, y: art.position.y * max(0, 1 - dt * 10))
                     }
                 }
             }

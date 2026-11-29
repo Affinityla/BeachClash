@@ -245,6 +245,9 @@ final class Entity {
     var tick: CGFloat = 0
     var walk: CGFloat = 0
     var moving = false
+    var facing: CGFloat = 1
+    var walkFrames: [SKTexture] = []
+    var baseTexture: SKTexture?
     var firstHit = true
     var abilityUsed = false
     var frenzy: CGFloat = 0
