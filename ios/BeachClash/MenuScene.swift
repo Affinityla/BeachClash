@@ -7,11 +7,6 @@ enum Profile {
         ("Lido di Paese", 0), ("Pineta", 300), ("Scogliera", 600), ("Porto", 1000),
         ("Spiaggia Libera", 1400), ("Isola", 1800), ("Lido VIP", 2300), ("Costa Smeralda", 3000)
     ]
-    /// Arena attuale in base ai trofei (0 = Lido di Paese)
-    static var arenaIndex: Int {
-        let t = trophies
-        return arenas.lastIndex(where: { t >= $0.trophies }) ?? 0
-    }
     static var trophies: Int {
         get { return UserDefaults.standard.integer(forKey: "trophies") }
         set { UserDefaults.standard.set(max(0, newValue), forKey: "trophies") }
