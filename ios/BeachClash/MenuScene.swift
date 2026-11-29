@@ -140,6 +140,7 @@ final class MenuScene: SKScene {
     let content = SKNode()
     var navButtons: [Tab: SKNode] = [:]
 
+    static var contentChecked = false
     override func didMove(to view: SKView) {
         backgroundColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 1)
         buildBackground()
@@ -151,6 +152,15 @@ final class MenuScene: SKScene {
         show(.battle, animated: false)
         NotificationCenter.default.addObserver(self, selector: #selector(aehtraChanged), name: Aehtra.statusChanged, object: nil)
         Aehtra.refresh(force: true) { on in if on { Lines.refresh(); BotBrain.askAehtra() } }
+        // aggiornamenti dal server AFFINITY (immagini e animazioni nuove senza reinstallare)
+        if !MenuScene.contentChecked {
+            MenuScene.contentChecked = true
+            Content.sync { [weak self] n in
+                guard let self = self, n > 0 else { return }
+                self.toast("🌊 Contenuti aggiornati: \(n) novità dal server")
+                self.show(self.tab, animated: false)
+            }
+        }
         run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 30), SKAction.run { Aehtra.refresh(force: true) }])))
     }
 
@@ -781,6 +791,18 @@ final class MenuScene: SKScene {
         cost.verticalAlignmentMode = .center
         cost.position = CGPoint(x: -27, y: 35)
         n.addChild(cost)
+        n.addChild(levelBadge(Levels.level(c.id), at: CGPoint(x: 22, y: 35)))
+        if Levels.canUpgrade(c.id) {
+            let up = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            up.text = "⬆"
+            up.fontSize = 16
+            up.fontColor = UIColor(red: 0.35, green: 1, blue: 0.45, alpha: 1)
+            up.verticalAlignmentMode = .center
+            up.position = CGPoint(x: 26, y: 14)
+            up.zPosition = 5
+            n.addChild(up)
+            up.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 3, duration: 0.4), SKAction.moveBy(x: 0, y: -3, duration: 0.4)])))
+        }
         return n
     }
 
@@ -1233,6 +1255,7 @@ final class MenuScene: SKScene {
     }
 
     var infoOverlay: SKNode?
+    var infoCardId: String?
 
     func showInfo(_ id: String) {
         guard let c = Cards.byId(id) else { return }
@@ -1243,13 +1266,68 @@ final class MenuScene: SKScene {
         let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.55), size: CGSize(width: W, height: H))
         dim.position = CGPoint(x: W / 2, y: H / 2)
         o.addChild(dim)
-        let panel = cardStatsPanel(Balance.adjusted(c))
-        panel.position = CGPoint(x: W / 2, y: H / 2 + 20)
+        let lv = Levels.level(id)
+        let panel = cardStatsPanel(Levels.apply(Balance.adjusted(c), level: lv))
+        panel.position = CGPoint(x: W / 2, y: H / 2 + 60)
         o.addChild(panel)
+        // livello, copie e miglioramento
+        let box = SKShapeNode(rectOf: CGSize(width: 320, height: 104), cornerRadius: 16)
+        box.fillColor = UIColor(red: 0.04, green: 0.18, blue: 0.24, alpha: 0.97)
+        box.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        box.lineWidth = 2
+        box.position = CGPoint(x: W / 2, y: H / 2 - 112)
+        o.addChild(box)
+        let lt = outlinedLabel(lv >= Levels.maxLevel ? "LIVELLO MAX" : "LIVELLO \(lv)", size: 17, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 1.5)
+        lt.position = CGPoint(x: W / 2 - 80, y: H / 2 - 78)
+        o.addChild(lt)
+        let bonus = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        bonus.text = String(format: "Vita e danni +%d%%", Int(round((Levels.multiplier(lv) - 1) * 100)))
+        bonus.fontSize = 11
+        bonus.fontColor = UIColor(white: 1, alpha: 0.8)
+        bonus.position = CGPoint(x: W / 2 + 70, y: H / 2 - 80)
+        o.addChild(bonus)
+        if let cost = Levels.nextCost(id) {
+            let have = Levels.copies(id)
+            let barBg = SKShapeNode(rectOf: CGSize(width: 180, height: 14), cornerRadius: 7)
+            barBg.fillColor = UIColor(white: 0, alpha: 0.45)
+            barBg.strokeColor = .clear
+            barBg.position = CGPoint(x: W / 2 - 55, y: H / 2 - 108)
+            o.addChild(barBg)
+            let ratio = min(1, CGFloat(have) / CGFloat(cost.copies))
+            let fill = SKSpriteNode(color: ratio >= 1 ? UIColor(red: 0.35, green: 0.9, blue: 0.4, alpha: 1) : UIColor(red: 0.3, green: 0.6, blue: 1, alpha: 1),
+                                    size: CGSize(width: max(1, 178 * ratio), height: 12))
+            fill.anchorPoint = CGPoint(x: 0, y: 0.5)
+            fill.position = CGPoint(x: W / 2 - 144, y: H / 2 - 108)
+            o.addChild(fill)
+            let cl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            cl.text = "\(have)/\(cost.copies) copie"
+            cl.fontSize = 10
+            cl.verticalAlignmentMode = .center
+            cl.position = CGPoint(x: W / 2 - 55, y: H / 2 - 108)
+            o.addChild(cl)
+            let ok = Levels.canUpgrade(id)
+            let b = chunkyButton("MIGLIORA \(cost.coins) 🐚", name: "btnUpgrade", color: ok ? UIColor(red: 0.2, green: 0.75, blue: 0.3, alpha: 1) : UIColor(white: 0.4, alpha: 1),
+                                 size: CGSize(width: 120, height: 36), fontSize: 12)
+            b.position = CGPoint(x: W / 2 + 92, y: H / 2 - 110)
+            o.addChild(b)
+            let hint = SKLabelNode(fontNamed: "AvenirNext-Medium")
+            hint.text = ok ? "Pronta da migliorare!" : (have < cost.copies ? "Vinci partite per ottenere copie" : "Servono \(cost.coins) conchiglie (hai \(Missions.coins))")
+            hint.fontSize = 11
+            hint.fontColor = UIColor(white: 1, alpha: 0.75)
+            hint.position = CGPoint(x: W / 2, y: H / 2 - 145)
+            o.addChild(hint)
+        } else {
+            let mx = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+            mx.text = "Questa carta è al massimo della forza"
+            mx.fontSize = 12
+            mx.position = CGPoint(x: W / 2, y: H / 2 - 115)
+            o.addChild(mx)
+        }
+        infoCardId = id
         let close = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-        close.text = "Tocca per chiudere"
+        close.text = "Tocca fuori per chiudere"
         close.fontSize = 12
-        close.position = CGPoint(x: W / 2, y: H / 2 - 110)
+        close.position = CGPoint(x: W / 2, y: H / 2 - 190)
         o.addChild(close)
         addChild(o)
         infoOverlay = o
@@ -1389,8 +1467,15 @@ final class MenuScene: SKScene {
         let title = outlinedLabel("COME SI GIOCA", size: 24, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 2)
         title.position = CGPoint(x: W / 2, y: 640)
         content.addChild(title)
+        let cv = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        cv.text = "Contenuti dal server: versione \(Content.version) · ultimo controllo \(Content.lastSync)"
+        cv.fontSize = 10
+        cv.fontColor = UIColor(white: 1, alpha: 0.6)
+        cv.position = CGPoint(x: W / 2, y: 618)
+        content.addChild(cv)
         let body = SKLabelNode(fontNamed: "AvenirNext-Medium")
         body.text = """
+        • Ogni carta va dal livello 1 al 10: vinci partite per ottenere copie, poi migliorala dal mazzo con le conchiglie (+10% vita e danni a livello).
         • Trascina una carta sulla tua metà di spiaggia per schierarla. Tienila premuta per vedere le statistiche.
         • Le carte costano ghiaccioli: si ricaricano da soli e nell'ultimo minuto vanno al doppio.
         • Ogni torretta abbattuta vale una corona. Se cade il bar vinci subito.
@@ -1401,12 +1486,12 @@ final class MenuScene: SKScene {
         • Bandiera bianca in alto a sinistra per arrenderti, faccina in basso a destra per le emote.
         • Con Aehtra accesa: coach personale, sfide contro i suoi mazzi, missioni e bilanciamento scritti da lei.
         """
-        body.fontSize = 14
+        body.fontSize = 13
         body.fontColor = .white
         body.numberOfLines = 0
         body.preferredMaxLayoutWidth = 290
         body.verticalAlignmentMode = .top
-        body.position = CGPoint(x: W / 2, y: 610)
+        body.position = CGPoint(x: W / 2, y: 604)
         content.addChild(body)
 
         let rep = chunkyButton("📊 RAPPORTO PER ANDREI", name: "btnReport", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1),
@@ -1527,6 +1612,21 @@ final class MenuScene: SKScene {
         if scrolling { scrolling = false; return }
         let all = names(at: p)
         if let info = infoOverlay {
+            if all.contains("btnUpgrade"), let id = infoCardId {
+                if Levels.upgrade(id) {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    info.removeFromParent()
+                    infoOverlay = nil
+                    show(.deck, animated: false)
+                    coinLabel.text = "🐚 \(Missions.coins)"
+                    showInfo(id)
+                    toast("⬆ \(Cards.byId(id)?.name ?? id) al livello \(Levels.level(id))!")
+                } else {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                }
+                return
+            }
+            if all.contains("btnUpgrade") { return }
             if all.contains("btnApplySwap"), let v = pendingVerdict, let r = v.remove, let a = v.add, let i = Profile.deck.firstIndex(of: r) {
                 var d = Profile.deck
                 d[i] = a

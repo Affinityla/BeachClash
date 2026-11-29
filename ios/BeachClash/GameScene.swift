@@ -342,6 +342,12 @@ final class GameScene: SKScene {
         }
     }
 
+    var botLevel = 1
+    /// Statistiche della carta al livello della squadra che la gioca
+    func leveled(_ c: CardDef, team: Int) -> CardDef {
+        return Levels.apply(c, level: team == 0 ? Levels.level(c.id) : botLevel)
+    }
+
     func cardNode(_ c: CardDef, small: Bool) -> SKNode {
         let n = SKNode()
         let bg = SKSpriteNode(texture: Sprites.cardBackground(rarity: c.rarity))
@@ -367,6 +373,7 @@ final class GameScene: SKScene {
         cost.verticalAlignmentMode = .center
         cost.position = CGPoint(x: -26, y: 34)
         n.addChild(cost)
+        n.addChild(levelBadge(Levels.level(c.id), at: CGPoint(x: 22, y: 34)))
         if small { n.setScale(0.66) }
         return n
     }
@@ -530,6 +537,7 @@ final class GameScene: SKScene {
         lastTime = 0
 
         let myDeck = Profile.deck.compactMap { Cards.byId($0) }.shuffled()
+        botLevel = Levels.deckLevel(Profile.deck)
         hands[0] = Array(myDeck.prefix(4))
         queues[0] = Array(myDeck.dropFirst(4))
         var botDeck = botDeckPick()
@@ -753,7 +761,7 @@ final class GameScene: SKScene {
             if firstDeploy < 0 { firstDeploy = Double(180 - timeLeft) }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
-        let live = Balance.adjusted(card)
+        let live = leveled(Balance.adjusted(card), team: team)
         if live.isSpell {
             castSpell(live, team: team, at: p)
         } else {
@@ -2041,7 +2049,7 @@ final class GameScene: SKScene {
             removeAction(forKey: "longpress")
             run(SKAction.sequence([SKAction.wait(forDuration: 0.45), SKAction.run { [weak self] in
                 guard let self = self, self.selected == i, i < self.hands[0].count, self.ghost?.isHidden ?? true else { return }
-                self.showStats(Balance.adjusted(self.hands[0][i]))
+                self.showStats(Levels.apply(Balance.adjusted(self.hands[0][i]), level: Levels.level(self.hands[0][i].id)))
             }]), withKey: "longpress")
             ghost?.removeFromParent()
             selected = i
@@ -2333,6 +2341,9 @@ final class GameScene: SKScene {
         Missions.report(MatchReport(won: winnerTeam == 0, towers: crowns[0], deployed: deployedCount, spells: spellCount, plays: matchPlays[0]))
         let coinsWin = winnerTeam == 0 ? 20 : 5
         Missions.coins += coinsWin
+        let prize = Levels.reward(won: winnerTeam == 0, deck: Profile.deck)
+        let prizeText = "\n\nCarte vinte: " + prize.map { "+\($0.n) \(Cards.byId($0.id)?.name ?? $0.id)" }.joined(separator: ", ")
+            + (Profile.deck.contains(where: { Levels.canUpgrade($0) }) ? "\n⬆ Hai carte da migliorare nel mazzo!" : "")
         let changes = Balance.record(plays: matchPlays, dealt: matchDealt, winner: winnerTeam)
         if winnerTeam == 0 { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         else if winnerTeam == 1 { UINotificationFeedbackGenerator().notificationOccurred(.error) }
@@ -2350,7 +2361,7 @@ final class GameScene: SKScene {
         let aehtraOn = Aehtra.online
         showOverlay(title: title,
                     subtitle: "Corone \(crowns[0]) – \(crowns[1])  ·  \(trophyText)",
-                    body: (aehtraOn ? "✦ Aehtra sta analizzando la partita…\n\nIntanto il coach dice:\n" : "Il coach dice:\n") + tips + balanceText,
+                    body: (aehtraOn ? "✦ Aehtra sta analizzando la partita…\n\nIntanto il coach dice:\n" : "Il coach dice:\n") + tips + balanceText + prizeText,
                     buttons: [("RIVINCITA", "btnPlay", UIColor(red: 1, green: 0.36, blue: 0.31, alpha: 1)),
                               ("MENU", "btnMenu", UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1))])
         if aehtraOn {
@@ -2463,4 +2474,23 @@ final class GameScene: SKScene {
         }
         return Array(tips.prefix(3))
     }
+}
+
+/// Etichetta del livello sulla carta
+func levelBadge(_ level: Int, at p: CGPoint) -> SKNode {
+    let n = SKNode()
+    n.position = p
+    n.zPosition = 4
+    let bg = SKShapeNode(rectOf: CGSize(width: 26, height: 15), cornerRadius: 7)
+    bg.fillColor = level >= 10 ? UIColor(red: 1, green: 0.72, blue: 0.1, alpha: 1) : UIColor(red: 0.12, green: 0.2, blue: 0.45, alpha: 0.95)
+    bg.strokeColor = UIColor(white: 1, alpha: 0.85)
+    bg.lineWidth = 1.2
+    n.addChild(bg)
+    let l = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    l.text = level >= 10 ? "MAX" : "Liv\(level)"
+    l.fontSize = 8.5
+    l.fontColor = .white
+    l.verticalAlignmentMode = .center
+    n.addChild(l)
+    return n
 }
