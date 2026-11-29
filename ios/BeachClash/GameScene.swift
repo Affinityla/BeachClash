@@ -82,7 +82,7 @@ final class GameScene: SKScene {
             strip.blendMode = k == 0 ? .alpha : .add
             waterCrop.addChild(strip)
             let move = SKAction.moveBy(x: CGFloat(dir) * W, y: 0, duration: k == 0 ? 9 : 6)
-            strip.run(SKAction.repeatForever(SKAction.sequence([move, move.reversed().withDuration(0)])))
+            strip.run(SKAction.repeatForever(SKAction.sequence([move, SKAction.moveBy(x: -CGFloat(dir) * W, y: 0, duration: 0)])))
         }
         arena.addChild(waterCrop)
 
