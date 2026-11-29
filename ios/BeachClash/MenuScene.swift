@@ -610,17 +610,12 @@ final class MenuScene: SKScene {
         content.addChild(title)
         let body = SKLabelNode(fontNamed: "AvenirNext-Medium")
         body.text = """
-        • Trascina una carta sulla tua metà di spiaggia per schierarla.
-
-        • Ogni carta costa ghiaccioli: si ricaricano da soli e nell'ultimo minuto vanno al doppio.
-
-        • Ogni ombrellone abbattuto vale una corona. Se cade il chiosco del bar vinci subito.
-
-        • Se abbatti un ombrellone puoi schierare le truppe più avanti in quella corsia.
-
-        • Vittoria +30 trofei, sconfitta −20. Con i trofei sblocchi arene nuove.
-
-        • Dopo ogni partita il coach ti dà consigli su come migliorare.
+        • Trascina una carta sulla tua metà di spiaggia per schierarla. Tienila premuta per vedere le statistiche.
+        • Le carte costano ghiaccioli: si ricaricano da soli e nell'ultimo minuto vanno al doppio.
+        • Ogni torretta abbattuta vale una corona. Se cade il bar vinci subito.
+        • Se abbatti una torretta puoi schierare più avanti in quella corsia.
+        • Vittoria +30 trofei, sconfitta −20: con i trofei sblocchi arene nuove.
+        • Dopo ogni partita il coach ti dà consigli.
         """
         body.fontSize = 14
         body.fontColor = .white
@@ -629,6 +624,20 @@ final class MenuScene: SKScene {
         body.verticalAlignmentMode = .top
         body.position = CGPoint(x: W / 2, y: 610)
         content.addChild(body)
+
+        let bt = outlinedLabel("BILANCIATORE IA", size: 18, fill: UIColor(red: 0.5, green: 1, blue: 0.8, alpha: 1), thickness: 1.6)
+        bt.position = CGPoint(x: W / 2, y: 250)
+        content.addChild(bt)
+        let logL = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        let recent = Balance.log.suffix(4)
+        logL.text = recent.isEmpty ? "L'IA osserva ogni partita e corregge le carte troppo forti o troppo deboli. Nessuna modifica finora." : recent.map { "• " + $0 }.joined(separator: "\n")
+        logL.fontSize = 12
+        logL.fontColor = .white
+        logL.numberOfLines = 0
+        logL.preferredMaxLayoutWidth = 290
+        logL.verticalAlignmentMode = .top
+        logL.position = CGPoint(x: W / 2, y: 232)
+        content.addChild(logL)
     }
 
     // MARK: Tocchi
@@ -670,7 +679,9 @@ final class MenuScene: SKScene {
                     deckIds.append(id)
                 }
                 if deckIds.count == 8 { Profile.deck = deckIds }
-                deckInfo = "\(c.name) · \(c.cost) ghiaccioli · \(rarityNames[c.rarity])\n\(c.desc)"
+                let lc = Balance.adjusted(c)
+                let stat = lc.isSpell ? "Danni \(Int(lc.dmg))" : "Vita \(Int(lc.hp))\(lc.count > 1 ? "×\(lc.count)" : "") · Danni \(Int(lc.dmg)) · Velocità \(Int(lc.speed))"
+                deckInfo = "\(c.name) · \(c.cost) ghiaccioli · \(rarityNames[c.rarity])\n\(c.desc)\n\(stat)"
                 show(.deck, animated: false)
             }
         }

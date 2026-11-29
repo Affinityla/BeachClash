@@ -184,7 +184,38 @@ enum Cards {
                 desc: "Gigantesca. Quando cade, l'onda colpisce tutti attorno.", deathDmg: 320),
         CardDef(id: "dj", name: "DJ del Lido", cost: 5, hp: 900, dmg: 0, rate: 0, range: 0, speed: 0, radius: 15,
                 isBuilding: true, color: UIColor(red: 0.55, green: 0.25, blue: 0.85, alpha: 1), rarity: 3, life: 35,
-                desc: "La musica carica gli alleati: più veloci e colpi più rapidi.")
+                desc: "La musica carica gli alleati: più veloci e colpi più rapidi."),
+        // --- Espansione 2 ---
+        CardDef(id: "anguria", name: "Anguria", cost: 2, hp: 0, dmg: 95, rate: 0, range: 0, speed: 0, radius: 11,
+                isSpell: true, color: UIColor(red: 0.30, green: 0.70, blue: 0.30, alpha: 1), rarity: 0,
+                desc: "Rotola e spinge indietro le truppe piccole."),
+        CardDef(id: "bagnanti", name: "Bagnanti", cost: 3, hp: 120, dmg: 30, rate: 0.9, range: 12, speed: 55, radius: 7, count: 4,
+                color: UIColor(red: 0.95, green: 0.55, blue: 0.60, alpha: 1), rarity: 0, swims: true,
+                desc: "Quattro nuotatori che attraversano l'acqua ovunque."),
+        CardDef(id: "tartaruga", name: "Tartaruga", cost: 3, hp: 950, dmg: 35, rate: 1.4, range: 12, speed: 22, radius: 12,
+                color: UIColor(red: 0.35, green: 0.62, blue: 0.35, alpha: 1), rarity: 0, swims: true,
+                desc: "Lenta ma corazzata: un muro che nuota."),
+        CardDef(id: "riccio", name: "Riccio di mare", cost: 2, hp: 150, dmg: 130, rate: 0, range: 18, speed: 0, radius: 9,
+                isBuilding: true, color: UIColor(red: 0.30, green: 0.20, blue: 0.35, alpha: 1), rarity: 0, life: 35,
+                desc: "Trappola nascosta: punge chi lo calpesta."),
+        CardDef(id: "pellicano", name: "Pellicano", cost: 4, hp: 700, dmg: 70, rate: 1.3, range: 14, speed: 48, radius: 12,
+                flying: true, hitsAir: true, color: UIColor(white: 0.96, alpha: 1), rarity: 1,
+                desc: "Grande uccello resistente che colpisce in volo."),
+        CardDef(id: "fotografo", name: "Fotografo", cost: 4, hp: 380, dmg: 45, rate: 1.5, range: 88, speed: 44, radius: 10,
+                hitsAir: true, color: UIColor(red: 0.25, green: 0.25, blue: 0.30, alpha: 1), rarity: 1,
+                desc: "Il flash acceca: ogni scatto stordisce il bersaglio."),
+        CardDef(id: "granchione", name: "Granchio gigante", cost: 6, hp: 1800, dmg: 110, rate: 1.4, range: 16, speed: 34, radius: 15,
+                color: UIColor(red: 0.90, green: 0.30, blue: 0.20, alpha: 1), rarity: 2,
+                desc: "Chele enormi che colpiscono tutto attorno.", splash: 24),
+        CardDef(id: "cocktail", name: "Cocktail", cost: 3, hp: 0, dmg: 0, rate: 0, range: 0, speed: 0, radius: 11,
+                isSpell: true, color: UIColor(red: 1.0, green: 0.50, blue: 0.40, alpha: 1), rarity: 2,
+                desc: "Le tue truppe nell'area diventano più veloci per 6 s."),
+        CardDef(id: "faro", name: "Faro", cost: 6, hp: 1400, dmg: 80, rate: 1.2, range: 160, speed: 0, radius: 16,
+                hitsAir: true, isBuilding: true, color: UIColor(red: 0.95, green: 0.95, blue: 0.95, alpha: 1), rarity: 3, life: 40,
+                desc: "Difesa dalla gittata enorme, illumina tutta la spiaggia."),
+        CardDef(id: "maremoto", name: "Maremoto", cost: 7, hp: 0, dmg: 230, rate: 0, range: 0, speed: 0, radius: 12,
+                isSpell: true, color: UIColor(red: 0.10, green: 0.45, blue: 0.85, alpha: 1), rarity: 3,
+                desc: "Un'onda larga quanto la spiaggia travolge tutto.")
     ]
 
     static let defaultDeck = ["granchi", "bagnino", "scimmia", "gabbiani", "surfista", "nonna", "castello", "onda"]
@@ -210,6 +241,7 @@ final class Entity {
     var active: Bool
     var stun: CGFloat = 0
     var slow: CGFloat = 0
+    var buff: CGFloat = 0
     var tick: CGFloat = 0
     var walk: CGFloat = 0
     var moving = false
@@ -261,6 +293,7 @@ final class Projectile {
     var splash: CGFloat = 0
     var hitsAir = false
     var trail: CGFloat = 0
+    var stunOnHit: CGFloat = 0
 
     init(from: CGPoint, target: Entity, dmg: CGFloat, source: String, team: Int, node: SKNode) {
         self.pos = from
@@ -271,5 +304,101 @@ final class Projectile {
         self.node = node
         node.position = from
         node.zPosition = 60
+    }
+}
+
+
+// MARK: - Bilanciatore IA
+// Osserva le partite (le tue e quelle del bot) e corregge le carte troppo forti o troppo deboli.
+enum Balance {
+    static let minMult: CGFloat = 0.75
+    static let maxMult: CGFloat = 1.30
+    static let minPlays = 6
+
+    static var multipliers: [String: Double] {
+        get { return UserDefaults.standard.dictionary(forKey: "bal_mult") as? [String: Double] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "bal_mult") }
+    }
+    static var stats: [String: [Double]] {   // [giocate, vittorie, danni]
+        get { return UserDefaults.standard.dictionary(forKey: "bal_stats") as? [String: [Double]] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "bal_stats") }
+    }
+    static var log: [String] {
+        get { return UserDefaults.standard.stringArray(forKey: "bal_log") ?? [] }
+        set { UserDefaults.standard.set(Array(newValue.suffix(30)), forKey: "bal_log") }
+    }
+
+    static func mult(_ id: String) -> CGFloat {
+        return CGFloat(multipliers[id] ?? 1)
+    }
+
+    /// Carta con i valori corretti dal bilanciatore
+    static func adjusted(_ c: CardDef) -> CardDef {
+        let m = mult(c.id)
+        if m == 1 { return c }
+        var a = c
+        a.hp *= m
+        a.dmg *= m
+        a.deathDmg *= m
+        return a
+    }
+
+    /// Registra una partita e restituisce le modifiche fatte
+    static func record(plays: [[String: Int]], dealt: [[String: CGFloat]], winner: Int?) -> [String] {
+        var st = stats
+        for team in 0..<2 {
+            for (id, n) in plays[team] {
+                var v = st[id] ?? [0, 0, 0]
+                v[0] += Double(n)
+                if winner == team { v[1] += Double(n) }
+                v[2] += Double(dealt[team][id] ?? 0)
+                st[id] = v
+            }
+        }
+        stats = st
+        return evaluate()
+    }
+
+    static func evaluate() -> [String] {
+        var st = stats
+        var mults = multipliers
+        var changes: [String] = []
+        let ready = st.filter { Int($0.value[0]) >= minPlays }
+        guard ready.count >= 3 else { return [] }
+        var dpeList: [Double] = []
+        for (id, v) in ready {
+            guard let c = Cards.byId(id) else { continue }
+            dpeList.append(v[2] / max(1, v[0] * Double(c.cost)))
+        }
+        let avg = dpeList.reduce(0, +) / Double(max(1, dpeList.count))
+        for (id, v) in ready {
+            guard let c = Cards.byId(id), avg > 0 else { continue }
+            let winRate = v[1] / max(1, v[0])
+            let dpe = v[2] / max(1, v[0] * Double(c.cost))
+            let score = (winRate - 0.5) + 0.5 * (dpe / avg - 1)
+            var m = mults[id] ?? 1
+            if score > 0.22 && m > Double(minMult) {
+                m = max(Double(minMult), m * 0.95)
+                changes.append("\(c.name): troppo forte, −5% danni e vita")
+            } else if score < -0.22 && m < Double(maxMult) {
+                m = min(Double(maxMult), m * 1.05)
+                changes.append("\(c.name): troppo debole, +5% danni e vita")
+            } else {
+                continue
+            }
+            mults[id] = m
+            st[id] = [0, 0, 0]
+        }
+        multipliers = mults
+        stats = st
+        if !changes.isEmpty { log = log + changes }
+        return changes
+    }
+}
+
+extension Cards {
+    static func live(_ id: String) -> CardDef? {
+        guard let c = byId(id) else { return nil }
+        return Balance.adjusted(c)
     }
 }
