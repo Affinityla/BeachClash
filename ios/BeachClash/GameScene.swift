@@ -4,6 +4,9 @@ import UIKit
 final class GameScene: SKScene {
     enum Phase { case menu, playing, over }
     static var doubleMode = false
+    static var aehtraDeck: [String]?
+    static var aehtraPlan: String?
+    var overlayBody: SKLabelNode?
 
     var phase: Phase = .menu
     var entities: [Entity] = []
@@ -478,6 +481,7 @@ final class GameScene: SKScene {
         b.horizontalAlignmentMode = .center
         b.position = CGPoint(x: W / 2, y: H / 2 + 100)
         o.addChild(b)
+        overlayBody = b
 
         for (i, btn) in buttons.enumerated() {
             let bn = chunkyButton(btn.0, name: btn.1, color: btn.2, size: CGSize(width: 210, height: 52))
@@ -518,7 +522,11 @@ final class GameScene: SKScene {
         let myDeck = Profile.deck.compactMap { Cards.byId($0) }.shuffled()
         hands[0] = Array(myDeck.prefix(4))
         queues[0] = Array(myDeck.dropFirst(4))
-        let botDeck = botDeckPick().shuffled()
+        var botDeck = botDeckPick().shuffled()
+        if let ad = GameScene.aehtraDeck {
+            let cards = ad.compactMap { Cards.byId($0) }
+            if cards.count == 8 { botDeck = cards.shuffled() }
+        }
         hands[1] = Array(botDeck.prefix(4))
         queues[1] = Array(botDeck.dropFirst(4))
 
@@ -534,6 +542,9 @@ final class GameScene: SKScene {
         countdown = 1.8
         doubleAnnounced = false
         banner("PRONTI?", color: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), hold: 0.9)
+        if GameScene.aehtraDeck != nil, let plan = GameScene.aehtraPlan, !plan.isEmpty {
+            run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash("Aehtra: " + String(plan.prefix(60))) }]))
+        }
         run(SKAction.sequence([SKAction.wait(forDuration: 1.2), SKAction.run { [weak self] in
             self?.banner("VIA!", color: UIColor(red: 1, green: 0.42, blue: 0.32, alpha: 1), hold: 0.5)
         }]))
@@ -1626,7 +1637,7 @@ final class GameScene: SKScene {
             timeLabel.setScale(1)
         }
         elixirFill.color = elixir[0] >= 10 ? UIColor(red: 1, green: 0.55, blue: 0.8, alpha: 1) : UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1)
-        scoreLabel.text = "TU  vs  BOT"
+        scoreLabel.text = GameScene.aehtraDeck != nil ? "TU  vs  AEHTRA" : "TU  vs  BOT"
         updateHeroButton()
         for team in 0..<2 {
             for k in 0..<3 {
@@ -2175,11 +2186,45 @@ final class GameScene: SKScene {
         else if winnerTeam == 1 { UINotificationFeedbackGenerator().notificationOccurred(.error) }
         let balanceText = changes.isEmpty ? "" : "\n\nBilanciatore IA:\n" + changes.prefix(3).map { "• " + $0 }.joined(separator: "\n")
         let trophyText = (delta == 0 ? "Trofei invariati" : (delta > 0 ? "+\(delta) trofei" : "\(delta) trofei")) + " · +\(coinsWin) 🐚"
+        // archivio della partita per Aehtra (impara dal gioco)
+        Aehtra.archive([
+            "esito": winnerTeam == 0 ? "vittoria" : (winnerTeam == 1 ? "sconfitta" : "pareggio"),
+            "corone": crowns, "contro": GameScene.aehtraDeck != nil ? "aehtra" : "bot",
+            "modalita": GameScene.doubleMode ? "doppio" : "classica",
+            "mazzo": Profile.deck, "carte_giocate": matchPlays[0], "carte_avversario": matchPlays[1],
+            "danni_subiti_da": damageBy.mapValues { Int($0) }, "ghiaccioli_sprecati_secondi": Int(leak),
+            "trofei": Profile.trophies
+        ])
+        let aehtraOn = Aehtra.online
         showOverlay(title: title,
                     subtitle: "Corone \(crowns[0]) – \(crowns[1])  ·  \(trophyText)",
-                    body: "Il coach dice:\n" + tips + balanceText,
+                    body: (aehtraOn ? "✦ Aehtra sta analizzando la partita…\n\nIntanto il coach dice:\n" : "Il coach dice:\n") + tips + balanceText,
                     buttons: [("RIVINCITA", "btnPlay", UIColor(red: 1, green: 0.36, blue: 0.31, alpha: 1)),
                               ("MENU", "btnMenu", UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1))])
+        if aehtraOn {
+            let dati: [String: Any] = [
+                "risultato": title, "corone_tu": crowns[0], "corone_avversario": crowns[1],
+                "mazzo": Profile.deck.compactMap { Cards.byId($0)?.name },
+                "carte_giocate": matchPlays[0].map { "\(Cards.byId($0.key)?.name ?? $0.key) x\($0.value)" },
+                "carte_avversario": matchPlays[1].map { "\(Cards.byId($0.key)?.name ?? $0.key) x\($0.value)" },
+                "danni_alle_tue_torri_da": damageBy.map { "\(Cards.byId($0.key)?.name ?? $0.key): \(Int($0.value))" },
+                "secondi_con_ghiaccioli_pieni": Int(leak)
+            ]
+            Aehtra.ask("coach", dati: dati) { [weak self] j in
+                guard let self = self, let body = self.overlayBody else { return }
+                if let list = j?["consigli"] as? [String], !list.isEmpty {
+                    body.text = "✦ Aehtra dice:\n" + list.prefix(3).map { "• " + String($0.prefix(140)) }.joined(separator: "\n") + balanceText
+                } else {
+                    body.text = "Il coach dice:\n" + tips + balanceText
+                }
+                body.alpha = 0
+                body.run(SKAction.fadeIn(withDuration: 0.3))
+            }
+            Aehtra.proposeBalance { notes in
+                guard !notes.isEmpty else { return }
+                self.flash("Aehtra ha ribilanciato \(notes.count) carte")
+            }
+        }
     }
 
     func coachTips() -> [String] {

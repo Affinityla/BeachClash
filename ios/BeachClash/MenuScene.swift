@@ -147,7 +147,11 @@ final class MenuScene: SKScene {
         content.zPosition = 20
         buildTopBar()
         buildNav()
+        buildAehtraChip()
         show(.battle, animated: false)
+        NotificationCenter.default.addObserver(self, selector: #selector(aehtraChanged), name: Aehtra.statusChanged, object: nil)
+        Aehtra.refresh(force: true)
+        run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 30), SKAction.run { Aehtra.refresh(force: true) }])))
     }
 
     // MARK: Sfondo animato
@@ -280,6 +284,141 @@ final class MenuScene: SKScene {
         gull.zPosition = 8
         addChild(gull)
         gull.run(SKAction.sequence([SKAction.move(to: CGPoint(x: W + 30, y: y + CGFloat.random(in: -40...40)), duration: 7), SKAction.removeFromParent()]))
+    }
+
+    // MARK: Aehtra
+
+    let aehtraChip = SKNode()
+
+    @objc func aehtraChanged() {
+        buildAehtraChip()
+        if tab == .battle || tab == .missions { show(tab, animated: false) }
+    }
+
+    func buildAehtraChip() {
+        aehtraChip.removeAllChildren()
+        aehtraChip.removeFromParent()
+        aehtraChip.position = CGPoint(x: W - 70, y: H - 64)
+        aehtraChip.zPosition = 31
+        aehtraChip.name = "btnAehtraInfo"
+        let on = Aehtra.online
+        let bg = SKShapeNode(rectOf: CGSize(width: 118, height: 24), cornerRadius: 12)
+        bg.fillColor = on ? UIColor(red: 0.10, green: 0.15, blue: 0.35, alpha: 0.9) : UIColor(white: 0, alpha: 0.35)
+        bg.strokeColor = on ? UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1) : UIColor(white: 1, alpha: 0.3)
+        bg.lineWidth = 1.5
+        bg.name = "btnAehtraInfo"
+        aehtraChip.addChild(bg)
+        let orb = SKShapeNode(circleOfRadius: 6)
+        orb.fillColor = on ? UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1) : UIColor(white: 0.5, alpha: 1)
+        orb.strokeColor = on ? UIColor(red: 1, green: 0.6, blue: 0.2, alpha: 1) : .clear
+        orb.lineWidth = 1.5
+        orb.glowWidth = on ? 4 : 0
+        orb.position = CGPoint(x: -46, y: 0)
+        orb.name = "btnAehtraInfo"
+        aehtraChip.addChild(orb)
+        if on { orb.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.3, duration: 0.7), SKAction.scale(to: 1.0, duration: 0.7)]))) }
+        let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        l.text = on ? "Aehtra attiva" : "Aehtra spenta"
+        l.fontSize = 11
+        l.fontColor = on ? .white : UIColor(white: 1, alpha: 0.7)
+        l.verticalAlignmentMode = .center
+        l.position = CGPoint(x: 6, y: 0)
+        l.name = "btnAehtraInfo"
+        aehtraChip.addChild(l)
+        addChild(aehtraChip)
+    }
+
+    func toast(_ text: String) {
+        let n = SKNode()
+        n.zPosition = 80
+        n.position = CGPoint(x: W / 2, y: H / 2 + 120)
+        let bg = SKShapeNode(rectOf: CGSize(width: 320, height: 60), cornerRadius: 16)
+        bg.fillColor = UIColor(red: 0.08, green: 0.12, blue: 0.3, alpha: 0.96)
+        bg.strokeColor = UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1)
+        bg.lineWidth = 2
+        n.addChild(bg)
+        let l = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        l.text = text
+        l.fontSize = 13
+        l.numberOfLines = 2
+        l.preferredMaxLayoutWidth = 300
+        l.verticalAlignmentMode = .center
+        n.addChild(l)
+        n.alpha = 0
+        addChild(n)
+        n.run(SKAction.sequence([SKAction.fadeIn(withDuration: 0.15), SKAction.wait(forDuration: 2.6), SKAction.fadeOut(withDuration: 0.3), SKAction.removeFromParent()]))
+    }
+
+    var loadingNode: SKNode?
+
+    func showLoading(_ text: String) {
+        loadingNode?.removeFromParent()
+        let o = SKNode()
+        o.zPosition = 90
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.6), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        // costellazione luminosa che gira: lo stile di Aehtra
+        let core = SKNode()
+        core.position = CGPoint(x: W / 2, y: H / 2 + 30)
+        for k in 0..<10 {
+            let a = CGFloat(k) / 10 * .pi * 2
+            let dot = SKShapeNode(circleOfRadius: k % 2 == 0 ? 5 : 3)
+            dot.fillColor = k % 2 == 0 ? UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.6, blue: 0.2, alpha: 1)
+            dot.strokeColor = .clear
+            dot.glowWidth = 4
+            dot.position = CGPoint(x: cos(a) * 40, y: sin(a) * 40)
+            core.addChild(dot)
+        }
+        core.run(SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: 2.5)))
+        o.addChild(core)
+        let l = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        l.text = text
+        l.fontSize = 15
+        l.numberOfLines = 2
+        l.preferredMaxLayoutWidth = 290
+        l.position = CGPoint(x: W / 2, y: H / 2 - 50)
+        o.addChild(l)
+        addChild(o)
+        loadingNode = o
+    }
+
+    func hideLoading() {
+        loadingNode?.removeFromParent()
+        loadingNode = nil
+    }
+
+    func startAehtraChallenge() {
+        guard Aehtra.online else {
+            toast("Aehtra è spenta: accendila dal pannello del pod per sfidarla.")
+            return
+        }
+        showLoading("✦ Aehtra sta studiando il tuo mazzo\nper costruirne uno che lo batta…")
+        let dati: [String: Any] = ["mazzo_giocatore": Profile.deck.compactMap { Cards.byId($0)?.name },
+                                   "carteDisponibili": Aehtra.cardList()]
+        Aehtra.ask("mazzo", dati: dati) { [weak self] j in
+            guard let self = self else { return }
+            self.hideLoading()
+            var ids: [String] = []
+            for id in (j?["mazzo"] as? [String]) ?? [] where Cards.byId(id) != nil && !ids.contains(id) { ids.append(id) }
+            // se Aehtra ne propone meno di 8, completa con carte coerenti
+            for c in Cards.all.shuffled() where ids.count < 8 && !ids.contains(c.id) && ids.count >= 5 { ids.append(c.id) }
+            guard ids.count == 8 else {
+                self.toast("Aehtra non ha risposto in tempo. Riprova tra poco.")
+                return
+            }
+            GameScene.aehtraDeck = ids
+            GameScene.aehtraPlan = (j?["strategia"] as? String) ?? ""
+            let name = (j?["nome"] as? String) ?? "Mazzo di Aehtra"
+            self.toast("✦ " + String(name.prefix(40)))
+            self.run(SKAction.sequence([SKAction.wait(forDuration: 1.2), SKAction.run { [weak self] in
+                guard let self = self else { return }
+                let game = GameScene(size: self.size)
+                game.scaleMode = self.scaleMode
+                game.backgroundColor = self.backgroundColor
+                self.view?.presentScene(game, transition: SKTransition.doorsOpenHorizontal(withDuration: 0.7))
+            }]))
+        }
     }
 
     // MARK: Barra in alto e navigazione
@@ -545,7 +684,7 @@ final class MenuScene: SKScene {
             let on = (k == 1) == GameScene.doubleMode
             let b = chunkyButton(title, name: name, color: on ? UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1) : UIColor(white: 0.45, alpha: 1),
                                  size: CGSize(width: 132, height: 32), fontSize: 13)
-            b.position = CGPoint(x: W / 2 - 70 + CGFloat(k) * 140, y: 290)
+            b.position = CGPoint(x: W / 2 - 70 + CGFloat(k) * 140, y: 298)
             b.alpha = on ? 1 : 0.8
             content.addChild(b)
         }
@@ -553,29 +692,36 @@ final class MenuScene: SKScene {
         // pulsante battaglia
         let btn = chunkyButton("BATTAGLIA", name: "btnBattle", color: UIColor(red: 1, green: 0.74, blue: 0.12, alpha: 1),
                                size: CGSize(width: 256, height: 70), fontSize: 30)
-        btn.position = CGPoint(x: W / 2, y: 222)
+        btn.position = CGPoint(x: W / 2, y: 238)
         content.addChild(btn)
         btn.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.05, duration: 0.7), SKAction.scale(to: 1.0, duration: 0.7)])))
+
+        let ae = chunkyButton(Aehtra.online ? "✦ SFIDA AEHTRA" : "✦ AEHTRA SPENTA", name: "btnAehtra",
+                              color: Aehtra.online ? UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1) : UIColor(white: 0.4, alpha: 1),
+                              size: CGSize(width: 210, height: 36), fontSize: 15)
+        ae.position = CGPoint(x: W / 2, y: 178)
+        ae.alpha = Aehtra.online ? 1 : 0.7
+        content.addChild(ae)
 
         // anteprima del mazzo (tocca per modificarlo)
         let dk = SKShapeNode(rectOf: CGSize(width: 330, height: 62), cornerRadius: 16)
         dk.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.88)
         dk.strokeColor = UIColor(white: 1, alpha: 0.4)
-        dk.position = CGPoint(x: W / 2, y: 128)
+        dk.position = CGPoint(x: W / 2, y: 114)
         dk.name = "navDeck"
         content.addChild(dk)
         let dl = SKLabelNode(fontNamed: "AvenirNext-Bold")
         dl.text = "Mazzo \(Profile.deckIndex + 1) ›"
         dl.fontSize = 10
         dl.fontColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
-        dl.position = CGPoint(x: W / 2 - 128, y: 150)
+        dl.position = CGPoint(x: W / 2 - 128, y: 136)
         dl.name = "navDeck"
         content.addChild(dl)
         for (i, id) in Profile.deck.enumerated() {
             guard let d = Cards.byId(id) else { continue }
             let tile = SKSpriteNode(texture: Sprites.cardBackground(rarity: d.rarity))
             tile.size = CGSize(width: 32, height: 40)
-            tile.position = CGPoint(x: W / 2 - 140 + CGFloat(i) * 40, y: 124)
+            tile.position = CGPoint(x: W / 2 - 140 + CGFloat(i) * 40, y: 110)
             tile.name = "navDeck"
             content.addChild(tile)
             let mini = SKSpriteNode(texture: Sprites.unit(d))
@@ -831,6 +977,15 @@ final class MenuScene: SKScene {
     }
 
     func buildMissions() {
+        if Aehtra.online && !Aehtra.missionsAskedToday {
+            UserDefaults.standard.set(Missions.todayKey(), forKey: "aehtra_missions_day")
+            showLoading("✦ Aehtra sta scrivendo le tue missioni…")
+            Aehtra.proposeMissions { [weak self] ok in
+                self?.hideLoading()
+                if ok { self?.toast("✦ Aehtra ha scritto nuove missioni per te") }
+                if self?.tab == .missions { self?.show(.missions, animated: false) }
+            }
+        }
         let panel = SKShapeNode(rectOf: CGSize(width: 340, height: 590), cornerRadius: 22)
         panel.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.93)
         panel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
@@ -841,7 +996,7 @@ final class MenuScene: SKScene {
         title.position = CGPoint(x: W / 2, y: 655)
         content.addChild(title)
         let sub = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-        sub.text = "Scelte dall'IA in base al tuo modo di giocare"
+        sub.text = Aehtra.online ? "✦ Scritte da Aehtra in base a come giochi" : "Scelte dall'IA in base al tuo modo di giocare"
         sub.fontSize = 12
         sub.fontColor = UIColor(red: 0.5, green: 1, blue: 0.8, alpha: 1)
         sub.position = CGPoint(x: W / 2, y: 628)
@@ -965,6 +1120,7 @@ final class MenuScene: SKScene {
         • Dopo ogni partita il coach ti dà consigli.
         • Eroi (Bagnino, Nonna, Squalo, Sirena, Re del Lido): in campo appare il loro tasto abilità.
         • Bandiera bianca in alto a sinistra per arrenderti, faccina in basso a destra per le emote.
+        • Con Aehtra accesa: coach personale, sfide contro i suoi mazzi, missioni e bilanciamento scritti da lei.
         """
         body.fontSize = 14
         body.fontColor = .white
@@ -1058,7 +1214,13 @@ final class MenuScene: SKScene {
         case "btnCancelSwap":
             pendingCard = nil
             show(.deck, animated: false)
+        case "btnAehtra":
+            startAehtraChallenge()
+        case "btnAehtraInfo":
+            toast(Aehtra.online ? "Aehtra è attiva: coach, sfide, missioni e bilanciamento sono suoi." : "Aehtra è spenta: il gioco usa l'IA locale. Accendila dal pod per averla in partita.")
         case "btnBattle":
+            GameScene.aehtraDeck = nil
+            GameScene.aehtraPlan = nil
             pressAnimation(content.childNode(withName: "btnBattle"))
             let game = GameScene(size: size)
             game.scaleMode = scaleMode
