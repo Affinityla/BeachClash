@@ -38,6 +38,10 @@ enum Art {
 
     static func arenaTexture() -> SKTexture {
         if let t = Sprites.cache["arena"] { return t }
+        if let ext = Sprites.external("arena_bg") {
+            Sprites.cache["arena"] = ext
+            return ext
+        }
         let size = CGSize(width: W, height: H - arenaBottom)
         let fmt = UIGraphicsImageRendererFormat()
         fmt.scale = 3

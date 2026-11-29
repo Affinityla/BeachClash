@@ -127,10 +127,10 @@ final class GameScene: SKScene {
         }
         // passerelle sopra la schiuma
         for bx in bridgeXs {
-            let cover = SKSpriteNode(texture: SKTexture(rect: CGRect(x: (bx - 25) / W, y: (riverY - 27 - arenaBottom) / (H - arenaBottom),
-                                                                       width: 50 / W, height: 54 / (H - arenaBottom)),
+            let cover = SKSpriteNode(texture: SKTexture(rect: CGRect(x: (bx - 30) / W, y: (riverY - 36 - arenaBottom) / (H - arenaBottom),
+                                                                       width: 60 / W, height: 72 / (H - arenaBottom)),
                                                         in: sand.texture!),
-                                     size: CGSize(width: 50, height: 54))
+                                     size: CGSize(width: 60, height: 72))
             cover.position = CGPoint(x: bx, y: riverY)
             cover.zPosition = 3
             arena.addChild(cover)

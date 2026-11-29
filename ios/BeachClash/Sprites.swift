@@ -1297,7 +1297,7 @@ enum Sprites {
     // MARK: - Torri in vista 3/4
 
     static func lifeguardTower(team: Int, color: UIColor? = nil) -> SKTexture {
-        if let ext = external("torre_\(team)") { return ext }
+        if color == nil || color == teamColors[team], let ext = external("torre_\(team)") { return ext }
         let col = color ?? teamColors[team]
         return make("lgtower-\(team)-\(col.hashValue)", CGSize(width: 64, height: 86), shadowed: true, outlined: true) { g, s in
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
@@ -1355,7 +1355,7 @@ enum Sprites {
     }
 
     static func beachBar(team: Int, color: UIColor? = nil) -> SKTexture {
-        if let ext = external("bar_\(team)") { return ext }
+        if color == nil || color == teamColors[team], let ext = external("bar_\(team)") { return ext }
         let col = color ?? teamColors[team]
         return make("beachbar-\(team)-\(col.hashValue)", CGSize(width: 86, height: 80), shadowed: true, outlined: true) { g, s in
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
