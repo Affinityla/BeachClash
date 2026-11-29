@@ -1156,8 +1156,14 @@ final class MenuScene: SKScene {
                 let sintesi = (j?["sintesi"] as? String) ?? ""
                 let prio = (j?["priorita"] as? [String]) ?? []
                 guard !sintesi.isEmpty || !prio.isEmpty else { return }
-                body.text = Chronicle.localReport().map { "• " + $0 }.joined(separator: "\n") + "\n\n✦ Aehtra: " + String(sintesi.prefix(200)) +
-                    (prio.isEmpty ? "" : "\n" + prio.prefix(3).enumerated().map { "\($0.offset + 1). " + String($0.element.prefix(110)) }.joined(separator: "\n"))
+                let local: String = Chronicle.localReport().map { (x: String) -> String in "• " + x }.joined(separator: "\n")
+                var prioLines: [String] = []
+                for (k, line) in prio.prefix(3).enumerated() {
+                    prioLines.append("\(k + 1). " + String(line.prefix(110)))
+                }
+                var text: String = local + "\n\n✦ Aehtra: " + String(sintesi.prefix(200))
+                if !prioLines.isEmpty { text += "\n" + prioLines.joined(separator: "\n") }
+                body.text = text
             }
         }
     }
