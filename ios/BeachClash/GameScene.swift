@@ -2332,6 +2332,20 @@ final class GameScene: SKScene {
         if crowns[0] > crowns[1] { title = "VITTORIA!" }
         else if crowns[0] < crowns[1] { title = "SCONFITTA" }
         else { title = "PAREGGIO" }
+        // festa di vittoria: le truppe rimaste della squadra vincente saltano
+        let celebrate = crowns[0] == crowns[1] ? -1 : (crowns[0] > crowns[1] ? 0 : 1)
+        for e in entities where !e.dead && !e.isStructure && e.team == celebrate {
+            guard let art = e.art else { continue }
+            art.removeAllActions()
+            let hop = SKAction.sequence([SKAction.moveBy(x: 0, y: 9, duration: 0.16), SKAction.moveBy(x: 0, y: -9, duration: 0.14),
+                                         SKAction.wait(forDuration: Double.random(in: 0.05...0.3))])
+            art.run(SKAction.repeatForever(hop))
+            if let sp = Art.sprite(of: art) {
+                sp.removeAllActions()
+                if let idle = e.dirFrames["front"]?.first { sp.texture = idle }
+                sp.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.12, duration: 0.15), SKAction.rotate(toAngle: -0.12, duration: 0.3), SKAction.rotate(toAngle: 0, duration: 0.15)])))
+            }
+        }
         let tips = coachTips().map { "• " + $0 }.joined(separator: "\n")
         var delta = 0
         if crowns[0] > crowns[1] {
