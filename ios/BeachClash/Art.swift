@@ -155,25 +155,15 @@ enum Art {
     // MARK: Torri
 
     static func umbrella(radius r: CGFloat, color: UIColor) -> SKNode {
+        let team = color == teamColors[0] ? 0 : 1
         let n = SKNode()
-        let sh = circle(r, fill: UIColor(white: 0, alpha: 0.22))
+        let sh = circle(r, fill: UIColor(white: 0, alpha: 0.25))
         sh.position = CGPoint(x: 6, y: -7)
         n.addChild(sh)
-        for i in 0..<8 {
-            let p = CGMutablePath()
-            p.move(to: .zero)
-            p.addArc(center: .zero, radius: r,
-                     startAngle: CGFloat(i) * .pi / 4, endAngle: CGFloat(i + 1) * .pi / 4, clockwise: false)
-            p.closeSubpath()
-            let s = SKShapeNode(path: p)
-            s.fillColor = i % 2 == 0 ? color : UIColor(white: 0.98, alpha: 1)
-            s.strokeColor = UIColor(white: 0, alpha: 0.12)
-            s.lineWidth = 1
-            n.addChild(s)
-        }
-        n.addChild(highlight(r))
-        n.addChild(circle(r, fill: .clear, stroke: UIColor(white: 0, alpha: 0.3), width: 1.5))
-        n.addChild(circle(3.5, fill: UIColor(white: 0.25, alpha: 1)))
+        let sp = SKSpriteNode(texture: Sprites.umbrella(team: team, radius: r))
+        sp.size = CGSize(width: r * 2 + 8, height: r * 2 + 8)
+        sp.name = "sprite"
+        n.addChild(sp)
         return n
     }
 
@@ -197,21 +187,17 @@ enum Art {
     }
 
     static func kiosk(color: UIColor) -> SKNode {
+        let team = color == teamColors[0] ? 0 : 1
         let n = SKNode()
-        n.addChild(rect(46, 46, fill: UIColor(white: 0, alpha: 0.22), corner: 8, at: CGPoint(x: 6, y: -7)))
-        let roof = SKShapeNode(rectOf: CGSize(width: 46, height: 46), cornerRadius: 8)
-        roof.fillColor = UIColor(red: 0.88, green: 0.72, blue: 0.42, alpha: 1)
-        roof.strokeColor = color
-        roof.lineWidth = 4
-        n.addChild(roof)
-        for k in -2...2 {
-            n.addChild(rect(38, 1.5, fill: UIColor(red: 0.70, green: 0.53, blue: 0.27, alpha: 1), at: CGPoint(x: 0, y: CGFloat(k) * 7)))
-        }
-        n.addChild(rect(46, 12, fill: UIColor(white: 1, alpha: 0.18), corner: 6, at: CGPoint(x: 0, y: 14)))
-        n.addChild(rect(2, 18, fill: UIColor(white: 0.3, alpha: 1), at: CGPoint(x: 14, y: 30)))
-        let flag = rect(12, 8, fill: color, at: CGPoint(x: 21, y: 35))
+        n.addChild(rect(48, 48, fill: UIColor(white: 0, alpha: 0.25), corner: 9, at: CGPoint(x: 6, y: -7)))
+        let sp = SKSpriteNode(texture: Sprites.kiosk(team: team))
+        sp.size = CGSize(width: 60, height: 60)
+        sp.name = "sprite"
+        n.addChild(sp)
+        n.addChild(rect(2, 18, fill: UIColor(white: 0.3, alpha: 1), at: CGPoint(x: 16, y: 32)))
+        let flag = rect(12, 8, fill: color, at: CGPoint(x: 23, y: 37))
         flag.run(SKAction.repeatForever(SKAction.sequence([
-            SKAction.scaleX(to: 0.8, duration: 0.4), SKAction.scaleX(to: 1.0, duration: 0.4)])))
+            SKAction.scaleX(to: 0.75, duration: 0.35), SKAction.scaleX(to: 1.0, duration: 0.35)])))
         n.addChild(flag)
         return n
     }
@@ -219,16 +205,10 @@ enum Art {
     // MARK: Interfaccia
 
     static func popsicle(scale: CGFloat = 1) -> SKNode {
-        let n = SKNode()
-        n.addChild(rect(4, 10, fill: UIColor(red: 0.85, green: 0.68, blue: 0.45, alpha: 1), corner: 2, at: CGPoint(x: 0, y: -13)))
-        let body = SKShapeNode(rectOf: CGSize(width: 16, height: 22), cornerRadius: 8)
-        body.fillColor = UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1)
-        body.strokeColor = .white
-        body.lineWidth = 1.5
-        n.addChild(body)
-        n.addChild(rect(4, 12, fill: UIColor(white: 1, alpha: 0.45), corner: 2, at: CGPoint(x: -3.5, y: 2)))
-        n.setScale(scale)
-        return n
+        let sp = SKSpriteNode(texture: Sprites.popsicle())
+        sp.size = CGSize(width: 22, height: 32)
+        sp.setScale(scale)
+        return sp
     }
 
     static func projectile(for id: String, team: Int) -> SKNode {
@@ -248,253 +228,53 @@ enum Art {
 
     // MARK: Personaggi
 
-    static func unit(_ d: CardDef, team: Int) -> SKNode {
+    /// Nodo di un personaggio: base colorata della squadra, ombra e illustrazione.
+    static func unit(_ d: CardDef, team: Int, withBase: Bool = true) -> SKNode {
         let n = SKNode()
         let r = d.radius
-        let ring = teamColors[team]
-        if !d.flying && !d.isSpell && d.id != "medusa" { n.addChild(shadow(r)) }
-
-        func body(_ rr: CGFloat, _ c: UIColor) {
-            n.addChild(circle(rr, fill: c, stroke: ring, width: 2.5))
-            n.addChild(highlight(rr))
+        if withBase && !d.isSpell {
+            if !d.flying {
+                let sh = SKShapeNode(ellipseOf: CGSize(width: r * 2.3, height: r * 1.2))
+                sh.fillColor = UIColor(white: 0, alpha: 0.22)
+                sh.strokeColor = .clear
+                sh.position = CGPoint(x: 2, y: -r * 0.75)
+                n.addChild(sh)
+            }
+            let ring = SKShapeNode(ellipseOf: CGSize(width: r * 2.2, height: r * 1.1))
+            ring.fillColor = teamColors[team].withAlphaComponent(0.25)
+            ring.strokeColor = teamColors[team]
+            ring.lineWidth = 2
+            ring.position = CGPoint(x: 0, y: -r * 0.7)
+            ring.name = "ring"
+            n.addChild(ring)
         }
-        func eyes(_ y: CGFloat, _ gap: CGFloat) {
+        let size = Sprites.canvas(for: d)
+        if d.id == "gabbiani" {
+            let gshadow = SKShapeNode(ellipseOf: CGSize(width: r * 2.4, height: r * 1.0))
+            gshadow.fillColor = UIColor(white: 0, alpha: 0.15)
+            gshadow.strokeColor = .clear
+            gshadow.position = CGPoint(x: 10, y: -18)
+            n.addChild(gshadow)
             for sx in [-1.0, 1.0] {
-                let e = circle(1.9, fill: .white)
-                e.position = CGPoint(x: CGFloat(sx) * gap, y: y)
-                e.addChild(circle(1.0, fill: .black))
-                n.addChild(e)
-            }
-        }
-
-        switch d.id {
-        case "granchi":
-            for sx in [-1.0, 1.0] {
-                let claw = circle(r * 0.5, fill: d.color.darker(), stroke: UIColor(white: 0, alpha: 0.3), width: 1)
-                claw.position = CGPoint(x: CGFloat(sx) * r * 0.95, y: r * 0.7)
-                n.addChild(claw)
-            }
-            body(r, d.color)
-            eyes(2.5, 2.6)
-        case "bagnino":
-            body(r, d.color)
-            n.addChild(rect(10, 3, fill: .white))
-            n.addChild(rect(3, 10, fill: .white))
-            let whistle = circle(2.5, fill: UIColor(red: 1, green: 0.85, blue: 0.1, alpha: 1))
-            whistle.position = CGPoint(x: r * 0.7, y: r * 0.6)
-            n.addChild(whistle)
-        case "scimmia":
-            for sx in [-1.0, 1.0] {
-                let ear = circle(r * 0.4, fill: d.color.darker())
-                ear.position = CGPoint(x: CGFloat(sx) * r * 0.9, y: r * 0.5)
-                n.addChild(ear)
-            }
-            body(r, d.color)
-            let face = circle(r * 0.55, fill: UIColor(red: 0.90, green: 0.75, blue: 0.58, alpha: 1))
-            face.position = CGPoint(x: 0, y: -1)
-            n.addChild(face)
-            eyes(1, 2.4)
-            let coco = circle(3.2, fill: UIColor(red: 0.40, green: 0.25, blue: 0.12, alpha: 1))
-            coco.position = CGPoint(x: r * 0.9, y: -r * 0.5)
-            n.addChild(coco)
-        case "gabbiani":
-            for sx in [-1.0, 1.0] {
-                let wing = SKShapeNode(ellipseOf: CGSize(width: r * 1.8, height: r * 0.8))
-                wing.fillColor = UIColor(white: 0.78, alpha: 1)
-                wing.strokeColor = UIColor(white: 0, alpha: 0.2)
-                wing.position = CGPoint(x: CGFloat(sx) * r * 1.0, y: 1)
-                wing.zRotation = CGFloat(sx) * 0.35
+                let wing = SKSpriteNode(texture: Sprites.gullWing(r))
+                wing.anchorPoint = CGPoint(x: 0.02, y: 0.5)
+                wing.size = CGSize(width: r * 2.2, height: r * 1.0)
+                wing.position = CGPoint(x: CGFloat(sx) * r * 0.3, y: r * 0.1)
+                wing.xScale = CGFloat(sx)
                 wing.run(SKAction.repeatForever(SKAction.sequence([
-                    SKAction.rotate(toAngle: CGFloat(sx) * 0.7, duration: 0.18),
-                    SKAction.rotate(toAngle: CGFloat(sx) * 0.1, duration: 0.18)])))
+                    SKAction.scaleY(to: 0.35, duration: 0.16), SKAction.scaleY(to: 1.0, duration: 0.16)])))
                 n.addChild(wing)
             }
-            body(r * 0.8, d.color)
-            let beak = circle(1.8, fill: UIColor(red: 1, green: 0.7, blue: 0.1, alpha: 1))
-            beak.position = CGPoint(x: 0, y: r * 0.6)
-            n.addChild(beak)
-            let sh = shadow(r)
-            sh.position = CGPoint(x: 8, y: -16)
-            sh.alpha = 0.5
-            n.addChild(sh)
-        case "surfista":
-            let board = SKShapeNode(ellipseOf: CGSize(width: r * 1.1, height: r * 3.0))
-            board.fillColor = UIColor(red: 0.10, green: 0.75, blue: 0.70, alpha: 1)
-            board.strokeColor = UIColor(white: 1, alpha: 0.8)
-            board.lineWidth = 1.5
-            n.addChild(board)
-            n.addChild(rect(1.5, r * 2.6, fill: UIColor(white: 1, alpha: 0.6)))
-            body(r * 0.85, d.color)
-            eyes(1.5, 2.4)
-        case "nonna":
-            body(r, d.color)
-            let hair = circle(r * 0.5, fill: UIColor(white: 0.92, alpha: 1))
-            hair.position = CGPoint(x: 0, y: r * 0.25)
-            n.addChild(hair)
-            let p = CGMutablePath()
-            p.addArc(center: .zero, radius: r * 0.9, startAngle: 0, endAngle: .pi, clockwise: false)
-            p.closeSubpath()
-            let umb = SKShapeNode(path: p)
-            umb.fillColor = UIColor(red: 1, green: 0.55, blue: 0.75, alpha: 1)
-            umb.strokeColor = UIColor(white: 0, alpha: 0.25)
-            umb.position = CGPoint(x: r * 0.6, y: r * 0.5)
-            n.addChild(umb)
-        case "castello":
-            n.addChild(rect(r * 2, r * 1.6, fill: d.color, corner: 3))
-            let base = SKShapeNode(rectOf: CGSize(width: r * 2, height: r * 1.6), cornerRadius: 3)
-            base.fillColor = .clear
-            base.strokeColor = ring
-            base.lineWidth = 2.5
-            n.addChild(base)
-            for sx in [-1.0, 0.0, 1.0] {
-                n.addChild(rect(r * 0.5, r * 0.6, fill: d.color.darker(), at: CGPoint(x: CGFloat(sx) * r * 0.65, y: r * 0.95)))
-            }
-            n.addChild(rect(r * 0.5, r * 0.6, fill: UIColor(red: 0.55, green: 0.42, blue: 0.22, alpha: 1), corner: 3, at: CGPoint(x: 0, y: -r * 0.5)))
-            let flag = rect(6, 4, fill: ring, at: CGPoint(x: 3, y: r * 1.45))
-            n.addChild(flag)
-        case "onda":
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: -r * 1.4, y: -r * 0.3))
-            p.addCurve(to: CGPoint(x: r * 1.4, y: -r * 0.3),
-                       control1: CGPoint(x: -r * 0.6, y: r * 1.6), control2: CGPoint(x: r * 0.6, y: -r * 1.2))
-            let wave = SKShapeNode(path: p)
-            wave.strokeColor = d.color
-            wave.lineWidth = 5
-            wave.lineCap = .round
-            n.addChild(wave)
-            let foam = circle(3, fill: .white)
-            foam.position = CGPoint(x: -r * 0.3, y: r * 0.6)
-            n.addChild(foam)
-        case "pallone":
-            n.addChild(circle(r, fill: .white, stroke: UIColor(white: 0, alpha: 0.3), width: 1))
-            for i in 0..<3 {
-                let p = CGMutablePath()
-                p.move(to: .zero)
-                let a = CGFloat(i) * 2.094
-                p.addArc(center: .zero, radius: r, startAngle: a, endAngle: a + 1.047, clockwise: false)
-                p.closeSubpath()
-                let s = SKShapeNode(path: p)
-                s.fillColor = [UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1), UIColor(red: 0.2, green: 0.6, blue: 1, alpha: 1),
-                               UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1)][i]
-                s.strokeColor = .clear
-                n.addChild(s)
-            }
-            n.addChild(highlight(r))
-        case "animatore":
-            body(r, d.color)
-            eyes(2, 2.6)
-            let mouth = circle(2, fill: UIColor(red: 0.5, green: 0.1, blue: 0.1, alpha: 1))
-            mouth.position = CGPoint(x: 0, y: -3)
-            n.addChild(mouth)
-            let note = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-            note.text = "♪"
-            note.fontSize = 12
-            note.fontColor = UIColor(red: 1, green: 0.9, blue: 0.2, alpha: 1)
-            note.position = CGPoint(x: r, y: r * 0.6)
-            note.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.moveBy(x: 0, y: 4, duration: 0.3), SKAction.moveBy(x: 0, y: -4, duration: 0.3)])))
-            n.addChild(note)
-        case "pedalo":
-            for sx in [-1.0, 1.0] {
-                let hull = SKShapeNode(ellipseOf: CGSize(width: r * 0.7, height: r * 2.4))
-                hull.fillColor = UIColor(white: 0.97, alpha: 1)
-                hull.strokeColor = ring
-                hull.lineWidth = 2
-                hull.position = CGPoint(x: CGFloat(sx) * r * 0.6, y: 0)
-                n.addChild(hull)
-            }
-            n.addChild(rect(r * 1.3, r * 0.9, fill: UIColor(red: 0.2, green: 0.7, blue: 0.9, alpha: 1), corner: 4))
-            n.addChild(circle(r * 0.35, fill: UIColor(red: 1, green: 0.85, blue: 0.2, alpha: 1)))
-        case "medusa":
-            for k in 0..<5 {
-                let t = rect(1.5, r * 1.2, fill: d.color.withAlphaComponent(0.7), corner: 1,
-                             at: CGPoint(x: CGFloat(k - 2) * r * 0.35, y: -r * 0.7))
-                n.addChild(t)
-            }
-            let dome = SKShapeNode(circleOfRadius: r)
-            dome.fillColor = d.color.withAlphaComponent(0.55)
-            dome.strokeColor = ring
-            dome.lineWidth = 2
-            n.addChild(dome)
-            n.addChild(highlight(r))
-        case "carretto":
-            n.addChild(rect(r * 2, r * 1.3, fill: d.color, corner: 4))
-            let edge = SKShapeNode(rectOf: CGSize(width: r * 2, height: r * 1.3), cornerRadius: 4)
-            edge.fillColor = .clear
-            edge.strokeColor = ring
-            edge.lineWidth = 2.5
-            n.addChild(edge)
-            for sx in [-1.0, 1.0] {
-                let wheel = circle(r * 0.3, fill: UIColor(white: 0.25, alpha: 1))
-                wheel.position = CGPoint(x: CGFloat(sx) * r * 0.6, y: -r * 0.75)
-                n.addChild(wheel)
-            }
-            for (i, c) in [UIColor(red: 1, green: 0.5, blue: 0.7, alpha: 1), UIColor(red: 0.6, green: 0.4, blue: 0.25, alpha: 1),
-                           UIColor(red: 0.6, green: 0.9, blue: 0.6, alpha: 1)].enumerated() {
-                let scoop = circle(r * 0.28, fill: c)
-                scoop.position = CGPoint(x: CGFloat(i - 1) * r * 0.55, y: r * 0.2)
-                n.addChild(scoop)
-            }
-            let umb = umbrella(radius: r * 0.7, color: ring)
-            umb.position = CGPoint(x: 0, y: r * 0.9)
-            umb.setScale(0.8)
-            n.addChild(umb)
-        case "squalo":
-            let bodyShape = SKShapeNode(ellipseOf: CGSize(width: r * 1.4, height: r * 2.4))
-            bodyShape.fillColor = d.color
-            bodyShape.strokeColor = ring
-            bodyShape.lineWidth = 2.5
-            n.addChild(bodyShape)
-            let fin = CGMutablePath()
-            fin.move(to: CGPoint(x: -r * 0.35, y: -r * 0.2))
-            fin.addLine(to: CGPoint(x: 0, y: r * 0.6))
-            fin.addLine(to: CGPoint(x: r * 0.35, y: -r * 0.2))
-            fin.closeSubpath()
-            let f = SKShapeNode(path: fin)
-            f.fillColor = d.color.darker()
-            f.strokeColor = .clear
-            n.addChild(f)
-            n.addChild(rect(r * 0.9, 2, fill: .white, at: CGPoint(x: 0, y: r * 0.85)))
-            eyes(r * 0.55, r * 0.4)
-        case "temporale":
-            for (dx, rr) in [(-6.0, 7.0), (0.0, 9.0), (7.0, 7.0)] {
-                let c = circle(CGFloat(rr), fill: UIColor(white: 0.55, alpha: 1))
-                c.position = CGPoint(x: CGFloat(dx), y: 4)
-                n.addChild(c)
-            }
-            let bolt = CGMutablePath()
-            bolt.move(to: CGPoint(x: 1, y: 0))
-            bolt.addLine(to: CGPoint(x: -4, y: -9))
-            bolt.addLine(to: CGPoint(x: 1, y: -8))
-            bolt.addLine(to: CGPoint(x: -2, y: -16))
-            bolt.addLine(to: CGPoint(x: 6, y: -5))
-            bolt.addLine(to: CGPoint(x: 1, y: -6))
-            bolt.closeSubpath()
-            let b = SKShapeNode(path: bolt)
-            b.fillColor = UIColor(red: 1, green: 0.9, blue: 0.2, alpha: 1)
-            b.strokeColor = .clear
-            n.addChild(b)
-        case "re":
-            body(r, d.color)
-            n.addChild(rect(r * 1.2, 3.5, fill: UIColor(white: 0.1, alpha: 1), corner: 1.5, at: CGPoint(x: 0, y: 2)))
-            let crown = CGMutablePath()
-            crown.move(to: CGPoint(x: -r * 0.6, y: r * 0.5))
-            crown.addLine(to: CGPoint(x: -r * 0.6, y: r * 1.1))
-            crown.addLine(to: CGPoint(x: -r * 0.3, y: r * 0.8))
-            crown.addLine(to: CGPoint(x: 0, y: r * 1.2))
-            crown.addLine(to: CGPoint(x: r * 0.3, y: r * 0.8))
-            crown.addLine(to: CGPoint(x: r * 0.6, y: r * 1.1))
-            crown.addLine(to: CGPoint(x: r * 0.6, y: r * 0.5))
-            crown.closeSubpath()
-            let c = SKShapeNode(path: crown)
-            c.fillColor = UIColor(red: 1, green: 0.82, blue: 0.2, alpha: 1)
-            c.strokeColor = UIColor(red: 0.7, green: 0.5, blue: 0.1, alpha: 1)
-            c.lineWidth = 1
-            n.addChild(c)
-        default:
-            body(r, d.color)
         }
+        let sprite = SKSpriteNode(texture: Sprites.unit(d))
+        sprite.size = size
+        sprite.name = "sprite"
+        n.addChild(sprite)
         return n
+    }
+
+    static func sprite(of node: SKNode?) -> SKSpriteNode? {
+        return node?.childNode(withName: "sprite") as? SKSpriteNode
     }
 }
 

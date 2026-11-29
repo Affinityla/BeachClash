@@ -16,6 +16,8 @@ final class GameScene: SKScene {
     var queues: [[CardDef]] = [[], []]
     var botTimer: CGFloat = 2
     var lastTime: TimeInterval = 0
+    var countdown: CGFloat = 0
+    var doubleAnnounced = false
 
     // Mazzo del giocatore (salvato sul telefono)
     var deckIds: [String] = Cards.defaultDeck
@@ -47,10 +49,7 @@ final class GameScene: SKScene {
     // MARK: - Setup
 
     override func didMove(to view: SKView) {
-        if let saved = UserDefaults.standard.stringArray(forKey: "deck"),
-           saved.count == 8, saved.allSatisfy({ Cards.byId($0) != nil }) {
-            deckIds = saved
-        }
+        deckIds = Profile.deck
         addChild(stage)
         stage.addChild(arena)
         stage.addChild(world)
@@ -58,7 +57,7 @@ final class GameScene: SKScene {
         addChild(ui)
         buildArena()
         buildUI()
-        showMenu()
+        startGame()
     }
 
     func buildArena() {
@@ -181,43 +180,30 @@ final class GameScene: SKScene {
 
     func cardNode(_ c: CardDef, small: Bool) -> SKNode {
         let n = SKNode()
-        let size = small ? CGSize(width: 46, height: 58) : CGSize(width: 66, height: 84)
-        let frame = SKShapeNode(rectOf: CGSize(width: size.width + 4, height: size.height + 4), cornerRadius: 12)
-        frame.fillColor = rarityColors[c.rarity]
-        frame.strokeColor = rarityColors[c.rarity].darker()
-        frame.lineWidth = 1.5
-        n.addChild(frame)
-        let bg = SKShapeNode(rectOf: size, cornerRadius: 10)
-        bg.fillColor = UIColor(red: 0.99, green: 0.95, blue: 0.86, alpha: 1)
-        bg.strokeColor = .clear
+        let bg = SKSpriteNode(texture: Sprites.cardBackground(rarity: c.rarity))
+        bg.size = CGSize(width: 68, height: 86)
         n.addChild(bg)
-        let sky = SKShapeNode(rectOf: CGSize(width: size.width - 6, height: size.height * 0.55), cornerRadius: 7)
-        sky.fillColor = UIColor(red: 0.75, green: 0.90, blue: 0.96, alpha: 1)
-        sky.strokeColor = .clear
-        sky.position = CGPoint(x: 0, y: size.height * 0.14)
-        n.addChild(sky)
-        let icon = Art.unit(c, team: 0)
-        let scale: CGFloat = (small ? 13 : 19) / max(c.radius, 7)
-        icon.setScale(min(scale, small ? 1.4 : 2.0))
-        icon.position = CGPoint(x: 0, y: small ? 6 : 10)
-        n.addChild(icon)
-        if !small {
-            let name = SKLabelNode(fontNamed: "AvenirNext-Bold")
-            name.text = c.name
-            name.fontSize = c.name.count > 9 ? 8.5 : 10
-            name.fontColor = UIColor(red: 0.15, green: 0.15, blue: 0.2, alpha: 1)
-            name.position = CGPoint(x: 0, y: -34)
-            n.addChild(name)
-        }
-        let badge = Art.popsicle(scale: small ? 0.6 : 0.8)
-        badge.position = CGPoint(x: -size.width / 2 + 7, y: size.height / 2 - 9)
-        n.addChild(badge)
+        let art = SKSpriteNode(texture: Sprites.unit(c))
+        art.size = CGSize(width: 50, height: 50)
+        art.position = CGPoint(x: 0, y: 8)
+        n.addChild(art)
+        let name = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        name.text = c.name
+        name.fontSize = c.name.count > 9 ? 8.5 : 10
+        name.verticalAlignmentMode = .center
+        name.position = CGPoint(x: 0, y: -32)
+        n.addChild(name)
+        let pop = SKSpriteNode(texture: Sprites.popsicle())
+        pop.size = CGSize(width: 18, height: 26)
+        pop.position = CGPoint(x: -26, y: 32)
+        n.addChild(pop)
         let cost = SKLabelNode(fontNamed: "AvenirNext-Heavy")
         cost.text = "\(c.cost)"
-        cost.fontSize = small ? 9 : 12
+        cost.fontSize = 12
         cost.verticalAlignmentMode = .center
-        cost.position = CGPoint(x: badge.position.x, y: badge.position.y + 1)
+        cost.position = CGPoint(x: -26, y: 34)
         n.addChild(cost)
+        if small { n.setScale(0.66) }
         return n
     }
 
@@ -292,7 +278,11 @@ final class GameScene: SKScene {
         umb.position = CGPoint(x: W / 2, y: H / 2 + 210)
         umb.run(SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: 12)))
         o.addChild(umb)
-        o.addChild(label(title, size: 34, color: UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1), at: CGPoint(x: W / 2, y: H / 2 + 145)))
+        let big = outlinedLabel(title, size: 38, fill: title == "SCONFITTA" ? UIColor(red: 0.75, green: 0.8, blue: 0.9, alpha: 1) : UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 3)
+        big.position = CGPoint(x: W / 2, y: H / 2 + 158)
+        big.setScale(0.3)
+        big.run(SKAction.sequence([SKAction.scale(to: 1.15, duration: 0.2), SKAction.scale(to: 1.0, duration: 0.12)]))
+        o.addChild(big)
         o.addChild(label(subtitle, size: 15, font: "AvenirNext-DemiBold", at: CGPoint(x: W / 2, y: H / 2 + 120)))
 
         let b = SKLabelNode(fontNamed: "AvenirNext-Medium")
@@ -307,71 +297,10 @@ final class GameScene: SKScene {
         o.addChild(b)
 
         for (i, btn) in buttons.enumerated() {
-            o.addChild(button(btn.0, name: btn.1, color: btn.2, at: CGPoint(x: W / 2, y: H / 2 - 150 - CGFloat(i) * 62)))
+            let bn = chunkyButton(btn.0, name: btn.1, color: btn.2, size: CGSize(width: 210, height: 52))
+            bn.position = CGPoint(x: W / 2, y: H / 2 - 150 - CGFloat(i) * 66)
+            o.addChild(bn)
         }
-    }
-
-    func showMenu() {
-        phase = .menu
-        showOverlay(title: "BEACH CLASH",
-                    subtitle: "Abbatti gli ombrelloni del bot",
-                    body: "Trascina una carta sulla tua metà di spiaggia. I ghiaccioli si ricaricano da soli e nell'ultimo minuto vanno al doppio.\n\nOgni ombrellone abbattuto vale una corona. Se cade il chiosco vinci subito.",
-                    buttons: [("GIOCA", "btnPlay", UIColor(red: 1, green: 0.36, blue: 0.31, alpha: 1)),
-                              ("MAZZO", "btnDeck", UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1))])
-    }
-
-    func showDeck() {
-        phase = .menu
-        let o = basePanel(height: 720)
-        o.addChild(label("IL TUO MAZZO", size: 26, color: UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1), at: CGPoint(x: W / 2, y: H / 2 + 322)))
-        o.addChild(label("Scegli 8 carte · \(deckIds.count)/8", size: 14, font: "AvenirNext-DemiBold",
-                         color: deckIds.count == 8 ? .white : UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1),
-                         at: CGPoint(x: W / 2, y: H / 2 + 298)))
-        for (i, c) in Cards.all.enumerated() {
-            let col = i % 4, row = i / 4
-            let card = cardNode(c, small: false)
-            card.position = CGPoint(x: W / 2 - 117 + CGFloat(col) * 78, y: H / 2 + 230 - CGFloat(row) * 100)
-            card.setScale(0.95)
-            let chosen = deckIds.contains(c.id)
-            if !chosen { card.alpha = 0.45 }
-            if chosen {
-                let tick = Art.circle(9, fill: UIColor(red: 0.2, green: 0.8, blue: 0.4, alpha: 1), stroke: .white, width: 2)
-                tick.position = CGPoint(x: 26, y: 36)
-                let t = label("✓", size: 12, at: CGPoint(x: 0, y: -4))
-                tick.addChild(t)
-                card.addChild(tick)
-            }
-            let hit = SKShapeNode(rectOf: CGSize(width: 70, height: 88), cornerRadius: 10)
-            hit.fillColor = UIColor(white: 1, alpha: 0.001)
-            hit.strokeColor = .clear
-            hit.name = "deck:" + c.id
-            hit.zPosition = 5
-            card.addChild(hit)
-            o.addChild(card)
-        }
-        let info = SKLabelNode(fontNamed: "AvenirNext-Medium")
-        info.text = deckInfo.isEmpty ? "Tocca una carta per aggiungerla o toglierla." : deckInfo
-        info.fontSize = 12
-        info.fontColor = UIColor(white: 1, alpha: 0.9)
-        info.numberOfLines = 0
-        info.preferredMaxLayoutWidth = 290
-        info.verticalAlignmentMode = .top
-        info.position = CGPoint(x: W / 2, y: H / 2 - 175)
-        o.addChild(info)
-        let ok = button("FATTO", name: "btnDone", color: deckIds.count == 8 ? UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1) : UIColor(white: 0.45, alpha: 1),
-                        at: CGPoint(x: W / 2, y: H / 2 - 300))
-        o.addChild(ok)
-    }
-
-    func toggleDeck(_ id: String) {
-        guard let c = Cards.byId(id) else { return }
-        if let i = deckIds.firstIndex(of: id) {
-            deckIds.remove(at: i)
-        } else if deckIds.count < 8 {
-            deckIds.append(id)
-        }
-        deckInfo = "\(c.name) · \(c.cost) ghiaccioli · \(rarityNames[c.rarity])\n\(c.desc)"
-        showDeck()
     }
 
     // MARK: - Partita
@@ -397,7 +326,7 @@ final class GameScene: SKScene {
         botTimer = 2.5
         lastTime = 0
 
-        let myDeck = deckIds.compactMap { Cards.byId($0) }.shuffled()
+        let myDeck = Profile.deck.compactMap { Cards.byId($0) }.shuffled()
         hands[0] = Array(myDeck.prefix(4))
         queues[0] = Array(myDeck.dropFirst(4))
         let botDeck = botDeckPick().shuffled()
@@ -413,6 +342,27 @@ final class GameScene: SKScene {
 
         refreshHand()
         phase = .playing
+        countdown = 1.8
+        doubleAnnounced = false
+        banner("PRONTI?", color: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), hold: 0.9)
+        run(SKAction.sequence([SKAction.wait(forDuration: 1.2), SKAction.run { [weak self] in
+            self?.banner("VIA!", color: UIColor(red: 1, green: 0.42, blue: 0.32, alpha: 1), hold: 0.5)
+        }]))
+    }
+
+    func banner(_ text: String, color: UIColor, hold: Double) {
+        let b = outlinedLabel(text, size: 52, fill: color, thickness: 3.5)
+        b.position = CGPoint(x: W / 2, y: riverY)
+        b.zPosition = 96
+        b.setScale(0.2)
+        b.alpha = 0
+        addChild(b)
+        b.run(SKAction.sequence([
+            SKAction.group([SKAction.fadeIn(withDuration: 0.12), SKAction.scale(to: 1.15, duration: 0.18)]),
+            SKAction.scale(to: 1.0, duration: 0.1),
+            SKAction.wait(forDuration: hold),
+            SKAction.group([SKAction.fadeOut(withDuration: 0.25), SKAction.scale(to: 1.4, duration: 0.25)]),
+            SKAction.removeFromParent()]))
     }
 
     func botDeckPick() -> [CardDef] {
@@ -468,11 +418,29 @@ final class GameScene: SKScene {
             e.node.addChild(art)
             e.art = art
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa")
-            e.node.setScale(0.2)
-            e.node.run(SKAction.scale(to: 1, duration: 0.25))
+            // arrivo dall'alto con rimbalzo
+            art.position = CGPoint(x: 0, y: 46)
+            art.alpha = 0
+            let land = SKAction.sequence([
+                SKAction.wait(forDuration: Double(i) * 0.05),
+                SKAction.group([SKAction.fadeIn(withDuration: 0.12), SKAction.moveTo(y: 0, duration: 0.22)]),
+                SKAction.run { [weak self] in
+                    guard let self = self, !c.flying else { return }
+                    self.dustRing(at: pos, radius: c.radius)
+                }])
+            land.timingMode = .easeIn
+            art.run(land)
+            if let sp = Art.sprite(of: art) {
+                sp.run(SKAction.sequence([
+                    SKAction.wait(forDuration: 0.22 + Double(i) * 0.05),
+                    SKAction.scaleX(to: 1.25, y: 0.75, duration: 0.06),
+                    SKAction.scaleX(to: 0.92, y: 1.1, duration: 0.08),
+                    SKAction.scale(to: 1.0, duration: 0.08),
+                    SKAction.run { sp.run(SKAction.repeatForever(SKAction.sequence([
+                        SKAction.scaleY(to: 1.05, duration: 0.55), SKAction.scaleY(to: 1.0, duration: 0.55)])), withKey: "breath") }]))
+            }
             add(e)
         }
-        if !c.flying { puff(at: p, count: 6) }
     }
 
     func play(team: Int, index: Int, at p: CGPoint) {
@@ -490,7 +458,15 @@ final class GameScene: SKScene {
         } else {
             spawn(card, team: team, at: p)
         }
-        if team == 0 { refreshHand() }
+        if team == 0 {
+            refreshHand()
+            if index < cardSlots.count, let card = cardSlots[index].children.first {
+                let from = CGPoint(x: nextSlot.position.x - cardSlots[index].position.x, y: nextSlot.position.y - cardSlots[index].position.y)
+                card.position = from
+                card.setScale(0.6)
+                card.run(SKAction.group([SKAction.move(to: .zero, duration: 0.22), SKAction.scale(to: 1, duration: 0.22)]))
+            }
+        }
     }
 
     // MARK: - Incantesimi
@@ -608,8 +584,17 @@ final class GameScene: SKScene {
         lastTime = currentTime
         dt = min(max(dt, 0), 1.0 / 20.0)
         guard phase == .playing else { return }
+        if countdown > 0 {
+            countdown -= dt
+            updateUI()
+            return
+        }
 
         timeLeft -= dt
+        if !doubleAnnounced && timeLeft < 60 && !overtime {
+            doubleAnnounced = true
+            banner("GHIACCIOLI x2", color: UIColor(red: 1, green: 0.4, blue: 0.7, alpha: 1), hold: 0.8)
+        }
         if timeLeft <= 0 {
             if !overtime && crowns[0] == crowns[1] {
                 overtime = true
@@ -828,8 +813,16 @@ final class GameScene: SKScene {
             t.barBg.isHidden = false
             t.hpFill.isHidden = false
         }
-        t.art?.removeAction(forKey: "hit")
-        t.art?.run(SKAction.sequence([SKAction.fadeAlpha(to: 0.45, duration: 0.05), SKAction.fadeAlpha(to: 1, duration: 0.1)]), withKey: "hit")
+        if let sp = Art.sprite(of: t.art) {
+            sp.removeAction(forKey: "hit")
+            sp.run(SKAction.sequence([SKAction.colorize(with: UIColor(red: 1, green: 0.25, blue: 0.2, alpha: 1), colorBlendFactor: 0.65, duration: 0.04),
+                                      SKAction.colorize(withColorBlendFactor: 0, duration: 0.14)]), withKey: "hit")
+        }
+        if t.isTower {
+            t.art?.removeAction(forKey: "shake")
+            t.art?.run(SKAction.sequence([SKAction.moveBy(x: 1.5, y: 0, duration: 0.03), SKAction.moveBy(x: -3, y: 0, duration: 0.05),
+                                          SKAction.moveBy(x: 1.5, y: 0, duration: 0.03)]), withKey: "shake")
+        }
         if amount >= 25 {
             floatText("\(Int(amount))", at: CGPoint(x: t.pos.x + CGFloat.random(in: -6...6), y: t.pos.y + t.radius + 4),
                       color: t.team == 0 ? UIColor(red: 1, green: 0.85, blue: 0.85, alpha: 1) : .white)
@@ -907,7 +900,12 @@ final class GameScene: SKScene {
                     spawn(two, team: e.team, at: e.pos, deployDelay: 0.3)
                 }
                 puff(at: e.pos, count: e.isTower ? 16 : 7)
-                e.node.removeFromParent()
+                e.barBg.isHidden = true
+                e.hpFill.isHidden = true
+                e.node.run(SKAction.sequence([
+                    SKAction.group([SKAction.scale(to: 1.35, duration: 0.18), SKAction.fadeOut(withDuration: 0.18)]),
+                    SKAction.removeFromParent()]))
+                if !e.isStructure && !e.flying { ghost(at: e.pos) }
             } else {
                 e.node.position = e.pos
                 e.node.zPosition = e.flying ? 50 : 10 + (H - e.pos.y) * 0.01
@@ -918,7 +916,7 @@ final class GameScene: SKScene {
                     if e.moving {
                         e.walk += dt * 11
                         art.zRotation = sin(e.walk) * 0.12
-                        art.position = CGPoint(x: 0, y: abs(sin(e.walk)) * 1.6)
+                        art.position = CGPoint(x: 0, y: abs(sin(e.walk)) * 2.2)
                     } else {
                         art.zRotation *= 0.8
                         art.position = CGPoint(x: 0, y: art.position.y * 0.8)
@@ -936,6 +934,7 @@ final class GameScene: SKScene {
         wreck.position = t.pos
         wreck.zPosition = 6
         world.addChild(wreck)
+        flyCrown(from: t.pos, team: winner)
         if t.isKing {
             crowns[winner] = 3
             pendingEnd = true
@@ -965,6 +964,61 @@ final class GameScene: SKScene {
                                 SKAction.scale(to: 0.4, duration: 0.45)]),
                 SKAction.removeFromParent()
             ]))
+        }
+    }
+
+    func dustRing(at p: CGPoint, radius: CGFloat) {
+        let ring = SKShapeNode(ellipseOf: CGSize(width: radius * 2.4, height: radius * 1.2))
+        ring.fillColor = .clear
+        ring.strokeColor = UIColor(red: 0.95, green: 0.85, blue: 0.62, alpha: 0.9)
+        ring.lineWidth = 3
+        ring.position = CGPoint(x: p.x, y: p.y - radius * 0.7)
+        ring.zPosition = 8
+        fx.addChild(ring)
+        ring.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1.8, duration: 0.3), SKAction.fadeOut(withDuration: 0.3)]),
+                                    SKAction.removeFromParent()]))
+        puff(at: CGPoint(x: p.x, y: p.y - radius * 0.6), count: 4)
+    }
+
+    func ghost(at p: CGPoint) {
+        let g = Art.circle(6, fill: UIColor(white: 1, alpha: 0.7))
+        g.position = p
+        g.zPosition = 71
+        fx.addChild(g)
+        g.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: 0, y: 26, duration: 0.6), SKAction.fadeOut(withDuration: 0.6),
+                                                 SKAction.scale(to: 1.8, duration: 0.6)]), SKAction.removeFromParent()]))
+    }
+
+    func flyCrown(from p: CGPoint, team: Int) {
+        let c = SKSpriteNode(texture: Sprites.crown(team: team))
+        c.size = CGSize(width: 30, height: 24)
+        c.position = p
+        c.zPosition = 97
+        addChild(c)
+        let target = CGPoint(x: team == 0 ? 40 : 130, y: H - 16)
+        let up = SKAction.group([SKAction.moveBy(x: 0, y: 40, duration: 0.35), SKAction.scale(to: 2.2, duration: 0.35)])
+        up.timingMode = .easeOut
+        let go = SKAction.group([SKAction.move(to: target, duration: 0.5), SKAction.scale(to: 0.8, duration: 0.5)])
+        go.timingMode = .easeIn
+        c.run(SKAction.sequence([up, SKAction.wait(forDuration: 0.25), go, SKAction.run { [weak self] in
+            self?.scoreLabel.run(SKAction.sequence([SKAction.scale(to: 1.3, duration: 0.1), SKAction.scale(to: 1, duration: 0.15)]))
+        }, SKAction.removeFromParent()]))
+    }
+
+    func confetti() {
+        let cols = [UIColor(red: 1, green: 0.4, blue: 0.35, alpha: 1), UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1),
+                    UIColor(red: 0.2, green: 0.7, blue: 1, alpha: 1), UIColor(red: 0.3, green: 0.85, blue: 0.45, alpha: 1),
+                    UIColor(red: 1, green: 0.5, blue: 0.8, alpha: 1)]
+        for k in 0..<70 {
+            let piece = SKSpriteNode(color: cols[k % cols.count], size: CGSize(width: 6, height: 10))
+            piece.position = CGPoint(x: CGFloat.random(in: 0...W), y: H + CGFloat.random(in: 0...200))
+            piece.zPosition = 150
+            piece.zRotation = CGFloat.random(in: 0...3)
+            addChild(piece)
+            let dur = Double.random(in: 2.2...3.6)
+            piece.run(SKAction.sequence([SKAction.group([
+                SKAction.moveBy(x: CGFloat.random(in: -60...60), y: -(H + 260), duration: dur),
+                SKAction.rotate(byAngle: CGFloat.random(in: -10...10), duration: dur)]), SKAction.removeFromParent()]))
         }
     }
 
@@ -1005,6 +1059,13 @@ final class GameScene: SKScene {
         let secs = max(0, Int(ceil(timeLeft)))
         timeLabel.text = (overtime ? "SUPPL. " : "") + String(format: "%d:%02d", secs / 60, secs % 60)
         timeLabel.fontColor = (overtime || timeLeft < 60) ? UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1) : .white
+        if timeLeft <= 10 && countdown <= 0 {
+            timeLabel.fontColor = UIColor(red: 1, green: 0.35, blue: 0.3, alpha: 1)
+            timeLabel.setScale(1 + 0.15 * abs(sin(timeLeft * .pi)))
+        } else {
+            timeLabel.setScale(1)
+        }
+        elixirFill.color = elixir[0] >= 10 ? UIColor(red: 1, green: 0.55, blue: 0.8, alpha: 1) : UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1)
         scoreLabel.text = "Tu \(crowns[0])  –  \(crowns[1]) Bot"
         for (i, slot) in cardSlots.enumerated() where i < hands[0].count {
             slot.alpha = elixir[0] >= CGFloat(hands[0][i].cost) ? 1.0 : 0.45
@@ -1161,21 +1222,21 @@ final class GameScene: SKScene {
         if phase != .playing {
             guard let name = tappedName(at: p) else { return }
             switch name {
-            case "btnPlay": startGame()
-            case "btnDeck":
-                deckInfo = ""
-                showDeck()
-            case "btnMenu": showMenu()
-            case "btnDone":
-                if deckIds.count == 8 {
-                    UserDefaults.standard.set(deckIds, forKey: "deck")
-                    showMenu()
-                }
+            case "btnPlay":
+                let game = GameScene(size: size)
+                game.scaleMode = scaleMode
+                game.backgroundColor = backgroundColor
+                view?.presentScene(game, transition: SKTransition.fade(withDuration: 0.5))
+            case "btnMenu":
+                let menu = MenuScene(size: size)
+                menu.scaleMode = scaleMode
+                view?.presentScene(menu, transition: SKTransition.doorsCloseHorizontal(withDuration: 0.6))
             default:
-                if name.hasPrefix("deck:") { toggleDeck(String(name.dropFirst(5))) }
+                break
             }
             return
         }
+        if countdown > 0 { return }
         if let i = cardIndex(at: p) {
             ghost?.removeFromParent()
             selected = i
@@ -1241,8 +1302,20 @@ final class GameScene: SKScene {
         else if crowns[0] < crowns[1] { title = "SCONFITTA" }
         else { title = "PAREGGIO" }
         let tips = coachTips().map { "• " + $0 }.joined(separator: "\n")
+        var delta = 0
+        if crowns[0] > crowns[1] {
+            delta = 30
+            Profile.wins += 1
+            confetti()
+        } else if crowns[0] < crowns[1] {
+            delta = -20
+            Profile.losses += 1
+        }
+        let before = Profile.trophies
+        Profile.trophies = before + delta
+        let trophyText = delta == 0 ? "Trofei invariati" : (delta > 0 ? "+\(delta) trofei" : "\(delta) trofei")
         showOverlay(title: title,
-                    subtitle: "Corone: tu \(crowns[0]) – bot \(crowns[1])",
+                    subtitle: "Corone \(crowns[0]) – \(crowns[1])  ·  \(trophyText)",
                     body: "Il coach dice:\n" + tips,
                     buttons: [("RIVINCITA", "btnPlay", UIColor(red: 1, green: 0.36, blue: 0.31, alpha: 1)),
                               ("MENU", "btnMenu", UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1))])
