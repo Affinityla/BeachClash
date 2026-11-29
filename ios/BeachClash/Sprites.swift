@@ -1272,10 +1272,10 @@ enum Sprites {
 
     // MARK: - Torri in vista 3/4
 
-    static func lifeguardTower(team: Int) -> SKTexture {
+    static func lifeguardTower(team: Int, color: UIColor? = nil) -> SKTexture {
         if let ext = external("torre_\(team)") { return ext }
-        return make("lgtower-\(team)", CGSize(width: 64, height: 86), shadowed: true) { g, s in
-            let col = teamColors[team]
+        let col = color ?? teamColors[team]
+        return make("lgtower-\(team)-\(col.hashValue)", CGSize(width: 64, height: 86), shadowed: true) { g, s in
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
             // gambe posteriori
             line(g, [CGPoint(x: 17, y: 50), CGPoint(x: 12, y: 82)], wood.darker(0.6), 4.5)
@@ -1330,10 +1330,10 @@ enum Sprites {
         }
     }
 
-    static func beachBar(team: Int) -> SKTexture {
+    static func beachBar(team: Int, color: UIColor? = nil) -> SKTexture {
         if let ext = external("bar_\(team)") { return ext }
-        return make("beachbar-\(team)", CGSize(width: 86, height: 80), shadowed: true) { g, s in
-            let col = teamColors[team]
+        let col = color ?? teamColors[team]
+        return make("beachbar-\(team)-\(col.hashValue)", CGSize(width: 86, height: 80), shadowed: true) { g, s in
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
             // pali
             for x in [14.0, 72.0] { line(g, [CGPoint(x: CGFloat(x), y: 30), CGPoint(x: CGFloat(x), y: 72)], wood.darker(0.7), 3.5) }

@@ -3,6 +3,7 @@ import UIKit
 
 final class GameScene: SKScene {
     enum Phase { case menu, playing, over }
+    static var doubleMode = false
 
     var phase: Phase = .menu
     var entities: [Entity] = []
@@ -21,6 +22,12 @@ final class GameScene: SKScene {
     var matchPlays: [[String: Int]] = [[:], [:]]
     var matchDealt: [[String: CGFloat]] = [[:], [:]]
     var statsPanel: SKNode?
+    var confirmPanel: SKNode?
+    var emotePanel: SKNode?
+    var heroButton: SKNode?
+    var endingStarted = false
+    var deployedCount = 0
+    var spellCount = 0
     var pressStart: CGPoint = .zero
     var vortices: [(pos: CGPoint, team: Int, time: CGFloat, dps: CGFloat, node: SKNode)] = []
 
@@ -266,6 +273,47 @@ final class GameScene: SKScene {
         elixirLabel.zPosition = 5
         ui.addChild(elixirLabel)
 
+        // tasto Arrenditi (bandiera bianca)
+        let flagBtn = SKNode()
+        flagBtn.name = "btnSurrender"
+        flagBtn.position = CGPoint(x: 24, y: H - 50)
+        let fb = SKShapeNode(circleOfRadius: 15)
+        fb.fillColor = UIColor(white: 0, alpha: 0.45)
+        fb.strokeColor = UIColor(white: 1, alpha: 0.6)
+        fb.lineWidth = 1.5
+        fb.name = "btnSurrender"
+        flagBtn.addChild(fb)
+        let pole = SKShapeNode(rectOf: CGSize(width: 2, height: 16))
+        pole.fillColor = UIColor(white: 0.85, alpha: 1)
+        pole.strokeColor = .clear
+        pole.position = CGPoint(x: -4, y: 0)
+        pole.name = "btnSurrender"
+        flagBtn.addChild(pole)
+        let cloth = SKShapeNode(rectOf: CGSize(width: 11, height: 8), cornerRadius: 1.5)
+        cloth.fillColor = .white
+        cloth.strokeColor = .clear
+        cloth.position = CGPoint(x: 2.5, y: 3.5)
+        cloth.name = "btnSurrender"
+        flagBtn.addChild(cloth)
+        ui.addChild(flagBtn)
+
+        // tasto emote
+        let emoBtn = SKNode()
+        emoBtn.name = "btnEmote"
+        emoBtn.position = CGPoint(x: W - 24, y: arenaBottom + 26)
+        let eb = SKShapeNode(circleOfRadius: 17)
+        eb.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9)
+        eb.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        eb.lineWidth = 2
+        eb.name = "btnEmote"
+        emoBtn.addChild(eb)
+        let el = SKLabelNode(text: "😄")
+        el.fontSize = 18
+        el.verticalAlignmentMode = .center
+        el.name = "btnEmote"
+        emoBtn.addChild(el)
+        ui.addChild(emoBtn)
+
         nextSlot.position = CGPoint(x: 32, y: 44)
         nextSlot.zPosition = 2
         ui.addChild(nextSlot)
@@ -450,6 +498,9 @@ final class GameScene: SKScene {
         vortices = []
         matchPlays = [[:], [:]]
         matchDealt = [[:], [:]]
+        endingStarted = false
+        deployedCount = 0
+        spellCount = 0
         elixir = [5, 5]
         crowns = [0, 0]
         timeLeft = 180
@@ -517,7 +568,8 @@ final class GameScene: SKScene {
     func makeTower(team: Int, x: CGFloat, y: CGFloat, king: Bool) {
         let e = Entity(team: team, pos: CGPoint(x: x, y: y), hp: king ? 2200 : 1400, radius: king ? 23 : 19,
                        isTower: true, isKing: king, def: nil, dmg: king ? 60 : 50, rate: king ? 1.0 : 0.8, range: king ? 120 : 115)
-        let art = king ? Art.kiosk(color: teamColors[team]) : Art.umbrella(radius: 19, color: teamColors[team])
+        let col = team == 0 ? Missions.skinColor : teamColors[team]
+        let art = king ? Art.kiosk(color: col, team: team) : Art.umbrella(radius: 19, color: col, team: team)
         e.node.addChild(art)
         e.art = art
         attachBar(e, alwaysVisible: true)
@@ -623,6 +675,7 @@ final class GameScene: SKScene {
         matchPlays[team][card.id, default: 0] += 1
         if team == 0 {
             played[card.id, default: 0] += 1
+            if card.isSpell { spellCount += 1 } else { deployedCount += card.count }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
         let live = Balance.adjusted(card)
@@ -947,7 +1000,8 @@ final class GameScene: SKScene {
             }
         }
 
-        let mult: CGFloat = (overtime || timeLeft < 60) ? 2 : 1
+        var mult: CGFloat = (overtime || timeLeft < 60) ? 2 : 1
+        if GameScene.doubleMode { mult *= 2 }
         for t in 0..<2 {
             elixir[t] = min(10, elixir[t] + dt * mult / 2.8)
         }
@@ -967,8 +1021,16 @@ final class GameScene: SKScene {
         updateVortices(dt: dt)
         separate()
         cleanup(dt: dt)
-        if pendingEnd {
-            endGame()
+        if pendingEnd && !endingStarted {
+            endingStarted = true
+            phase = .over
+            let zoom = SKAction.group([SKAction.scale(to: 1.1, duration: 0.6), SKAction.move(to: CGPoint(x: -W * 0.05, y: -H * 0.05), duration: 0.6)])
+            zoom.timingMode = .easeOut
+            stage.run(SKAction.sequence([zoom, SKAction.wait(forDuration: 0.6), SKAction.run { [weak self] in
+                self?.stage.setScale(1)
+                self?.stage.position = .zero
+                self?.endGame()
+            }]))
             return
         }
         updateUI()
@@ -979,6 +1041,7 @@ final class GameScene: SKScene {
         if e.isKing && !e.active { return }
         if e.slow > 0 { e.slow -= dt }
         if e.buff > 0 { e.buff -= dt }
+        if e.frenzy > 0 { e.frenzy -= dt }
         if let d = e.def, d.isBuilding {
             e.hp -= e.maxHp / d.life * dt
             if e.hp <= 0 { return }
@@ -1133,6 +1196,7 @@ final class GameScene: SKScene {
     func attackFactor(_ e: Entity) -> CGFloat {
         if e.isTower { return 1 }
         if e.buff > 0 { return 1.4 }
+        if e.frenzy > 0 { return 2 }
         for o in entities where !o.dead && o.id == "dj" && o.team == e.team && dist(o.pos, e.pos) < 85 {
             return 1.35
         }
@@ -1563,6 +1627,7 @@ final class GameScene: SKScene {
         }
         elixirFill.color = elixir[0] >= 10 ? UIColor(red: 1, green: 0.55, blue: 0.8, alpha: 1) : UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1)
         scoreLabel.text = "TU  vs  BOT"
+        updateHeroButton()
         for team in 0..<2 {
             for k in 0..<3 {
                 let on = k < crowns[team]
@@ -1603,6 +1668,11 @@ final class GameScene: SKScene {
     // MARK: - Bot
 
     func botThink() {
+        if let h = heroEntity(team: 1), let ab = Heroes.abilities[h.id], elixir[1] >= CGFloat(ab.cost),
+           entities.contains(where: { $0.team == 0 && !$0.dead && dist($0.pos, h.pos) < 70 }) {
+            useHeroAbility(team: 1)
+            return
+        }
         let hand = hands[1]
         func afford(_ c: CardDef) -> Bool { return CGFloat(c.cost) <= elixir[1] }
         func find(_ ids: [String]) -> Int? {
@@ -1748,7 +1818,7 @@ final class GameScene: SKScene {
 
     func tappedName(at p: CGPoint) -> String? {
         for n in nodes(at: p) {
-            if let name = n.name, name.hasPrefix("btn") || name.hasPrefix("deck:") { return name }
+            if let name = n.name, name.hasPrefix("btn") || name.hasPrefix("deck:") || name.hasPrefix("emo:") { return name }
         }
         return nil
     }
@@ -1773,6 +1843,39 @@ final class GameScene: SKScene {
             }
             return
         }
+        if let name = tappedName(at: p) {
+            switch name {
+            case "btnSurrender": showSurrender(); return
+            case "btnYesSurrender":
+                confirmPanel?.removeFromParent()
+                confirmPanel = nil
+                isPaused = false
+                crowns[1] = 3
+                pendingEnd = true
+                return
+            case "btnNoSurrender":
+                confirmPanel?.removeFromParent()
+                confirmPanel = nil
+                isPaused = false
+                return
+            case "btnEmote": toggleEmotes(); return
+            case "btnHero": useHeroAbility(team: 0); return
+            default:
+                if name.hasPrefix("emo:") {
+                    showEmote(String(name.dropFirst(4)), team: 0)
+                    emotePanel?.removeFromParent()
+                    emotePanel = nil
+                    if Int.random(in: 0..<2) == 0 {
+                        let replies = ["😂", "👍", "😡", "😭", "😎"]
+                        run(SKAction.sequence([SKAction.wait(forDuration: 1.2), SKAction.run { [weak self] in
+                            self?.showEmote(replies.randomElement()!, team: 1)
+                        }]))
+                    }
+                    return
+                }
+            }
+        }
+        if confirmPanel != nil { return }
         if countdown > 0 { return }
         if let i = cardIndex(at: p) {
             pressStart = p
@@ -1833,6 +1936,183 @@ final class GameScene: SKScene {
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         ghost?.isHidden = true
+    }
+
+    func showSurrender() {
+        guard confirmPanel == nil, phase == .playing else { return }
+        let o = SKNode()
+        o.zPosition = 130
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.5), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let panel = SKShapeNode(rectOf: CGSize(width: 280, height: 190), cornerRadius: 20)
+        panel.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.98)
+        panel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        panel.lineWidth = 3
+        panel.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(panel)
+        let t = outlinedLabel("Vuoi arrenderti?", size: 22, fill: .white, thickness: 1.8)
+        t.position = CGPoint(x: W / 2, y: H / 2 + 55)
+        o.addChild(t)
+        let sub = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        sub.text = "La partita conterà come sconfitta."
+        sub.fontSize = 13
+        sub.position = CGPoint(x: W / 2, y: H / 2 + 22)
+        o.addChild(sub)
+        let yes = chunkyButton("MI ARRENDO", name: "btnYesSurrender", color: UIColor(red: 0.85, green: 0.3, blue: 0.3, alpha: 1), size: CGSize(width: 120, height: 44), fontSize: 14)
+        yes.position = CGPoint(x: W / 2 - 66, y: H / 2 - 40)
+        o.addChild(yes)
+        let no = chunkyButton("CONTINUA", name: "btnNoSurrender", color: UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1), size: CGSize(width: 120, height: 44), fontSize: 14)
+        no.position = CGPoint(x: W / 2 + 66, y: H / 2 - 40)
+        o.addChild(no)
+        addChild(o)
+        confirmPanel = o
+        isPaused = true
+    }
+
+    func toggleEmotes() {
+        if let p = emotePanel {
+            p.removeFromParent()
+            emotePanel = nil
+            return
+        }
+        let o = SKNode()
+        o.zPosition = 110
+        let emos = ["😂", "👍", "😡", "😭", "😎", "🔥"]
+        for (k, e) in emos.enumerated() {
+            let b = SKShapeNode(circleOfRadius: 19)
+            b.fillColor = UIColor(white: 1, alpha: 0.95)
+            b.strokeColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 1)
+            b.lineWidth = 2
+            b.position = CGPoint(x: W - 24 - CGFloat(k % 3) * 44, y: arenaBottom + 70 + CGFloat(k / 3) * 44)
+            b.name = "emo:" + e
+            let l = SKLabelNode(text: e)
+            l.fontSize = 20
+            l.verticalAlignmentMode = .center
+            l.name = "emo:" + e
+            b.addChild(l)
+            b.setScale(0.2)
+            b.run(SKAction.sequence([SKAction.wait(forDuration: Double(k) * 0.03), SKAction.scale(to: 1, duration: 0.12)]))
+            o.addChild(b)
+        }
+        ui.addChild(o)
+        emotePanel = o
+    }
+
+    func showEmote(_ e: String, team: Int) {
+        let bubble = SKNode()
+        bubble.position = team == 0 ? CGPoint(x: 115, y: 200) : CGPoint(x: 245, y: 720)
+        bubble.zPosition = 115
+        let bg = SKShapeNode(rectOf: CGSize(width: 54, height: 46), cornerRadius: 14)
+        bg.fillColor = .white
+        bg.strokeColor = teamColors[team]
+        bg.lineWidth = 2.5
+        bubble.addChild(bg)
+        let l = SKLabelNode(text: e)
+        l.fontSize = 28
+        l.verticalAlignmentMode = .center
+        bubble.addChild(l)
+        bubble.setScale(0.2)
+        addChild(bubble)
+        bubble.run(SKAction.sequence([SKAction.scale(to: 1.15, duration: 0.15), SKAction.scale(to: 1.0, duration: 0.08),
+                                      SKAction.repeat(SKAction.sequence([SKAction.rotate(toAngle: 0.08, duration: 0.15), SKAction.rotate(toAngle: -0.08, duration: 0.15)]), count: 3),
+                                      SKAction.wait(forDuration: 0.6), SKAction.fadeOut(withDuration: 0.3), SKAction.removeFromParent()]))
+    }
+
+    func heroEntity(team: Int) -> Entity? {
+        return entities.first { $0.team == team && !$0.dead && !$0.abilityUsed && Heroes.abilities[$0.id] != nil && $0.stun <= 0 }
+    }
+
+    func updateHeroButton() {
+        let hero = heroEntity(team: 0)
+        if hero == nil {
+            heroButton?.removeFromParent()
+            heroButton = nil
+            return
+        }
+        guard let h = hero, let ab = Heroes.abilities[h.id] else { return }
+        if heroButton == nil {
+            let b = SKNode()
+            b.name = "btnHero"
+            b.position = CGPoint(x: W - 52, y: arenaBottom + 74)
+            b.zPosition = 5
+            let ring = SKShapeNode(circleOfRadius: 26)
+            ring.fillColor = UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 0.95)
+            ring.strokeColor = .white
+            ring.lineWidth = 3
+            ring.glowWidth = 3
+            ring.name = "btnHero"
+            b.addChild(ring)
+            if let d = h.def {
+                let art = SKSpriteNode(texture: Sprites.unit(d))
+                art.size = CGSize(width: 40, height: 40)
+                art.name = "btnHero"
+                b.addChild(art)
+            }
+            let cost = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            cost.text = "\(ab.cost)"
+            cost.fontSize = 13
+            cost.fontColor = .white
+            cost.position = CGPoint(x: -20, y: 14)
+            cost.name = "btnHero"
+            b.addChild(cost)
+            let nm = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            nm.text = ab.name
+            nm.fontSize = 9
+            nm.position = CGPoint(x: 0, y: -40)
+            nm.name = "btnHero"
+            b.addChild(nm)
+            b.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.08, duration: 0.5), SKAction.scale(to: 1, duration: 0.5)])))
+            ui.addChild(b)
+            heroButton = b
+        }
+        heroButton?.alpha = elixir[0] >= CGFloat(ab.cost) ? 1 : 0.5
+    }
+
+    func useHeroAbility(team: Int) {
+        guard let h = heroEntity(team: team), let ab = Heroes.abilities[h.id], elixir[team] >= CGFloat(ab.cost) else { return }
+        elixir[team] -= CGFloat(ab.cost)
+        h.abilityUsed = true
+        banner(ab.name.uppercased(), color: team == 0 ? UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1) : teamColors[1], hold: 0.4)
+        let aura = Art.circle(70, fill: UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 0.3), stroke: .white, width: 2)
+        aura.position = h.pos
+        aura.zPosition = 67
+        aura.setScale(0.2)
+        fx.addChild(aura)
+        aura.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.25), SKAction.fadeOut(withDuration: 0.5)]), SKAction.removeFromParent()]))
+        switch h.id {
+        case "bagnino":
+            for e in entities where e.team != team && !e.dead && dist(e.pos, h.pos) < 70 { e.stun = max(e.stun, 1.5) }
+            floatText("FIIIIII!", at: CGPoint(x: h.pos.x, y: h.pos.y + 24), color: .white)
+        case "nonna":
+            for e in entities where e.team != team && !e.dead && dist(e.pos, h.pos) < 60 + e.radius {
+                applyDamage(e, e.isTower ? 80 : 180, source: "nonna")
+                if !e.isStructure {
+                    let dx = e.pos.x - h.pos.x, dy = e.pos.y - h.pos.y
+                    let d = max(hypot(dx, dy), 0.01)
+                    let np = CGPoint(x: e.pos.x + dx / d * 35, y: e.pos.y + dy / d * 35)
+                    if e.ignoresWater || !illegalRiver(np) { e.pos = np }
+                }
+            }
+            shake(3)
+        case "squalo":
+            h.frenzy = 5
+        case "sirena":
+            for e in entities where e.team == team && !e.dead && dist(e.pos, h.pos) < 80 + e.radius {
+                e.hp = min(e.maxHp, e.hp + (e.isTower ? 200 : 400))
+            }
+        case "re":
+            if let b = Cards.live("bagnino") {
+                spawn(b, team: team, at: CGPoint(x: h.pos.x - 18, y: h.pos.y), deployDelay: 0.2)
+                spawn(b, team: team, at: CGPoint(x: h.pos.x + 18, y: h.pos.y), deployDelay: 0.2)
+            }
+        default: break
+        }
+        if team == 0 {
+            heroButton?.removeFromParent()
+            heroButton = nil
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
     }
 
     func hideStats() {
@@ -1962,11 +2242,14 @@ final class GameScene: SKScene {
         let before = Profile.trophies
         Profile.trophies = before + delta
         let winnerTeam: Int? = crowns[0] > crowns[1] ? 0 : (crowns[1] > crowns[0] ? 1 : nil)
+        Missions.report(MatchReport(won: winnerTeam == 0, towers: crowns[0], deployed: deployedCount, spells: spellCount, plays: matchPlays[0]))
+        let coinsWin = winnerTeam == 0 ? 20 : 5
+        Missions.coins += coinsWin
         let changes = Balance.record(plays: matchPlays, dealt: matchDealt, winner: winnerTeam)
         if winnerTeam == 0 { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         else if winnerTeam == 1 { UINotificationFeedbackGenerator().notificationOccurred(.error) }
         let balanceText = changes.isEmpty ? "" : "\n\nBilanciatore IA:\n" + changes.prefix(3).map { "• " + $0 }.joined(separator: "\n")
-        let trophyText = delta == 0 ? "Trofei invariati" : (delta > 0 ? "+\(delta) trofei" : "\(delta) trofei")
+        let trophyText = (delta == 0 ? "Trofei invariati" : (delta > 0 ? "+\(delta) trofei" : "\(delta) trofei")) + " · +\(coinsWin) 🐚"
         showOverlay(title: title,
                     subtitle: "Corone \(crowns[0]) – \(crowns[1])  ·  \(trophyText)",
                     body: "Il coach dice:\n" + tips + balanceText,

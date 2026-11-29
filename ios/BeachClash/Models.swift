@@ -246,6 +246,8 @@ final class Entity {
     var walk: CGFloat = 0
     var moving = false
     var firstHit = true
+    var abilityUsed = false
+    var frenzy: CGFloat = 0
     let node = SKNode()
     var art: SKNode?
     let barBg: SKSpriteNode

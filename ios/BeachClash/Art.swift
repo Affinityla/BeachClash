@@ -128,6 +128,34 @@ enum Art {
             towel(CGPoint(x: 20, y: 400), 0.25, UIColor(red: 0.2, green: 0.6, blue: 0.9, alpha: 0.9), UIColor(white: 1, alpha: 0.9))
             towel(CGPoint(x: 340, y: 230), -0.3, UIColor(red: 1.0, green: 0.45, blue: 0.45, alpha: 0.9), UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 0.9))
 
+            // ombrelloni e lettini decorativi ai bordi
+            func deco(_ c: CGPoint, _ col: UIColor) {
+                UIColor(white: 0, alpha: 0.18).setFill()
+                UIBezierPath(ovalIn: CGRect(x: c.x - 12, y: c.y - 8, width: 30, height: 26)).fill()
+                // lettino
+                UIColor(white: 0.97, alpha: 1).setFill()
+                UIBezierPath(roundedRect: CGRect(x: c.x - 6, y: c.y + 4, width: 12, height: 24), cornerRadius: 2).fill()
+                col.withAlphaComponent(0.8).setFill()
+                for k in 0..<4 { UIBezierPath(rect: CGRect(x: c.x - 6, y: c.y + 6 + CGFloat(k) * 6, width: 12, height: 2.5)).fill() }
+                // ombrellone visto dall'alto
+                for k in 0..<8 {
+                    let p = UIBezierPath()
+                    p.move(to: c)
+                    p.addArc(withCenter: c, radius: 13, startAngle: CGFloat(k) * .pi / 4, endAngle: CGFloat(k + 1) * .pi / 4, clockwise: true)
+                    p.close()
+                    (k % 2 == 0 ? col : UIColor.white).setFill()
+                    p.fill()
+                }
+                UIColor(white: 0, alpha: 0.35).setStroke()
+                let rim = UIBezierPath(ovalIn: CGRect(x: c.x - 13, y: c.y - 13, width: 26, height: 26))
+                rim.lineWidth = 1
+                rim.stroke()
+            }
+            deco(CGPoint(x: 18, y: 250), UIColor(red: 1, green: 0.5, blue: 0.2, alpha: 1))
+            deco(CGPoint(x: 342, y: 400), UIColor(red: 0.2, green: 0.7, blue: 0.4, alpha: 1))
+            deco(CGPoint(x: 20, y: 470), UIColor(red: 0.6, green: 0.3, blue: 0.8, alpha: 1))
+            deco(CGPoint(x: 340, y: 110), UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 1))
+
             // acqua della battigia
             let waterColors = [UIColor(red: 0.10, green: 0.55, blue: 0.75, alpha: 1).cgColor,
                                UIColor(red: 0.30, green: 0.80, blue: 0.90, alpha: 1).cgColor,
@@ -193,15 +221,15 @@ enum Art {
 
     // MARK: Torri
 
-    static func umbrella(radius r: CGFloat, color: UIColor) -> SKNode {
-        let team = color == teamColors[0] ? 0 : 1
+    static func umbrella(radius r: CGFloat, color: UIColor, team forcedTeam: Int? = nil) -> SKNode {
+        let team = forcedTeam ?? (color == teamColors[0] ? 0 : 1)
         let n = SKNode()
         let sh = SKShapeNode(ellipseOf: CGSize(width: 58, height: 22))
         sh.fillColor = UIColor(white: 0, alpha: 0.25)
         sh.strokeColor = .clear
         sh.position = CGPoint(x: 4, y: -14)
         n.addChild(sh)
-        let sp = SKSpriteNode(texture: Sprites.lifeguardTower(team: team))
+        let sp = SKSpriteNode(texture: Sprites.lifeguardTower(team: team, color: color))
         sp.size = CGSize(width: 64, height: 86)
         sp.position = CGPoint(x: 0, y: 26)
         sp.name = "sprite"
@@ -247,15 +275,15 @@ enum Art {
         return n
     }
 
-    static func kiosk(color: UIColor) -> SKNode {
-        let team = color == teamColors[0] ? 0 : 1
+    static func kiosk(color: UIColor, team forcedTeam: Int? = nil) -> SKNode {
+        let team = forcedTeam ?? (color == teamColors[0] ? 0 : 1)
         let n = SKNode()
         let sh = SKShapeNode(ellipseOf: CGSize(width: 80, height: 26))
         sh.fillColor = UIColor(white: 0, alpha: 0.25)
         sh.strokeColor = .clear
         sh.position = CGPoint(x: 4, y: -18)
         n.addChild(sh)
-        let sp = SKSpriteNode(texture: Sprites.beachBar(team: team))
+        let sp = SKSpriteNode(texture: Sprites.beachBar(team: team, color: color))
         sp.size = CGSize(width: 86, height: 80)
         sp.position = CGPoint(x: 0, y: 14)
         sp.name = "sprite"
