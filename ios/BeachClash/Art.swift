@@ -52,6 +52,22 @@ enum Art {
             }
 
 
+            // grana della sabbia e dune morbide
+            for _ in 0..<26 {
+                let c = CGPoint(x: CGFloat.random(in: 0...size.width), y: CGFloat.random(in: 0...size.height))
+                let col = Bool.random() ? UIColor(white: 1, alpha: 0.07) : UIColor(red: 0.6, green: 0.45, blue: 0.25, alpha: 0.06)
+                col.setFill()
+                UIBezierPath(ovalIn: CGRect(x: c.x - 60, y: c.y - 25, width: 120, height: 50)).fill()
+            }
+            for i in 0..<9000 {
+                let x = CGFloat.random(in: 0...size.width), y = CGFloat.random(in: 0...size.height)
+                let light = i % 3 == 0
+                (light ? UIColor(white: 1, alpha: CGFloat.random(in: 0.15...0.35))
+                       : UIColor(red: 0.55, green: 0.40, blue: 0.22, alpha: CGFloat.random(in: 0.10...0.25))).setFill()
+                let d = CGFloat.random(in: 0.5...1.1)
+                g.fill(CGRect(x: x, y: y, width: d, height: d))
+            }
+
             // sabbia bagnata vicino all'acqua
             let wetColors = [UIColor(red: 0.78, green: 0.64, blue: 0.44, alpha: 0).cgColor,
                              UIColor(red: 0.78, green: 0.64, blue: 0.44, alpha: 0.6).cgColor] as CFArray
@@ -190,6 +206,17 @@ enum Art {
         sp.position = CGPoint(x: 0, y: 26)
         sp.name = "sprite"
         n.addChild(sp)
+        // bandierina che sventola sul tetto
+        n.addChild(rect(1.5, 14, fill: UIColor(white: 0.25, alpha: 1), at: CGPoint(x: 0, y: 72)))
+        let flag = SKShapeNode(rectOf: CGSize(width: 12, height: 7), cornerRadius: 1)
+        flag.fillColor = color
+        flag.strokeColor = UIColor(white: 0, alpha: 0.4)
+        flag.lineWidth = 0.8
+        flag.position = CGPoint(x: 6.5, y: 76)
+        flag.run(SKAction.repeatForever(SKAction.sequence([
+            SKAction.group([SKAction.scaleX(to: 0.7, duration: 0.3), SKAction.scaleY(to: 1.1, duration: 0.3)]),
+            SKAction.group([SKAction.scaleX(to: 1.0, duration: 0.3), SKAction.scaleY(to: 1.0, duration: 0.3)])])))
+        n.addChild(flag)
         return n
     }
 

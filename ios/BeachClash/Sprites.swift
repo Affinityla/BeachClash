@@ -8,11 +8,22 @@ enum Sprites {
     static let skin = UIColor(red: 0.98, green: 0.78, blue: 0.62, alpha: 1)
     static let tan = UIColor(red: 0.86, green: 0.62, blue: 0.42, alpha: 1)
 
-    static func make(_ key: String, _ size: CGSize, _ draw: (CGContext, CGSize) -> Void) -> SKTexture {
+    static func make(_ key: String, _ size: CGSize, shadowed: Bool = false, _ draw: (CGContext, CGSize) -> Void) -> SKTexture {
         if let t = cache[key] { return t }
         let fmt = UIGraphicsImageRendererFormat()
         fmt.scale = 3
-        let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in draw(ctx.cgContext, size) }
+        let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            let g = ctx.cgContext
+            if shadowed {
+                // ombra morbida unica per tutta la figura: dà profondità
+                g.setShadow(offset: CGSize(width: 1.2, height: 2.2), blur: 2.4, color: UIColor(white: 0, alpha: 0.45).cgColor)
+                g.beginTransparencyLayer(auxiliaryInfo: nil)
+                draw(g, size)
+                g.endTransparencyLayer()
+            } else {
+                draw(g, size)
+            }
+        }
         let t = SKTexture(image: img)
         t.filteringMode = .linear
         cache[key] = t
@@ -123,7 +134,7 @@ enum Sprites {
     static func unit(_ d: CardDef) -> SKTexture {
         if let ext = external("unit_" + d.id) { return ext }
         let size = canvas(for: d)
-        return make("unit-" + d.id, size) { g, s in
+        return make("unit-" + d.id, size, shadowed: true) { g, s in
             let c = CGPoint(x: s.width / 2, y: s.height / 2)
             let r = d.radius
             switch d.id {
@@ -258,7 +269,7 @@ enum Sprites {
     }
 
     static func gullWing(_ r: CGFloat) -> SKTexture {
-        return make("gull-wing", CGSize(width: r * 2.2, height: r * 1.0)) { g, s in
+        return make("gull-wing", CGSize(width: r * 2.2, height: r * 1.0), shadowed: true) { g, s in
             let p = CGMutablePath()
             p.move(to: CGPoint(x: 1, y: s.height * 0.5))
             p.addQuadCurve(to: CGPoint(x: s.width - 1, y: s.height * 0.45), control: CGPoint(x: s.width * 0.5, y: 0))
@@ -1085,7 +1096,7 @@ enum Sprites {
 
     static func lifeguardTower(team: Int) -> SKTexture {
         if let ext = external("torre_\(team)") { return ext }
-        return make("lgtower-\(team)", CGSize(width: 64, height: 86)) { g, s in
+        return make("lgtower-\(team)", CGSize(width: 64, height: 86), shadowed: true) { g, s in
             let col = teamColors[team]
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
             // gambe posteriori
@@ -1143,7 +1154,7 @@ enum Sprites {
 
     static func beachBar(team: Int) -> SKTexture {
         if let ext = external("bar_\(team)") { return ext }
-        return make("beachbar-\(team)", CGSize(width: 86, height: 80)) { g, s in
+        return make("beachbar-\(team)", CGSize(width: 86, height: 80), shadowed: true) { g, s in
             let col = teamColors[team]
             let wood = UIColor(red: 0.72, green: 0.52, blue: 0.30, alpha: 1)
             // pali
@@ -1343,42 +1354,101 @@ enum Sprites {
     // MARK: - Interfaccia
 
     static func cardBackground(rarity: Int) -> SKTexture {
-        return make("card-\(rarity)", CGSize(width: 70, height: 88)) { g, s in
+        return make("card2-\(rarity)", CGSize(width: 70, height: 88)) { g, s in
             let outer = CGRect(x: 1, y: 1, width: s.width - 2, height: s.height - 2)
             let rc = rarityColors[rarity]
-            if let gr = gradient([rc.mixed(with: .white, 0.35), rc, rc.darker(0.6)], [0, 0.5, 1]) {
-                g.saveGState()
-                g.addPath(roundRect(outer, 11))
-                g.clip()
-                g.drawLinearGradient(gr, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: s.height), options: [])
-                g.restoreGState()
+            // cornice metallica (arcobaleno per le leggendarie)
+            g.saveGState()
+            g.addPath(roundRect(outer, 11))
+            g.clip()
+            let frameColors: [UIColor] = rarity == 3
+                ? [UIColor(red: 1, green: 0.45, blue: 0.45, alpha: 1), UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1),
+                   UIColor(red: 0.45, green: 0.9, blue: 0.5, alpha: 1), UIColor(red: 0.4, green: 0.7, blue: 1, alpha: 1),
+                   UIColor(red: 0.8, green: 0.45, blue: 1, alpha: 1)]
+                : [rc.mixed(with: .white, 0.55), rc, rc.darker(0.55), rc.mixed(with: .white, 0.25), rc.darker(0.7)]
+            if let gr = gradient(frameColors, [0, 0.25, 0.5, 0.75, 1]) {
+                g.drawLinearGradient(gr, start: CGPoint(x: 0, y: 0), end: CGPoint(x: s.width, y: s.height), options: [])
             }
-            let inner = outer.insetBy(dx: 3.5, dy: 3.5)
-            if let gr = gradient([UIColor(red: 0.62, green: 0.86, blue: 0.97, alpha: 1), UIColor(red: 0.98, green: 0.92, blue: 0.75, alpha: 1)], [0.0, 1.0]) {
-                g.saveGState()
-                g.addPath(roundRect(inner, 8))
-                g.clip()
-                g.drawLinearGradient(gr, start: CGPoint(x: 0, y: inner.minY), end: CGPoint(x: 0, y: inner.maxY), options: [])
-                g.setFillColor(UIColor(white: 1, alpha: 0.25).cgColor)
-                g.fill(CGRect(x: inner.minX, y: inner.minY, width: inner.width, height: inner.height * 0.35))
-                g.restoreGState()
-            }
+            g.restoreGState()
+            let inner = outer.insetBy(dx: 4, dy: 4)
+            // smusso interno
+            g.addPath(roundRect(outer.insetBy(dx: 2, dy: 2), 9.5))
+            g.setStrokeColor(UIColor(white: 1, alpha: 0.5).cgColor)
+            g.setLineWidth(0.8)
+            g.strokePath()
+            // sfondo: cielo e spiaggia
+            g.saveGState()
             g.addPath(roundRect(inner, 8))
-            g.setStrokeColor(UIColor(white: 0, alpha: 0.25).cgColor)
+            g.clip()
+            if let sky = gradient([UIColor(red: 0.45, green: 0.78, blue: 0.98, alpha: 1), UIColor(red: 0.75, green: 0.92, blue: 1, alpha: 1)], [0, 1]) {
+                g.drawLinearGradient(sky, start: CGPoint(x: 0, y: inner.minY), end: CGPoint(x: 0, y: inner.minY + inner.height * 0.55), options: [.drawsAfterEndLocation])
+            }
+            g.setFillColor(UIColor(red: 0.2, green: 0.65, blue: 0.85, alpha: 1).cgColor)
+            g.fill(CGRect(x: inner.minX, y: inner.minY + inner.height * 0.5, width: inner.width, height: inner.height * 0.12))
+            if let sand = gradient([UIColor(red: 0.99, green: 0.9, blue: 0.68, alpha: 1), UIColor(red: 0.92, green: 0.77, blue: 0.5, alpha: 1)], [0, 1]) {
+                g.drawLinearGradient(sand, start: CGPoint(x: 0, y: inner.minY + inner.height * 0.62), end: CGPoint(x: 0, y: inner.maxY), options: [.drawsBeforeStartLocation])
+            }
+            g.setFillColor(UIColor.white.withAlphaComponent(0.85).cgColor)
+            g.fill(CGRect(x: inner.minX, y: inner.minY + inner.height * 0.61, width: inner.width, height: 1.2))
+            // raggi di luce
+            g.setFillColor(UIColor(white: 1, alpha: 0.12).cgColor)
+            for k in 0..<4 {
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: inner.minX, y: inner.minY))
+                p.addLine(to: CGPoint(x: inner.minX + CGFloat(k) * 18 + 10, y: inner.maxY))
+                p.addLine(to: CGPoint(x: inner.minX + CGFloat(k) * 18 + 18, y: inner.maxY))
+                p.closeSubpath()
+                g.addPath(p)
+            }
+            g.fillPath()
+            // fascia per il nome
+            g.setFillColor(UIColor(white: 0, alpha: 0.6).cgColor)
+            g.fill(CGRect(x: inner.minX, y: inner.maxY - 17, width: inner.width, height: 17))
+            g.restoreGState()
+            g.addPath(roundRect(inner, 8))
+            g.setStrokeColor(UIColor(white: 0, alpha: 0.35).cgColor)
             g.setLineWidth(1)
             g.strokePath()
             g.addPath(roundRect(outer, 11))
             g.setStrokeColor(ink.cgColor)
-            g.setLineWidth(1.5)
+            g.setLineWidth(1.6)
             g.strokePath()
-            // fascia per il nome
-            let band = CGRect(x: inner.minX, y: inner.maxY - 17, width: inner.width, height: 17)
-            g.saveGState()
-            g.addPath(roundRect(inner, 8))
-            g.clip()
-            g.setFillColor(UIColor(white: 0, alpha: 0.55).cgColor)
-            g.fill(band)
-            g.restoreGState()
+            // gemma della rarità
+            let gem = CGMutablePath()
+            let gc = CGPoint(x: s.width / 2, y: s.height - 2.5)
+            gem.move(to: CGPoint(x: gc.x, y: gc.y - 5))
+            gem.addLine(to: CGPoint(x: gc.x + 5, y: gc.y))
+            gem.addLine(to: CGPoint(x: gc.x, y: gc.y + 2))
+            gem.addLine(to: CGPoint(x: gc.x - 5, y: gc.y))
+            gem.closeSubpath()
+            fill(g, gem, rarity == 3 ? UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1) : rc, outline: 1, light: 0.7)
+        }
+    }
+
+    // MARK: - Texture d'ambiente
+
+    static func waterStrip() -> SKTexture {
+        return make("water-strip", CGSize(width: W * 2, height: 28)) { g, s in
+            if let gr = gradient([UIColor(red: 0.08, green: 0.50, blue: 0.72, alpha: 1), UIColor(red: 0.25, green: 0.78, blue: 0.90, alpha: 1),
+                                  UIColor(red: 0.08, green: 0.50, blue: 0.72, alpha: 1)], [0, 0.5, 1]) {
+                g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: s.height), options: [])
+            }
+            // caustiche: linee di luce ondulate (periodiche su W per scorrere senza stacchi)
+            for k in 0..<5 {
+                let y0 = 4 + CGFloat(k) * 5
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: 0, y: y0))
+                var x: CGFloat = 0
+                let step = W / CGFloat(6 + k)
+                while x < s.width {
+                    p.addQuadCurve(to: CGPoint(x: x + step, y: y0), control: CGPoint(x: x + step / 2, y: y0 + (k % 2 == 0 ? 3 : -3)))
+                    x += step
+                }
+                g.addPath(p)
+                g.setStrokeColor(UIColor(white: 1, alpha: 0.18 + CGFloat(k % 2) * 0.1).cgColor)
+                g.setLineWidth(1.1)
+                g.strokePath()
+            }
         }
     }
 

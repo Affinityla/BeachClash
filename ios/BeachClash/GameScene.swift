@@ -68,6 +68,24 @@ final class GameScene: SKScene {
         sand.position = CGPoint(x: W / 2, y: arenaBottom + (H - arenaBottom) / 2)
         arena.addChild(sand)
 
+        // acqua animata: due strisce che scorrono in senso opposto
+        let waterCrop = SKCropNode()
+        let waterMask = SKSpriteNode(color: .white, size: CGSize(width: W, height: 26))
+        waterMask.position = CGPoint(x: W / 2, y: riverY)
+        waterCrop.maskNode = waterMask
+        waterCrop.zPosition = 1
+        for (k, dir) in [(0, -1.0), (1, 1.0)] {
+            let strip = SKSpriteNode(texture: Sprites.waterStrip(), size: CGSize(width: W * 2, height: 28))
+            strip.anchorPoint = CGPoint(x: 0, y: 0.5)
+            strip.position = CGPoint(x: dir < 0 ? 0 : -W, y: riverY)
+            strip.alpha = k == 0 ? 1 : 0.45
+            strip.blendMode = k == 0 ? .alpha : .add
+            waterCrop.addChild(strip)
+            let move = SKAction.moveBy(x: CGFloat(dir) * W, y: 0, duration: k == 0 ? 9 : 6)
+            strip.run(SKAction.repeatForever(SKAction.sequence([move, move.reversed().withDuration(0)])))
+        }
+        arena.addChild(waterCrop)
+
         // schiuma animata sulla battigia
         for (i, dy) in [-13.0, 13.0].enumerated() {
             let p = CGMutablePath()
@@ -293,11 +311,28 @@ final class GameScene: SKScene {
         return n
     }
 
+    func addShimmer(to card: SKNode) {
+        let crop = SKCropNode()
+        let mask = SKSpriteNode(texture: Sprites.cardBackground(rarity: 3))
+        mask.size = CGSize(width: 68, height: 86)
+        crop.maskNode = mask
+        let streak = SKSpriteNode(color: UIColor(white: 1, alpha: 0.4), size: CGSize(width: 14, height: 120))
+        streak.zRotation = 0.5
+        streak.position = CGPoint(x: -60, y: 0)
+        crop.addChild(streak)
+        crop.zPosition = 3
+        card.addChild(crop)
+        streak.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveTo(x: -60, duration: 0), SKAction.moveTo(x: 60, duration: 0.8),
+                                                            SKAction.wait(forDuration: 1.6)])))
+    }
+
     func refreshHand() {
         for (i, slot) in cardSlots.enumerated() {
             slot.removeAllChildren()
             guard i < hands[0].count else { continue }
-            slot.addChild(cardNode(hands[0][i], small: false))
+            let cn = cardNode(hands[0][i], small: false)
+            slot.addChild(cn)
+            if hands[0][i].rarity == 3 { addShimmer(to: cn) }
             slot.setScale(selected == i ? 1.1 : 1.0)
             slot.position.y = selected == i ? 52 : 46
             if selected == i {

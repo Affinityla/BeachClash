@@ -63,6 +63,24 @@ func outlinedLabel(_ text: String, size: CGFloat, fill: UIColor, stroke: UIColor
     main.verticalAlignmentMode = .center
     main.name = "main"
     n.addChild(main)
+    // sfumatura: parte alta più chiara, come le scritte dei giochi
+    if size >= 22 {
+        let crop = SKCropNode()
+        let mask = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        mask.text = text
+        mask.fontSize = size
+        mask.verticalAlignmentMode = .center
+        crop.maskNode = mask
+        let top = SKSpriteNode(color: UIColor(white: 1, alpha: 0.45), size: CGSize(width: size * CGFloat(text.count), height: size * 0.42))
+        top.anchorPoint = CGPoint(x: 0.5, y: 0)
+        top.position = CGPoint(x: 0, y: size * 0.02)
+        crop.addChild(top)
+        let bottom = SKSpriteNode(color: UIColor(white: 0, alpha: 0.18), size: CGSize(width: size * CGFloat(text.count), height: size * 0.5))
+        bottom.anchorPoint = CGPoint(x: 0.5, y: 1)
+        bottom.position = CGPoint(x: 0, y: -size * 0.12)
+        crop.addChild(bottom)
+        n.addChild(crop)
+    }
     return n
 }
 
@@ -384,6 +402,19 @@ final class MenuScene: SKScene {
         logo.addChild(l2)
         logo.zRotation = 0.04
         content.addChild(logo)
+        content.run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 0.35), SKAction.run { [weak self] in
+            guard let self = self, self.tab == .battle else { return }
+            let star = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            star.text = "✦"
+            star.fontSize = CGFloat.random(in: 10...18)
+            star.fontColor = UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1)
+            star.position = CGPoint(x: W / 2 + CGFloat.random(in: -130...130), y: 610 + CGFloat.random(in: -55...60))
+            star.setScale(0)
+            star.zPosition = 5
+            self.content.addChild(star)
+            star.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.25), SKAction.rotate(byAngle: 1, duration: 0.6)]),
+                                        SKAction.group([SKAction.scale(to: 0, duration: 0.35), SKAction.fadeOut(withDuration: 0.35)]), SKAction.removeFromParent()]))
+        }])))
         logo.run(SKAction.repeatForever(SKAction.sequence([
             SKAction.group([SKAction.scale(to: 1.04, duration: 1.2), SKAction.rotate(toAngle: -0.03, duration: 1.2)]),
             SKAction.group([SKAction.scale(to: 1.0, duration: 1.2), SKAction.rotate(toAngle: 0.04, duration: 1.2)])])))
