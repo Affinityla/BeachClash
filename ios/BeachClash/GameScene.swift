@@ -1351,6 +1351,14 @@ final class GameScene: SKScene {
                 let base = a.baseTexture
                 sp.run(SKAction.sequence([SKAction.setTexture(atk), SKAction.wait(forDuration: 0.22),
                                           SKAction.run { if let b = base { sp.texture = b } }]), withKey: "atk")
+            } else if let sp = Art.sprite(of: a.art), sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
+                // illustrazione singola: scatto d'attacco (carica, colpo, ritorno)
+                let lean: CGFloat = (t.pos.x < a.pos.x ? 1 : -1) * 0.18
+                sp.run(SKAction.sequence([
+                    SKAction.group([SKAction.scaleY(to: 0.86, duration: 0.07), SKAction.rotate(toAngle: -lean * 0.5, duration: 0.07)]),
+                    SKAction.group([SKAction.scaleY(to: 1.12, duration: 0.06), SKAction.rotate(toAngle: lean, duration: 0.06)]),
+                    SKAction.group([SKAction.scaleY(to: 1.0, duration: 0.14), SKAction.rotate(toAngle: 0, duration: 0.14)])
+                ]), withKey: "atk")
             }
             if t.pos.x != a.pos.x { a.facing = t.pos.x < a.pos.x ? -1 : 1 }
             applyDamage(t, dmg, source: a.sourceId)
@@ -1527,6 +1535,9 @@ final class GameScene: SKScene {
                     }
                     if e.moving {
                         e.walk += dt * 9
+                        if e.walkFrames.isEmpty, let sp = sp, sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
+                            sp.yScale = 1 + 0.04 * CGFloat(abs(sin(e.walk)))
+                        }
                         if !e.walkFrames.isEmpty, let sp = sp {
                             if sp.action(forKey: "walk") == nil {
                                 sp.run(SKAction.repeatForever(SKAction.animate(with: e.walkFrames, timePerFrame: 0.11, resize: false, restore: false)), withKey: "walk")
@@ -1544,6 +1555,11 @@ final class GameScene: SKScene {
                         }
                         art.zRotation += (0 - art.zRotation) * min(1, dt * 10)
                         art.position = CGPoint(x: 0, y: art.position.y * max(0, 1 - dt * 10))
+                        // respiro da fermi per le illustrazioni singole
+                        if e.walkFrames.isEmpty, let sp = sp, sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
+                            e.walk += dt * 3
+                            sp.yScale = 1 + 0.025 * CGFloat(sin(e.walk))
+                        }
                     }
                 }
             }
