@@ -19,13 +19,29 @@ enum Profile {
         get { return UserDefaults.standard.integer(forKey: "losses") }
         set { UserDefaults.standard.set(newValue, forKey: "losses") }
     }
-    static var deck: [String] {
+    static var deckIndex: Int {
+        get { return min(2, max(0, UserDefaults.standard.integer(forKey: "deck_index"))) }
+        set { UserDefaults.standard.set(newValue, forKey: "deck_index") }
+    }
+    static var decks: [[String]] {
         get {
-            if let saved = UserDefaults.standard.stringArray(forKey: "deck"), saved.count == 8,
-               saved.allSatisfy({ Cards.byId($0) != nil }) { return saved }
-            return Cards.defaultDeck
+            if let saved = UserDefaults.standard.array(forKey: "decks") as? [[String]], saved.count == 3,
+               saved.allSatisfy({ $0.count == 8 && $0.allSatisfy { Cards.byId($0) != nil } }) { return saved }
+            var first = Cards.defaultDeck
+            if let old = UserDefaults.standard.stringArray(forKey: "deck"), old.count == 8, old.allSatisfy({ Cards.byId($0) != nil }) { first = old }
+            return [first,
+                    ["paguro", "pistola", "bagnino", "pallavolista", "squalo", "secchiata", "cabina", "zanzare"],
+                    ["re", "sirena", "granchi", "fenicottero", "pellicano", "crema", "tromba", "pescatore"]]
         }
-        set { UserDefaults.standard.set(newValue, forKey: "deck") }
+        set { UserDefaults.standard.set(newValue, forKey: "decks") }
+    }
+    static var deck: [String] {
+        get { return decks[deckIndex] }
+        set {
+            var d = decks
+            d[deckIndex] = newValue
+            decks = d
+        }
     }
     static var arenaIndex: Int {
         var idx = 0
@@ -123,10 +139,6 @@ final class MenuScene: SKScene {
     var tab: Tab = .battle
     let content = SKNode()
     var navButtons: [Tab: SKNode] = [:]
-    var deckIds: [String] = Profile.deck
-    var deckInfo = ""
-    var page = 0
-    let perPage = 20
 
     override func didMove(to view: SKView) {
         backgroundColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 1)
@@ -406,118 +418,173 @@ final class MenuScene: SKScene {
         }
     }
 
+    func pill(_ text: String, name: String, at p: CGPoint, width: CGFloat, color: UIColor) -> SKNode {
+        let n = SKNode()
+        n.position = p
+        n.name = name
+        let bg = SKShapeNode(rectOf: CGSize(width: width, height: 30), cornerRadius: 15)
+        bg.fillColor = color
+        bg.strokeColor = UIColor(white: 1, alpha: 0.7)
+        bg.lineWidth = 1.5
+        bg.name = name
+        n.addChild(bg)
+        let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        l.text = text
+        l.fontSize = 12
+        l.verticalAlignmentMode = .center
+        l.name = name
+        n.addChild(l)
+        return n
+    }
+
     func buildBattle() {
-        let logo = SKNode()
-        logo.position = CGPoint(x: W / 2, y: 610)
-        let l1 = outlinedLabel("BEACH", size: 50, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 3.5)
-        l1.position = CGPoint(x: 0, y: 28)
-        let l2 = outlinedLabel("CLASH", size: 58, fill: UIColor(red: 1, green: 0.42, blue: 0.32, alpha: 1), thickness: 3.5)
-        l2.position = CGPoint(x: 0, y: -26)
-        logo.addChild(l1)
-        logo.addChild(l2)
-        logo.zRotation = 0.04
+        // logo illustrato
+        let logo = SKSpriteNode(texture: Sprites.logo())
+        logo.size = CGSize(width: 300, height: 140)
+        logo.position = CGPoint(x: W / 2, y: 650)
         content.addChild(logo)
-        content.run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 0.35), SKAction.run { [weak self] in
+        logo.run(SKAction.repeatForever(SKAction.sequence([
+            SKAction.group([SKAction.scale(to: 1.03, duration: 1.3), SKAction.rotate(toAngle: -0.02, duration: 1.3)]),
+            SKAction.group([SKAction.scale(to: 1.0, duration: 1.3), SKAction.rotate(toAngle: 0.02, duration: 1.3)])])))
+        content.run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 0.4), SKAction.run { [weak self] in
             guard let self = self, self.tab == .battle else { return }
             let star = SKLabelNode(fontNamed: "AvenirNext-Heavy")
             star.text = "✦"
             star.fontSize = CGFloat.random(in: 10...18)
             star.fontColor = UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1)
-            star.position = CGPoint(x: W / 2 + CGFloat.random(in: -130...130), y: 610 + CGFloat.random(in: -55...60))
+            star.position = CGPoint(x: W / 2 + CGFloat.random(in: -140...140), y: 650 + CGFloat.random(in: -55...55))
             star.setScale(0)
             star.zPosition = 5
             self.content.addChild(star)
             star.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.25), SKAction.rotate(byAngle: 1, duration: 0.6)]),
                                         SKAction.group([SKAction.scale(to: 0, duration: 0.35), SKAction.fadeOut(withDuration: 0.35)]), SKAction.removeFromParent()]))
         }])))
-        logo.run(SKAction.repeatForever(SKAction.sequence([
-            SKAction.group([SKAction.scale(to: 1.04, duration: 1.2), SKAction.rotate(toAngle: -0.03, duration: 1.2)]),
-            SKAction.group([SKAction.scale(to: 1.0, duration: 1.2), SKAction.rotate(toAngle: 0.04, duration: 1.2)])])))
 
-        // pannello arena
+        // livello giocatore e missioni pronte
+        let games = Profile.wins + Profile.losses
+        let level = 1 + games / 5
+        content.addChild(pill("⭐ Livello \(level)  ·  \(games % 5)/5", name: "lvl", at: CGPoint(x: 100, y: 573), width: 150,
+                              color: UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9)))
+        let ready = Missions.current.filter { $0.done && !$0.claimed }.count
+        let doneCount = Missions.current.filter { $0.claimed }.count
+        let mp = pill(ready > 0 ? "🐚 \(ready) premi da ritirare!" : "📋 Missioni \(doneCount)/3", name: "navMissions", at: CGPoint(x: W - 100, y: 573), width: 160,
+                      color: ready > 0 ? UIColor(red: 0.95, green: 0.55, blue: 0.1, alpha: 0.95) : UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9))
+        if ready > 0 { mp.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.06, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)]))) }
+        content.addChild(mp)
+
+        // cartolina dell'arena
         let ai = Profile.arenaIndex
         let arena = Profile.arenas[ai]
-        let panel = SKShapeNode(rectOf: CGSize(width: 290, height: 190), cornerRadius: 22)
-        panel.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.88)
-        panel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
-        panel.lineWidth = 3
-        panel.position = CGPoint(x: W / 2, y: 370)
-        content.addChild(panel)
-        let an = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        an.text = "ARENA \(ai + 1)"
-        an.fontSize = 13
-        an.fontColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
-        an.position = CGPoint(x: W / 2, y: 438)
-        content.addChild(an)
-        let name = outlinedLabel(arena.name, size: 24, fill: .white, thickness: 2)
-        name.position = CGPoint(x: W / 2, y: 412)
-        content.addChild(name)
-
-        // anteprima: ombrelloni e chiosco
-        let preview = SKNode()
-        preview.position = CGPoint(x: W / 2, y: 352)
-        for (dx, team) in [(-70.0, 0), (70.0, 1)] {
-            let u = Art.umbrellaIcon(radius: 19, color: teamColors[team])
-            u.position = CGPoint(x: CGFloat(dx), y: 0)
-            preview.addChild(u)
-            u.run(SKAction.repeatForever(SKAction.rotate(byAngle: CGFloat(dx > 0 ? -1 : 1) * .pi * 2, duration: 14)))
+        let frame = SKShapeNode(rectOf: CGSize(width: 276, height: 168), cornerRadius: 20)
+        frame.fillColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        frame.strokeColor = UIColor(red: 0.13, green: 0.10, blue: 0.12, alpha: 1)
+        frame.lineWidth = 2.5
+        frame.position = CGPoint(x: W / 2, y: 465)
+        content.addChild(frame)
+        let crop = SKCropNode()
+        let mask = SKShapeNode(rectOf: CGSize(width: 262, height: 154), cornerRadius: 14)
+        mask.fillColor = .white
+        mask.strokeColor = .clear
+        crop.maskNode = mask
+        crop.position = CGPoint(x: W / 2, y: 465)
+        let mini = SKSpriteNode(texture: Art.arenaTexture())
+        mini.size = CGSize(width: 262, height: 466)
+        mini.position = CGPoint(x: 0, y: 0)
+        crop.addChild(mini)
+        let shade = SKSpriteNode(color: UIColor(white: 0, alpha: 0.15), size: CGSize(width: 262, height: 154))
+        crop.addChild(shade)
+        for (dx, dy, team) in [(-72.0, -38.0, 0), (72.0, -38.0, 0), (-72.0, 50.0, 1), (72.0, 50.0, 1)] {
+            let tw = SKSpriteNode(texture: Sprites.lifeguardTower(team: team, color: team == 0 ? Missions.skinColor : nil))
+            tw.size = CGSize(width: 40, height: 54)
+            tw.position = CGPoint(x: CGFloat(dx), y: CGFloat(dy))
+            crop.addChild(tw)
         }
-        let vs = outlinedLabel("VS", size: 26, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 2.2)
-        preview.addChild(vs)
-        vs.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.15, duration: 0.5), SKAction.scale(to: 1.0, duration: 0.5)])))
-        content.addChild(preview)
+        content.addChild(crop)
+        let ribbon = SKShapeNode(rectOf: CGSize(width: 220, height: 34), cornerRadius: 8)
+        ribbon.fillColor = UIColor(red: 0.85, green: 0.25, blue: 0.25, alpha: 1)
+        ribbon.strokeColor = UIColor(red: 0.13, green: 0.10, blue: 0.12, alpha: 1)
+        ribbon.lineWidth = 2
+        ribbon.position = CGPoint(x: W / 2, y: 383)
+        content.addChild(ribbon)
+        let an = outlinedLabel("ARENA \(ai + 1) · \(arena.name.uppercased())", size: 14, fill: .white, thickness: 1.4)
+        an.position = CGPoint(x: W / 2, y: 383)
+        content.addChild(an)
+        ribbon.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.03, duration: 0.9), SKAction.scale(to: 1, duration: 0.9)])))
 
         // barra verso la prossima arena
-        let barW: CGFloat = 230
+        let barW: CGFloat = 220
         let bg = SKShapeNode(rectOf: CGSize(width: barW, height: 14), cornerRadius: 7)
         bg.fillColor = UIColor(white: 0, alpha: 0.4)
         bg.strokeColor = UIColor(white: 1, alpha: 0.3)
-        bg.position = CGPoint(x: W / 2, y: 305)
+        bg.position = CGPoint(x: W / 2 + 14, y: 348)
         content.addChild(bg)
+        let tro = SKSpriteNode(texture: Sprites.trophy())
+        tro.size = CGSize(width: 20, height: 22)
+        tro.position = CGPoint(x: W / 2 - barW / 2 - 6, y: 348)
+        content.addChild(tro)
         var progress: CGFloat = 1
         var nextText = "Arena massima raggiunta!"
         if ai + 1 < Profile.arenas.count {
             let next = Profile.arenas[ai + 1]
             progress = CGFloat(Profile.trophies - arena.trophies) / CGFloat(next.trophies - arena.trophies)
-            nextText = "Prossima: \(next.name) a \(next.trophies)"
+            nextText = "\(Profile.trophies) / \(next.trophies) · prossima: \(next.name)"
         }
         let fill = SKSpriteNode(color: UIColor(red: 1, green: 0.78, blue: 0.15, alpha: 1), size: CGSize(width: max(1, (barW - 4) * min(1, max(0, progress))), height: 10))
         fill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        fill.position = CGPoint(x: W / 2 - barW / 2 + 2, y: 305)
+        fill.position = CGPoint(x: W / 2 + 14 - barW / 2 + 2, y: 348)
         content.addChild(fill)
         let nt = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
         nt.text = nextText
         nt.fontSize = 11
-        nt.fontColor = UIColor(white: 1, alpha: 0.85)
-        nt.position = CGPoint(x: W / 2, y: 282)
+        nt.fontColor = UIColor(red: 0.2, green: 0.15, blue: 0.1, alpha: 1)
+        nt.position = CGPoint(x: W / 2, y: 324)
         content.addChild(nt)
 
-        // modalità di gioco
+        // modalità
         for (k, (title, name)) in [("Classica", "btnModeClassic"), ("Doppio Ghiaccio", "btnModeDouble")].enumerated() {
             let on = (k == 1) == GameScene.doubleMode
-            let b = chunkyButton(title, name: name, color: on ? UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1) : UIColor(white: 0.4, alpha: 1),
-                                 size: CGSize(width: 130, height: 34), fontSize: 13)
-            b.position = CGPoint(x: W / 2 - 70 + CGFloat(k) * 140, y: 245)
-            b.alpha = on ? 1 : 0.75
+            let b = chunkyButton(title, name: name, color: on ? UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1) : UIColor(white: 0.45, alpha: 1),
+                                 size: CGSize(width: 132, height: 32), fontSize: 13)
+            b.position = CGPoint(x: W / 2 - 70 + CGFloat(k) * 140, y: 290)
+            b.alpha = on ? 1 : 0.8
             content.addChild(b)
         }
 
         // pulsante battaglia
         let btn = chunkyButton("BATTAGLIA", name: "btnBattle", color: UIColor(red: 1, green: 0.74, blue: 0.12, alpha: 1),
-                               size: CGSize(width: 250, height: 70), fontSize: 30)
-        btn.position = CGPoint(x: W / 2, y: 180)
+                               size: CGSize(width: 256, height: 70), fontSize: 30)
+        btn.position = CGPoint(x: W / 2, y: 222)
         content.addChild(btn)
         btn.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.05, duration: 0.7), SKAction.scale(to: 1.0, duration: 0.7)])))
 
-        // mazzo in breve
-        for (i, id) in deckIds.enumerated() {
+        // anteprima del mazzo (tocca per modificarlo)
+        let dk = SKShapeNode(rectOf: CGSize(width: 330, height: 62), cornerRadius: 16)
+        dk.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.88)
+        dk.strokeColor = UIColor(white: 1, alpha: 0.4)
+        dk.position = CGPoint(x: W / 2, y: 128)
+        dk.name = "navDeck"
+        content.addChild(dk)
+        let dl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        dl.text = "Mazzo \(Profile.deckIndex + 1) ›"
+        dl.fontSize = 10
+        dl.fontColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        dl.position = CGPoint(x: W / 2 - 128, y: 150)
+        dl.name = "navDeck"
+        content.addChild(dl)
+        for (i, id) in Profile.deck.enumerated() {
             guard let d = Cards.byId(id) else { continue }
+            let tile = SKSpriteNode(texture: Sprites.cardBackground(rarity: d.rarity))
+            tile.size = CGSize(width: 32, height: 40)
+            tile.position = CGPoint(x: W / 2 - 140 + CGFloat(i) * 40, y: 124)
+            tile.name = "navDeck"
+            content.addChild(tile)
             let mini = SKSpriteNode(texture: Sprites.unit(d))
-            mini.size = CGSize(width: 30, height: 30)
-            mini.position = CGPoint(x: W / 2 - 133 + CGFloat(i) * 38, y: 105)
-            content.addChild(mini)
+            mini.size = CGSize(width: 26, height: 26)
+            mini.position = CGPoint(x: 0, y: 3)
+            mini.name = "navDeck"
+            tile.addChild(mini)
             mini.run(SKAction.sequence([SKAction.wait(forDuration: Double(i) * 0.08),
-                                        SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 3, duration: 0.6), SKAction.moveBy(x: 0, y: -3, duration: 0.6)]))]))
+                                        SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 2, duration: 0.6), SKAction.moveBy(x: 0, y: -2, duration: 0.6)]))]))
         }
     }
 
@@ -550,77 +617,217 @@ final class MenuScene: SKScene {
         return n
     }
 
+    // MARK: Mazzo in stile Clash: slot fissi + collezione da scorrere
+
+    var pendingCard: String?
+    var popup: SKNode?
+    var sortMode = 0     // 0 costo, 1 rarità, 2 nome
+    var scrollY: CGFloat = 0
+    let collectionNode = SKNode()
+    let collectionTop: CGFloat = 392
+    let collectionBottom: CGFloat = 86
+    var touchStart: CGPoint = .zero
+    var scrollStart: CGFloat = 0
+    var dragging = false
+
+    func collectionCards() -> [CardDef] {
+        let others = Cards.all.filter { !Profile.deck.contains($0.id) }
+        switch sortMode {
+        case 1: return others.sorted { $0.rarity != $1.rarity ? $0.rarity > $1.rarity : $0.cost < $1.cost }
+        case 2: return others.sorted { $0.name < $1.name }
+        default: return others.sorted { $0.cost != $1.cost ? $0.cost < $1.cost : $0.rarity > $1.rarity }
+        }
+    }
+
+    func maxScroll() -> CGFloat {
+        let rows = CGFloat((collectionCards().count + 4) / 5)
+        return max(0, rows * 82 + 20 - (collectionTop - collectionBottom))
+    }
+
     func buildDeck() {
-        let panel = SKShapeNode(rectOf: CGSize(width: 340, height: 590), cornerRadius: 22)
-        panel.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.93)
+        popup = nil
+        let panel = SKShapeNode(rectOf: CGSize(width: 344, height: 620), cornerRadius: 22)
+        panel.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.95)
         panel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
         panel.lineWidth = 3
-        panel.position = CGPoint(x: W / 2, y: 385)
+        panel.position = CGPoint(x: W / 2, y: 392)
         content.addChild(panel)
-        let title = outlinedLabel("IL TUO MAZZO", size: 24, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 2)
-        title.position = CGPoint(x: W / 2, y: 655)
-        content.addChild(title)
-        let avg = deckIds.compactMap { Cards.byId($0)?.cost }.reduce(0, +)
-        let sub = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-        sub.text = "\(deckIds.count)/8 carte · costo medio \(deckIds.isEmpty ? "0" : String(format: "%.1f", Double(avg) / Double(deckIds.count)))"
-        sub.fontSize = 13
-        sub.fontColor = deckIds.count == 8 ? .white : UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1)
-        sub.position = CGPoint(x: W / 2, y: 627)
-        content.addChild(sub)
 
-        let pages = (Cards.all.count + perPage - 1) / perPage
-        page = min(page, pages - 1)
-        let slice = Array(Cards.all.enumerated()).filter { $0.offset / perPage == page }.map { $0.element }
-        for (i, c) in slice.enumerated() {
-            let col = i % 5, row = i / 5
+        // selettore dei 3 mazzi
+        for k in 0..<3 {
+            let on = k == Profile.deckIndex
+            let b = chunkyButton("\(k + 1)", name: "btnDeckSlot\(k)", color: on ? UIColor(red: 1, green: 0.74, blue: 0.12, alpha: 1) : UIColor(white: 0.4, alpha: 1),
+                                 size: CGSize(width: 38, height: 30), fontSize: 15)
+            b.position = CGPoint(x: W / 2 + 70 + CGFloat(k) * 44, y: 676)
+            content.addChild(b)
+        }
+        let title = outlinedLabel("MAZZO \(Profile.deckIndex + 1)", size: 22, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 2)
+        title.position = CGPoint(x: W / 2 - 80, y: 676)
+        content.addChild(title)
+        let deck = Profile.deck
+        let avg = Double(deck.compactMap { Cards.byId($0)?.cost }.reduce(0, +)) / 8.0
+        let pop = SKSpriteNode(texture: Sprites.popsicle())
+        pop.size = CGSize(width: 13, height: 19)
+        pop.position = CGPoint(x: W / 2 - 132, y: 648)
+        content.addChild(pop)
+        let avgL = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        avgL.text = String(format: "Costo medio %.1f", avg)
+        avgL.fontSize = 12
+        avgL.horizontalAlignmentMode = .left
+        avgL.verticalAlignmentMode = .center
+        avgL.position = CGPoint(x: W / 2 - 122, y: 648)
+        content.addChild(avgL)
+
+        // gli 8 slot del mazzo
+        for (i, id) in deck.enumerated() {
+            guard let c = Cards.byId(id) else { continue }
+            let col = i % 4, row = i / 4
             let tile = cardTile(c)
-            tile.setScale(0.85)
-            tile.position = CGPoint(x: W / 2 - 128 + CGFloat(col) * 64, y: 568 - CGFloat(row) * 84)
-            let chosen = deckIds.contains(c.id)
-            tile.alpha = chosen ? 1 : 0.4
-            if chosen {
-                let tick = Art.circle(10, fill: UIColor(red: 0.2, green: 0.8, blue: 0.4, alpha: 1), stroke: .white, width: 2)
-                tick.position = CGPoint(x: 28, y: 38)
-                let t = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-                t.text = "✓"
-                t.fontSize = 12
-                t.verticalAlignmentMode = .center
-                tick.addChild(t)
-                tile.addChild(tick)
+            tile.setScale(0.88)
+            tile.position = CGPoint(x: W / 2 - 117 + CGFloat(col) * 78, y: 585 - CGFloat(row) * 86)
+            if Heroes.abilities[c.id] != nil {
+                let star = SKLabelNode(text: "⭐")
+                star.fontSize = 14
+                star.position = CGPoint(x: 27, y: 30)
+                tile.addChild(star)
             }
             let hit = SKShapeNode(rectOf: CGSize(width: 72, height: 90), cornerRadius: 10)
             hit.fillColor = UIColor(white: 1, alpha: 0.001)
             hit.strokeColor = .clear
-            hit.name = "deck:" + c.id
+            hit.name = "slot:\(i)"
             hit.zPosition = 5
             tile.addChild(hit)
+            if pendingCard != nil {
+                tile.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.05, duration: 0.1), SKAction.rotate(toAngle: -0.05, duration: 0.1)])))
+            }
             content.addChild(tile)
         }
-        // pagine
-        for (name, x, symbol) in [("btnPrev", W / 2 - 110, "‹"), ("btnNext", W / 2 + 110, "›")] {
-            let enabled = name == "btnPrev" ? page > 0 : page < pages - 1
-            let b = chunkyButton(symbol, name: name, color: enabled ? UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1) : UIColor(white: 0.45, alpha: 1),
-                                 size: CGSize(width: 54, height: 36), fontSize: 26)
-            b.position = CGPoint(x: x, y: 228)
-            b.alpha = enabled ? 1 : 0.5
-            content.addChild(b)
-        }
-        let pl = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        pl.text = "Pagina \(page + 1) di \(pages) · \(Cards.all.count) carte"
-        pl.fontSize = 13
-        pl.verticalAlignmentMode = .center
-        pl.position = CGPoint(x: W / 2, y: 228)
-        content.addChild(pl)
 
-        let info = SKLabelNode(fontNamed: "AvenirNext-Medium")
-        info.text = deckInfo.isEmpty ? "Tocca una carta per aggiungerla o toglierla. Il mazzo si salva da solo con 8 carte." : deckInfo
-        info.fontSize = 12
-        info.fontColor = UIColor(white: 1, alpha: 0.92)
-        info.numberOfLines = 0
-        info.preferredMaxLayoutWidth = 300
-        info.verticalAlignmentMode = .top
-        info.position = CGPoint(x: W / 2, y: 196)
-        content.addChild(info)
+        // intestazione collezione + ordinamento
+        let sep = SKShapeNode(rectOf: CGSize(width: 320, height: 2))
+        sep.fillColor = UIColor(white: 1, alpha: 0.25)
+        sep.strokeColor = .clear
+        sep.position = CGPoint(x: W / 2, y: 430)
+        content.addChild(sep)
+        let colTitle = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        colTitle.text = "COLLEZIONE · \(Cards.all.count - 8)"
+        colTitle.fontSize = 14
+        colTitle.horizontalAlignmentMode = .left
+        colTitle.verticalAlignmentMode = .center
+        colTitle.position = CGPoint(x: W / 2 - 158, y: 410)
+        content.addChild(colTitle)
+        let sortNames = ["Costo", "Rarità", "Nome"]
+        let sb = chunkyButton("Ordina: " + sortNames[sortMode], name: "btnSort", color: UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1),
+                              size: CGSize(width: 120, height: 28), fontSize: 12)
+        sb.position = CGPoint(x: W / 2 + 96, y: 410)
+        content.addChild(sb)
+
+        // collezione scorrevole
+        let crop = SKCropNode()
+        let mask = SKSpriteNode(color: .white, size: CGSize(width: 344, height: collectionTop - collectionBottom))
+        mask.anchorPoint = CGPoint(x: 0.5, y: 0)
+        mask.position = CGPoint(x: W / 2, y: collectionBottom)
+        crop.maskNode = mask
+        collectionNode.removeAllChildren()
+        collectionNode.removeFromParent()
+        crop.addChild(collectionNode)
+        content.addChild(crop)
+        scrollY = min(scrollY, maxScroll())
+        collectionNode.position = CGPoint(x: 0, y: scrollY)
+        for (i, c) in collectionCards().enumerated() {
+            let col = i % 5, row = i / 5
+            let tile = cardTile(c)
+            tile.setScale(0.8)
+            tile.position = CGPoint(x: W / 2 - 128 + CGFloat(col) * 64, y: collectionTop - 42 - CGFloat(row) * 82)
+            if pendingCard == c.id {
+                tile.alpha = 0.35
+            }
+            let hit = SKShapeNode(rectOf: CGSize(width: 72, height: 90), cornerRadius: 10)
+            hit.fillColor = UIColor(white: 1, alpha: 0.001)
+            hit.strokeColor = .clear
+            hit.name = "col:" + c.id
+            hit.zPosition = 5
+            tile.addChild(hit)
+            collectionNode.addChild(tile)
+        }
+
+        // modalità scambio: la carta scelta galleggia in basso
+        if let id = pendingCard, let c = Cards.byId(id) {
+            let hint = SKShapeNode(rectOf: CGSize(width: 344, height: 84), cornerRadius: 16)
+            hint.fillColor = UIColor(red: 0.95, green: 0.55, blue: 0.1, alpha: 0.97)
+            hint.strokeColor = .white
+            hint.lineWidth = 2
+            hint.position = CGPoint(x: W / 2, y: 125)
+            hint.zPosition = 20
+            hint.name = "btnCancelSwap"
+            content.addChild(hint)
+            let tile = cardTile(c)
+            tile.setScale(0.75)
+            tile.position = CGPoint(x: W / 2 - 128, y: 125)
+            tile.zPosition = 21
+            tile.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 4, duration: 0.4), SKAction.moveBy(x: 0, y: -4, duration: 0.4)])))
+            content.addChild(tile)
+            let t = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            t.text = "Tocca una carta del mazzo"
+            t.fontSize = 15
+            t.position = CGPoint(x: W / 2 + 30, y: 130)
+            t.zPosition = 21
+            content.addChild(t)
+            let t2 = SKLabelNode(fontNamed: "AvenirNext-Medium")
+            t2.text = "da sostituire con \(c.name) · tocca qui per annullare"
+            t2.fontSize = 10
+            t2.position = CGPoint(x: W / 2 + 30, y: 110)
+            t2.zPosition = 21
+            content.addChild(t2)
+        }
+    }
+
+    func showPopup(for id: String, at p: CGPoint, canUse: Bool) {
+        popup?.removeFromParent()
+        let o = SKNode()
+        o.zPosition = 40
+        o.position = CGPoint(x: min(max(p.x, 80), W - 80), y: p.y + 70)
+        let bg = SKShapeNode(rectOf: CGSize(width: canUse ? 150 : 84, height: 50), cornerRadius: 14)
+        bg.fillColor = UIColor(red: 0.03, green: 0.15, blue: 0.2, alpha: 0.97)
+        bg.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
+        bg.lineWidth = 2
+        o.addChild(bg)
+        if canUse {
+            let use = chunkyButton("USA", name: "btnUse", color: UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1), size: CGSize(width: 64, height: 32), fontSize: 14)
+            use.position = CGPoint(x: -36, y: 2)
+            o.addChild(use)
+        }
+        let info = chunkyButton("INFO", name: "btnInfo", color: UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1), size: CGSize(width: 64, height: 32), fontSize: 14)
+        info.position = CGPoint(x: canUse ? 36 : 0, y: 2)
+        o.addChild(info)
+        o.setScale(0.5)
+        o.run(SKAction.scale(to: 1, duration: 0.12))
+        o.userData = ["id": id]
+        addChild(o)
+        popup = o
+    }
+
+    var infoOverlay: SKNode?
+
+    func showInfo(_ id: String) {
+        guard let c = Cards.byId(id) else { return }
+        popup?.removeFromParent()
+        popup = nil
+        let o = SKNode()
+        o.zPosition = 60
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.55), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let panel = cardStatsPanel(Balance.adjusted(c))
+        panel.position = CGPoint(x: W / 2, y: H / 2 + 20)
+        o.addChild(panel)
+        let close = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        close.text = "Tocca per chiudere"
+        close.fontSize = 12
+        close.position = CGPoint(x: W / 2, y: H / 2 - 110)
+        o.addChild(close)
+        addChild(o)
+        infoOverlay = o
     }
 
     func buildMissions() {
@@ -784,45 +991,106 @@ final class MenuScene: SKScene {
 
     // MARK: Tocchi
 
+    func names(at p: CGPoint) -> [String] {
+        return nodes(at: p).compactMap { $0.name }
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let p = touches.first?.location(in: self) else { return }
-        var name: String?
-        for n in nodes(at: p) {
-            if let nm = n.name, nm.hasPrefix("btn") || nm.hasPrefix("nav") || nm.hasPrefix("deck:") { name = nm; break }
+        touchStart = p
+        dragging = false
+        scrollStart = scrollY
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let p = touches.first?.location(in: self), tab == .deck, infoOverlay == nil else { return }
+        if touchStart.y < collectionTop && touchStart.y > collectionBottom && (dragging || abs(p.y - touchStart.y) > 8) {
+            dragging = true
+            popup?.removeFromParent()
+            popup = nil
+            scrollY = min(max(0, scrollStart + (p.y - touchStart.y)), maxScroll())
+            collectionNode.position = CGPoint(x: 0, y: scrollY)
         }
-        // i pulsanti contengono figli con lo stesso nome: prendi quello più specifico
-        for n in nodes(at: p) {
-            if let nm = n.name, nm.hasPrefix("btnClaim") || nm.hasPrefix("btnSkin") { name = nm; break }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let p = touches.first?.location(in: self), !dragging else { return }
+        if let info = infoOverlay {
+            info.removeFromParent()
+            infoOverlay = nil
+            return
         }
-        guard let tapped = name else { return }
+        let all = names(at: p)
+        // il popup ha la precedenza
+        if let pop = popup, let id = pop.userData?["id"] as? String {
+            if all.contains("btnUse") {
+                pendingCard = id
+                popup?.removeFromParent()
+                popup = nil
+                show(.deck, animated: false)
+                return
+            }
+            if all.contains("btnInfo") {
+                showInfo(id)
+                return
+            }
+            pop.removeFromParent()
+            popup = nil
+        }
+        guard let tapped = all.first(where: { $0.hasPrefix("btn") || $0.hasPrefix("nav") || $0.hasPrefix("slot:") || $0.hasPrefix("col:") }) else {
+            return
+        }
         switch tapped {
-        case "navDeck": show(.deck)
-        case "navBattle": show(.battle)
-        case "navRules": show(.rules)
-        case "navMissions": show(.missions)
+        case "navDeck": pendingCard = nil; show(.deck)
+        case "navBattle": pendingCard = nil; show(.battle)
+        case "navRules": pendingCard = nil; show(.rules)
+        case "navMissions": pendingCard = nil; show(.missions)
         case "btnModeClassic":
             GameScene.doubleMode = false
             show(.battle, animated: false)
         case "btnModeDouble":
             GameScene.doubleMode = true
             show(.battle, animated: false)
-        case "btnPrev":
-            if page > 0 { page -= 1; show(.deck, animated: false) }
-        case "btnNext":
-            if (page + 1) * perPage < Cards.all.count { page += 1; show(.deck, animated: false) }
+        case "btnSort":
+            sortMode = (sortMode + 1) % 3
+            scrollY = 0
+            show(.deck, animated: false)
+        case "btnCancelSwap":
+            pendingCard = nil
+            show(.deck, animated: false)
         case "btnBattle":
-            if deckIds.count != 8 {
-                show(.deck)
-                deckInfo = "Completa il mazzo con 8 carte prima di giocare."
-                show(.deck, animated: false)
-                return
-            }
             pressAnimation(content.childNode(withName: "btnBattle"))
             let game = GameScene(size: size)
             game.scaleMode = scaleMode
             game.backgroundColor = backgroundColor
             view?.presentScene(game, transition: SKTransition.doorsOpenHorizontal(withDuration: 0.7))
         default:
+            if tapped.hasPrefix("btnDeckSlot"), let k = Int(tapped.dropFirst(11)) {
+                Profile.deckIndex = k
+                pendingCard = nil
+                scrollY = 0
+                show(.deck, animated: false)
+                return
+            }
+            if tapped.hasPrefix("slot:"), let k = Int(tapped.dropFirst(5)) {
+                if let id = pendingCard {
+                    var d = Profile.deck
+                    d[k] = id
+                    Profile.deck = d
+                    pendingCard = nil
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    show(.deck, animated: false)
+                } else {
+                    showPopup(for: Profile.deck[k], at: p, canUse: false)
+                }
+                return
+            }
+            if tapped.hasPrefix("col:") {
+                guard p.y < collectionTop && p.y > collectionBottom else { return }
+                let id = String(tapped.dropFirst(4))
+                showPopup(for: id, at: p, canUse: true)
+                return
+            }
             if tapped.hasPrefix("btnClaim"), let i = Int(tapped.dropFirst(8)) {
                 let got = Missions.claim(i)
                 if got > 0 {
@@ -847,20 +1115,6 @@ final class MenuScene: SKScene {
                 }
                 show(.missions, animated: false)
                 return
-            }
-            if tapped.hasPrefix("deck:") {
-                let id = String(tapped.dropFirst(5))
-                guard let c = Cards.byId(id) else { return }
-                if let i = deckIds.firstIndex(of: id) {
-                    deckIds.remove(at: i)
-                } else if deckIds.count < 8 {
-                    deckIds.append(id)
-                }
-                if deckIds.count == 8 { Profile.deck = deckIds }
-                let lc = Balance.adjusted(c)
-                let stat = lc.isSpell ? "Danni \(Int(lc.dmg))" : "Vita \(Int(lc.hp))\(lc.count > 1 ? "×\(lc.count)" : "") · Danni \(Int(lc.dmg)) · Velocità \(Int(lc.speed))"
-                deckInfo = "\(c.name) · \(c.cost) ghiaccioli · \(rarityNames[c.rarity])\n\(c.desc)\n\(stat)"
-                show(.deck, animated: false)
             }
         }
     }

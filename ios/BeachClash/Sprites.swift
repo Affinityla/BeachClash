@@ -1630,6 +1630,53 @@ enum Sprites {
         }
     }
 
+    /// Logo "BEACH CLASH" con contorno spesso e sfumatura vera
+    static func logo() -> SKTexture {
+        return make("logo", CGSize(width: 320, height: 150), shadowed: true) { g, s in
+            // sole dietro la scritta
+            if let gr = gradient([UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 0.9), UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 0)], [0, 1]) {
+                g.drawRadialGradient(gr, startCenter: CGPoint(x: 160, y: 72), startRadius: 0, endCenter: CGPoint(x: 160, y: 72), endRadius: 95, options: [])
+            }
+            func word(_ text: String, size: CGFloat, centerY: CGFloat, top: UIColor, bottom: UIColor) {
+                let font = UIFont(name: "AvenirNext-Heavy", size: size) ?? UIFont.boldSystemFont(ofSize: size)
+                let base = NSAttributedString(string: text, attributes: [.font: font])
+                let ts = base.size()
+                let origin = CGPoint(x: (s.width - ts.width) / 2, y: centerY - ts.height / 2)
+                // ombra e contorno
+                let stroke = NSAttributedString(string: text, attributes: [.font: font, .strokeColor: ink, .strokeWidth: 22, .foregroundColor: ink])
+                stroke.draw(at: CGPoint(x: origin.x, y: origin.y + 4))
+                stroke.draw(at: origin)
+                // riempimento sfumato a bande
+                let bands = 24
+                for b in 0..<bands {
+                    let t = CGFloat(b) / CGFloat(bands - 1)
+                    g.saveGState()
+                    g.clip(to: CGRect(x: 0, y: origin.y + ts.height * CGFloat(b) / CGFloat(bands), width: s.width, height: ts.height / CGFloat(bands) + 0.6))
+                    let col = top.mixed(with: bottom, t)
+                    NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: col]).draw(at: origin)
+                    g.restoreGState()
+                }
+                // riflesso
+                g.saveGState()
+                g.clip(to: CGRect(x: 0, y: origin.y + ts.height * 0.28, width: s.width, height: ts.height * 0.12))
+                NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor(white: 1, alpha: 0.45)]).draw(at: origin)
+                g.restoreGState()
+            }
+            word("BEACH", size: 50, centerY: 46, top: UIColor(red: 1, green: 0.97, blue: 0.6, alpha: 1), bottom: UIColor(red: 1, green: 0.66, blue: 0.1, alpha: 1))
+            word("CLASH", size: 58, centerY: 102, top: UIColor(red: 1, green: 0.62, blue: 0.5, alpha: 1), bottom: UIColor(red: 0.85, green: 0.18, blue: 0.2, alpha: 1))
+            // ombrellino sul logo
+            let uc = CGPoint(x: 268, y: 30)
+            for k in 0..<6 {
+                let p = CGMutablePath()
+                p.move(to: uc)
+                p.addArc(center: uc, radius: 20, startAngle: .pi + CGFloat(k) * .pi / 6, endAngle: .pi + CGFloat(k + 1) * .pi / 6, clockwise: false)
+                p.closeSubpath()
+                fill(g, p, k % 2 == 0 ? UIColor(red: 0.15, green: 0.65, blue: 0.9, alpha: 1) : .white, outline: 1.2)
+            }
+            line(g, [uc, CGPoint(x: uc.x - 4, y: uc.y + 26)], ink, 2)
+        }
+    }
+
     static func popsicle() -> SKTexture {
         return make("popsicle", CGSize(width: 22, height: 32)) { g, s in
             fill(g, roundRect(CGRect(x: 9, y: 21, width: 4, height: 10), 2), UIColor(red: 0.85, green: 0.68, blue: 0.45, alpha: 1), outline: 1)

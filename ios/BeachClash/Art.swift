@@ -37,6 +37,7 @@ enum Art {
     // MARK: Arena disegnata una volta sola come texture
 
     static func arenaTexture() -> SKTexture {
+        if let t = Sprites.cache["arena"] { return t }
         let size = CGSize(width: W, height: H - arenaBottom)
         let fmt = UIGraphicsImageRendererFormat()
         fmt.scale = 3
@@ -216,7 +217,9 @@ enum Art {
                                      endCenter: CGPoint(x: size.width / 2, y: size.height / 2), endRadius: size.height * 0.62, options: [.drawsAfterEndLocation])
             }
         }
-        return SKTexture(image: img)
+        let tex = SKTexture(image: img)
+        Sprites.cache["arena"] = tex
+        return tex
     }
 
     // MARK: Torri
