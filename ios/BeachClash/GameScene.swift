@@ -12,6 +12,11 @@ final class GameScene: SKScene {
     var entities: [Entity] = []
     var projectiles: [Projectile] = []
     var pendingActions: [(CGFloat, () -> Void)] = []
+    var lightTint: SKSpriteNode?
+    var slowMoT: CGFloat = 0
+    var elixirTip: SKNode?
+    var elixirGlow: SKShapeNode?
+    var cardReady: [Bool] = []
     var elixir: [CGFloat] = [5, 5]
     var crowns: [Int] = [0, 0]
     var timeLeft: CGFloat = 180
@@ -79,7 +84,9 @@ final class GameScene: SKScene {
         stage.addChild(fx)
         addChild(ui)
         buildArena()
+        buildAmbience()
         buildUI()
+        buildElixirExtras()
         startGame()
     }
 
@@ -475,6 +482,7 @@ final class GameScene: SKScene {
     func showOverlay(title: String, subtitle: String, body: String, buttons: [(String, String, UIColor)]) {
         let o = basePanel(height: 520)
         let umb = Art.umbrellaIcon(radius: 30, color: teamColors[1])
+        umb.name = "ovUmb"
         umb.position = CGPoint(x: W / 2, y: H / 2 + 210)
         umb.run(SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: 12)))
         o.addChild(umb)
@@ -512,6 +520,10 @@ final class GameScene: SKScene {
         world.removeAllChildren()
         fx.removeAllChildren()
         entities = []
+        slowMoT = 0
+        stage.speed = 1
+        lightTint?.alpha = 0.07
+        cardReady = []
         projectiles.forEach { $0.shadow?.removeFromParent() }
         projectiles = []
         pendingActions = []
@@ -694,6 +706,7 @@ final class GameScene: SKScene {
                 }])
             land.timingMode = .easeIn
             art.run(land)
+            if let sh = art.childNode(withName: "shadow") { e.shadowBaseY = sh.position.y }
             if let sp = Art.sprite(of: art) {
                 sp.xScale = e.facing
                 sp.run(SKAction.sequence([
@@ -1108,6 +1121,8 @@ final class GameScene: SKScene {
         lastTime = currentTime
         dt = min(max(dt, 0), 1.0 / 20.0)
         guard phase == .playing else { return }
+        dt = slowMoDt(dt)
+        updateLighting(dt: dt)
         if countdown > 0 {
             countdown -= dt
             updateUI()
@@ -1731,9 +1746,9 @@ final class GameScene: SKScene {
                                           SKAction.moveBy(x: 1.5, y: 0, duration: 0.03)]), withKey: "shake")
         }
         if amount >= 25 {
-            floatText("\(Int(amount))", at: CGPoint(x: t.pos.x + CGFloat.random(in: -6...6), y: t.pos.y + t.radius + 4),
-                      color: t.team == 0 ? UIColor(red: 1, green: 0.85, blue: 0.85, alpha: 1) : .white)
+            damageText(amount, at: CGPoint(x: t.pos.x + CGFloat.random(in: -6...6), y: t.pos.y + t.radius + 6), onMine: t.team == 0)
         }
+        if t.isTower && t.crackLevel >= 1 && CGFloat.random(in: 0...1) < 0.35 { chips(from: t, count: 2) }
     }
 
     func updateProjectiles(dt: CGFloat) {
@@ -2139,6 +2154,7 @@ final class GameScene: SKScene {
                     off = CGPoint(x: e.lungeDir.x * prof, y: e.lungeDir.y * prof)
                 }
                 e.node.position = CGPoint(x: e.pos.x + off.x, y: e.pos.y + off.y)
+                if e.isTower { updateTowerDamage(e) } else { groundShadow(e); updateTrail(e) }
                 e.node.zPosition = e.flying ? 50 : 10 + (H - e.pos.y) * 0.01
                 let ratio = max(0, e.hp / e.maxHp)
                 e.hpFill.size = CGSize(width: e.barWidth * ratio, height: 4)
@@ -2214,6 +2230,8 @@ final class GameScene: SKScene {
     func towerDestroyed(_ t: Entity) {
         let winner = 1 - t.team
         Sfx.play("boom", on: self, minGap: 0.2)
+        collapseFX(t)
+        if t.isKing || overtime { startSlowMo(0.9) }
         shake(t.isKing ? 9 : 6)
         let wreck = Art.brokenUmbrella(radius: t.radius)
         wreck.position = t.pos
@@ -2407,8 +2425,9 @@ final class GameScene: SKScene {
             }
         }
         for (i, slot) in cardSlots.enumerated() where i < hands[0].count {
-            slot.alpha = elixir[0] >= CGFloat(hands[0][i].cost) ? 1.0 : 0.45
+            slot.alpha = elixir[0] >= CGFloat(hands[0][i].cost) ? 1.0 : 0.8
         }
+        updateElixirExtras()
     }
 
     func flash(_ text: String) {
@@ -2992,6 +3011,7 @@ final class GameScene: SKScene {
                     body: (aehtraOn ? "✦ Aehtra sta analizzando la partita…\n\nIntanto il coach dice:\n" : "Il coach dice:\n") + tips + balanceText + prizeText,
                     buttons: [("RIVINCITA", "btnPlay", UIColor(red: 1, green: 0.36, blue: 0.31, alpha: 1)),
                               ("MENU", "btnMenu", UIColor(red: 0.10, green: 0.62, blue: 0.80, alpha: 1))])
+        endFlourish(won: winnerTeam.map { $0 == 0 }, myCrowns: crowns[0])
         if aehtraOn {
             let dati: [String: Any] = [
                 "risultato": title, "corone_tu": crowns[0], "corone_avversario": crowns[1],

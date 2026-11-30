@@ -292,6 +292,10 @@ final class Entity {
     var lungeT: CGFloat = 0
     var pushV = CGPoint.zero
     var pushT: CGFloat = 0
+    var crackLevel = 0
+    var lastStep = CGPoint.zero
+    var stepSide: CGFloat = 1
+    var shadowBaseY: CGFloat = 0
     var lungeDir = CGPoint.zero
     var abilityUsed = false
     var frenzy: CGFloat = 0

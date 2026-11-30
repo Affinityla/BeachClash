@@ -566,13 +566,20 @@ enum Art {
         let n = SKNode()
         let r = d.radius
         if withBase && !d.isSpell {
-            if !d.flying {
-                let sh = SKShapeNode(ellipseOf: CGSize(width: r * 2.3, height: r * 1.2))
-                sh.fillColor = UIColor(white: 0, alpha: 0.22)
-                sh.strokeColor = .clear
-                sh.position = CGPoint(x: 2, y: -r * 0.75)
-                n.addChild(sh)
-            }
+            // ombra morbida a terra (alone chiaro + nucleo più scuro); per chi vola è più in basso e più tenue
+            let sh = SKNode()
+            sh.name = "shadow"
+            let soft = SKShapeNode(ellipseOf: CGSize(width: r * 2.6, height: r * 1.25))
+            soft.fillColor = UIColor(white: 0, alpha: d.flying ? 0.08 : 0.12)
+            soft.strokeColor = .clear
+            sh.addChild(soft)
+            let core = SKShapeNode(ellipseOf: CGSize(width: r * 1.8, height: r * 0.8))
+            core.fillColor = UIColor(white: 0, alpha: d.flying ? 0.1 : 0.2)
+            core.strokeColor = .clear
+            sh.addChild(core)
+            sh.position = CGPoint(x: 2, y: d.flying ? -r * 2.4 : -r * 0.75)
+            sh.zPosition = -2
+            n.addChild(sh)
             let ring = SKShapeNode(ellipseOf: CGSize(width: r * 2.2, height: r * 1.1))
             ring.fillColor = teamColors[team].withAlphaComponent(0.25)
             ring.strokeColor = teamColors[team]
