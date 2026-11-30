@@ -290,6 +290,8 @@ final class Entity {
     var baseTexture: SKTexture?
     var firstHit = true
     var lungeT: CGFloat = 0
+    var pushV = CGPoint.zero
+    var pushT: CGFloat = 0
     var lungeDir = CGPoint.zero
     var abilityUsed = false
     var frenzy: CGFloat = 0

@@ -795,18 +795,35 @@ final class GameScene: SKScene {
 
     func castSpell(_ c: CardDef, team: Int, at p: CGPoint) {
         Sfx.play("splash", on: self)
+        if ["anguria", "secchiata", "fuochi"].contains(c.behavior) { castMarker(at: p, radius: spellRadius(c.behavior), team: team) }
         if ["fuochi", "maremoto", "temporale"].contains(c.behavior) { shake(4) }
         switch c.behavior {
         case "pallone": castBall(c, team: team, at: p)
         case "temporale": castStorm(c, team: team, at: p)
         case "crema": castHeal(c, team: team, at: p)
-        case "secchiata": castFreeze(c, team: team, at: p, radius: 45, stun: 0.7, color: UIColor(red: 0.4, green: 0.7, blue: 1, alpha: 0.5))
+        case "secchiata":
+            // il secchio compare sopra il punto, si rovescia e l'acqua cade giù
+            bucketFX(at: p)
+            later(0.32) { [weak self] in
+                self?.castFreeze(c, team: team, at: p, radius: 45, stun: 0.7, color: UIColor(red: 0.4, green: 0.7, blue: 1, alpha: 0.5))
+                self?.puddle(at: CGPoint(x: p.x, y: p.y + 6), size: 2.2)
+            }
         case "granita": castFreeze(c, team: team, at: p, radius: 62, stun: 2.5, color: UIColor(red: 0.75, green: 0.92, blue: 1, alpha: 0.55))
         case "fuochi": castRocket(c, team: team, at: p)
         case "retata":
             if let crab = Cards.live(c.spawnId.isEmpty ? "granchi" : c.spawnId) { spawn(crab, team: team, at: p, deployDelay: 0.5) }
         case "tromba": castVortex(c, team: team, at: p)
-        case "anguria": castWave(c, team: team, at: p, width: 60, height: 44, push: 28)
+        case "anguria":
+            // l'anguria parte dalla torre del Re e cade ad arco sul punto scelto
+            let flight = lobFromKing(kind: "melon", size: 30, team: team, to: p)
+            later(flight) { [weak self] in
+                guard let self = self else { return }
+                self.impactFX(kind: "melon", at: p)
+                self.impactFX(kind: "melon", at: CGPoint(x: p.x + 8, y: p.y - 4))
+                self.dustRing(at: p, radius: 26)
+                self.castWave(c, team: team, at: p, width: 60, height: 44, push: 28, crest: false)
+                self.shake(2)
+            }
         case "maremoto": castWave(c, team: team, at: p, width: W, height: 80, push: 60)
         case "cocktail": castBuff(c, team: team, at: p)
         default: castWave(c, team: team, at: p)
@@ -826,7 +843,8 @@ final class GameScene: SKScene {
         }
     }
 
-    func castWave(_ c: CardDef, team: Int, at p: CGPoint, width: CGFloat = 140, height: CGFloat = 100, push: CGFloat = 40) {
+    func castWave(_ c: CardDef, team: Int, at p: CGPoint, width: CGFloat = 140, height: CGFloat = 100, push: CGFloat = 40, crest: Bool = true) {
+        if crest { waveCrestFX(at: p, width: width, height: height, up: team == 0) }
         let wave = SKShapeNode(ellipseOf: CGSize(width: width, height: height))
         wave.fillColor = UIColor(red: 0.2, green: 0.6, blue: 0.95, alpha: 0.45)
         wave.strokeColor = .white
@@ -843,13 +861,11 @@ final class GameScene: SKScene {
             if abs(e.pos.x - p.x) < width / 2 && abs(e.pos.y - p.y) < height / 2 {
                 applyDamage(e, e.isTower ? c.dmg * 0.4 : c.dmg, source: c.id)
                 if !e.isStructure {
+                    // spinta morbida: il nemico scivola indietro invece di teletrasportarsi
                     let dy: CGFloat = e.team == 0 ? -push : push
-                    var np = CGPoint(x: e.pos.x, y: min(max(e.pos.y + dy, arenaBottom + 10), H - 10))
-                    if !e.ignoresWater && illegalRiver(np) {
-                        np.y = riverY + (dy > 0 ? 18 : -18)
-                    }
-                    e.pos = np
-                    e.stun = max(e.stun, 0.3)
+                    e.pushV = CGPoint(x: 0, y: dy / 0.28)
+                    e.pushT = 0.28
+                    e.stun = max(e.stun, 0.35)
                 }
             }
         }
@@ -859,23 +875,39 @@ final class GameScene: SKScene {
         let targets = entities.filter { $0.team != team && !$0.dead && dist($0.pos, p) < 120 }
             .sorted { dist($0.pos, p) < dist($1.pos, p) }
             .prefix(3)
+        // il pallone rimbalza da un nemico all'altro: contenitore a terra (con l'ombra) e palla che salta
+        let holder = SKNode()
+        holder.position = CGPoint(x: p.x, y: p.y - 40)
+        holder.zPosition = 72
+        let sh = SKShapeNode(ellipseOf: CGSize(width: 16, height: 6))
+        sh.fillColor = UIColor(white: 0, alpha: 0.3)
+        sh.strokeColor = .clear
+        holder.addChild(sh)
         let ball = Art.unit(c, team: team)
-        ball.position = CGPoint(x: p.x, y: p.y - 40)
-        ball.zPosition = 72
-        fx.addChild(ball)
-        var actions: [SKAction] = [SKAction.move(to: p, duration: 0.15)]
+        holder.addChild(ball)
+        fx.addChild(holder)
+        ball.run(SKAction.repeatForever(SKAction.rotate(byAngle: 8, duration: 0.6)))
+        func hop(_ h: CGFloat, _ t: Double) -> SKAction {
+            let up = SKAction.moveBy(x: 0, y: h, duration: t / 2); up.timingMode = .easeOut
+            let dn = SKAction.moveBy(x: 0, y: -h, duration: t / 2); dn.timingMode = .easeIn
+            return SKAction.sequence([up, dn])
+        }
+        var actions: [SKAction] = [SKAction.group([SKAction.move(to: p, duration: 0.2), SKAction.run { ball.run(hop(26, 0.2)) }])]
         for t in targets {
-            actions.append(SKAction.move(to: t.pos, duration: 0.18))
-            actions.append(SKAction.run { [weak self] in
+            let land = SKAction.run { [weak self] in
                 guard let self = self else { return }
                 self.applyDamage(t, t.isTower ? c.dmg * 0.4 : c.dmg, source: c.id)
-                self.puff(at: t.pos, count: 4)
-            })
+                self.squash(t, amount: 0.25)
+                self.starBurst(at: CGPoint(x: t.pos.x, y: t.pos.y + 6), color: .white, n: 5, size: 1)
+                Sfx.play("pop", on: self, minGap: 0.05)
+                self.puff(at: t.pos, count: 3)
+            }
+            actions.append(SKAction.group([SKAction.move(to: t.pos, duration: 0.24), SKAction.run { ball.run(hop(22, 0.24)) }]))
+            actions.append(land)
         }
         actions.append(SKAction.group([SKAction.fadeOut(withDuration: 0.25), SKAction.scale(to: 0.3, duration: 0.25)]))
         actions.append(SKAction.removeFromParent())
-        ball.run(SKAction.group([SKAction.sequence(actions),
-                                 SKAction.repeatForever(SKAction.rotate(byAngle: 8, duration: 0.6))]))
+        holder.run(SKAction.sequence(actions))
     }
 
     func castFreeze(_ c: CardDef, team: Int, at p: CGPoint, radius: CGFloat, stun: CGFloat, color: UIColor) {
@@ -1144,6 +1176,12 @@ final class GameScene: SKScene {
         if let d = e.def, d.isBuilding {
             e.hp -= e.maxHp / d.life * dt
             if e.hp <= 0 { return }
+        }
+        if e.pushT > 0 {
+            e.pushT -= dt
+            var np = CGPoint(x: e.pos.x + e.pushV.x * dt, y: min(max(e.pos.y + e.pushV.y * dt, arenaBottom + 10), H - 10))
+            if !e.ignoresWater && illegalRiver(np) { np.y = e.pos.y; e.pushT = 0 }
+            e.pos = np
         }
         if e.stun > 0 {
             e.stun -= dt
@@ -1493,6 +1531,7 @@ final class GameScene: SKScene {
             case "harpoon", "hook": p.faceDir = true; p.speed = 420
             case "ball": p.arc = 10; p.speed = 430
             case "note", "bubble": p.wobble = true; p.speed = 220
+            case "gust": p.wobble = true; p.spin = -10; p.speed = 300
             case "wrench": p.spin = 12; p.arc = 20; p.speed = 300
             default: p.speed = a.isTower ? 380 : 340
             }
@@ -1805,6 +1844,7 @@ final class GameScene: SKScene {
             bits = [UIColor(white: 0.8, alpha: 0.9), UIColor(white: 0.55, alpha: 0.9)]; n = 8; sp = 34; r = 2.5...4.5
         case "note": bits = [UIColor(red: 1, green: 0.44, blue: 0.63, alpha: 1), UIColor(red: 0.5, green: 0.82, blue: 0.96, alpha: 1)]; n = 5
         case "flash", "light": bits = [.white, UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1)]; n = 8
+        case "gust": bits = [UIColor(white: 1, alpha: 0.9), UIColor(red: 0.8, green: 0.93, blue: 1, alpha: 0.9)]; n = 6; sp = 30
         default: spark(at: p, color: UIColor(white: 1, alpha: 0.95)); return
         }
         for i in 0..<n {
@@ -1878,6 +1918,127 @@ final class GameScene: SKScene {
             fx.addChild(fl)
             fl.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 2, duration: 0.12), SKAction.fadeOut(withDuration: 0.15)]), SKAction.removeFromParent()]))
         }
+    }
+
+    /// Cerchio a terra che segna dove arriverà l'incantesimo
+    func castMarker(at p: CGPoint, radius: CGFloat, team: Int) {
+        let col = team == 0 ? UIColor(red: 0.4, green: 0.8, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.45, blue: 0.5, alpha: 1)
+        let m = SKShapeNode(ellipseOf: CGSize(width: radius * 2, height: radius * 1.4))
+        m.fillColor = col.withAlphaComponent(0.12)
+        m.strokeColor = col.withAlphaComponent(0.85)
+        m.lineWidth = 2
+        m.position = p
+        m.zPosition = 7
+        m.setScale(1.3)
+        m.alpha = 0
+        fx.addChild(m)
+        m.run(SKAction.sequence([SKAction.group([SKAction.fadeIn(withDuration: 0.08), SKAction.scale(to: 1, duration: 0.25)]),
+                                 SKAction.wait(forDuration: 0.35), SKAction.fadeOut(withDuration: 0.25), SKAction.removeFromParent()]))
+    }
+
+    /// Lancio ad arco dalla torre del Re (anguria): ritorna la durata del volo
+    @discardableResult
+    func lobFromKing(kind: String, size: CGFloat, team: Int, to p: CGPoint) -> CGFloat {
+        let from = CGPoint(x: W / 2, y: team == 0 ? 186 : 664)
+        let d = dist(from, p)
+        let t = Double(min(0.75, max(0.4, d / 520)))
+        let holder = SKNode()
+        holder.position = from
+        holder.zPosition = 88
+        let sh = SKShapeNode(ellipseOf: CGSize(width: size * 0.9, height: size * 0.32))
+        sh.fillColor = UIColor(white: 0, alpha: 0.28)
+        sh.strokeColor = .clear
+        holder.addChild(sh)
+        let body = Art.projectileNode(kind: kind, team: team)
+        if let sp = body as? SKSpriteNode { sp.size = CGSize(width: size, height: size) } else { body.setScale(size / 18) }
+        holder.addChild(body)
+        fx.addChild(holder)
+        let h = min(120, 40 + d * 0.25)
+        let up = SKAction.moveBy(x: 0, y: h, duration: t / 2); up.timingMode = .easeOut
+        let dn = SKAction.moveBy(x: 0, y: -h, duration: t / 2); dn.timingMode = .easeIn
+        body.run(SKAction.group([SKAction.sequence([up, dn]), SKAction.rotate(byAngle: -6, duration: t),
+                                 SKAction.sequence([SKAction.scale(by: 1.5, duration: t / 2), SKAction.scale(by: 1 / 1.5, duration: t / 2)])]))
+        sh.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 0.5, duration: t / 2), SKAction.fadeAlpha(to: 0.5, duration: t / 2)]),
+                                  SKAction.group([SKAction.scale(to: 1, duration: t / 2), SKAction.fadeAlpha(to: 1, duration: t / 2)])]))
+        holder.run(SKAction.sequence([SKAction.move(to: p, duration: t), SKAction.removeFromParent()]))
+        return CGFloat(t)
+    }
+
+    /// Secchio che si rovescia sopra il punto
+    func bucketFX(at p: CGPoint) {
+        let b = SKNode()
+        b.position = CGPoint(x: p.x - 10, y: p.y + 58)
+        b.zPosition = 90
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: -11, y: 10)); body.addLine(to: CGPoint(x: 11, y: 10)); body.addLine(to: CGPoint(x: 8, y: -10)); body.addLine(to: CGPoint(x: -8, y: -10)); body.closeSubpath()
+        let bs = SKShapeNode(path: body)
+        bs.fillColor = UIColor(red: 0.2, green: 0.55, blue: 0.95, alpha: 1)
+        bs.strokeColor = UIColor(red: 0.1, green: 0.2, blue: 0.4, alpha: 1)
+        bs.lineWidth = 1.5
+        b.addChild(bs)
+        let rim = SKShapeNode(rectOf: CGSize(width: 24, height: 3), cornerRadius: 1.5)
+        rim.fillColor = UIColor(red: 0.85, green: 0.95, blue: 1, alpha: 1)
+        rim.strokeColor = .clear
+        rim.position = CGPoint(x: 0, y: 10)
+        b.addChild(rim)
+        let handle = CGMutablePath()
+        handle.addArc(center: CGPoint(x: 0, y: 10), radius: 12, startAngle: 0.2, endAngle: .pi - 0.2, clockwise: false)
+        let hs = SKShapeNode(path: handle)
+        hs.strokeColor = UIColor(white: 0.85, alpha: 1)
+        hs.lineWidth = 1.2
+        b.addChild(hs)
+        b.alpha = 0
+        b.setScale(0.6)
+        fx.addChild(b)
+        b.run(SKAction.sequence([SKAction.group([SKAction.fadeIn(withDuration: 0.08), SKAction.scale(to: 1, duration: 0.1)]),
+                                 SKAction.rotate(toAngle: -2.3, duration: 0.18),
+                                 SKAction.wait(forDuration: 0.25), SKAction.fadeOut(withDuration: 0.2), SKAction.removeFromParent()]))
+        // cascata d'acqua
+        for k in 0..<14 {
+            let dr = Art.circle(CGFloat.random(in: 2...4), fill: UIColor(red: 0.5, green: 0.85, blue: 1, alpha: 0.9))
+            dr.position = CGPoint(x: p.x + 6 + CGFloat.random(in: -6...6), y: p.y + 56)
+            dr.zPosition = 89
+            dr.alpha = 0
+            fx.addChild(dr)
+            let fall = SKAction.moveBy(x: CGFloat.random(in: -8...8), y: -54, duration: 0.16)
+            fall.timingMode = .easeIn
+            dr.run(SKAction.sequence([SKAction.wait(forDuration: 0.17 + Double(k) * 0.012), SKAction.fadeIn(withDuration: 0), fall, SKAction.removeFromParent()]))
+        }
+    }
+
+    /// Cresta d'onda con la schiuma che attraversa l'area
+    func waveCrestFX(at p: CGPoint, width: CGFloat, height: CGFloat, up: Bool) {
+        let dir: CGFloat = up ? 1 : -1
+        let w = min(width, W)
+        let crest = SKNode()
+        crest.position = CGPoint(x: p.x, y: p.y - dir * height / 2)
+        crest.zPosition = 71
+        let body = CGMutablePath()
+        let n = max(4, Int(w / 22))
+        body.move(to: CGPoint(x: -w / 2, y: -dir * 16))
+        body.addLine(to: CGPoint(x: -w / 2, y: 0))
+        for i in 0..<n {
+            let x0 = -w / 2 + CGFloat(i) * w / CGFloat(n)
+            let x1 = x0 + w / CGFloat(n)
+            body.addQuadCurve(to: CGPoint(x: x1, y: 0), control: CGPoint(x: (x0 + x1) / 2 + dir * 4, y: dir * 10))
+        }
+        body.addLine(to: CGPoint(x: w / 2, y: -dir * 16))
+        body.closeSubpath()
+        let bs = SKShapeNode(path: body)
+        bs.fillColor = UIColor(red: 0.2, green: 0.6, blue: 0.95, alpha: 0.75)
+        bs.strokeColor = .white
+        bs.lineWidth = 3
+        crest.addChild(bs)
+        for _ in 0..<Int(w / 12) {
+            let f = Art.circle(CGFloat.random(in: 1.5...3), fill: .white)
+            f.position = CGPoint(x: CGFloat.random(in: -w / 2...w / 2), y: dir * CGFloat.random(in: 2...9))
+            crest.addChild(f)
+        }
+        crest.alpha = 0
+        fx.addChild(crest)
+        let go = SKAction.moveBy(x: 0, y: dir * height, duration: 0.38)
+        go.timingMode = .easeOut
+        crest.run(SKAction.sequence([SKAction.fadeIn(withDuration: 0.06), go, SKAction.fadeOut(withDuration: 0.2), SKAction.removeFromParent()]))
     }
 
     /// Pozzanghera che si allarga e svanisce sotto chi è stato bagnato

@@ -342,6 +342,7 @@ enum Art {
             case "giocoliere": return "juggle"
             case "castello", "fortezza_sabbia", "torre_ombrellone": return "sand"
             case "nonna": return "slipper"
+            case "aquilone": return "gust"
             default: return nil
             }
         }
@@ -365,7 +366,7 @@ enum Art {
     /// Disegno del proiettile: l'immagine dal server se c'è, altrimenti una forma semplice dello stesso colore
     static func projectileNode(kind: String, team: Int) -> SKNode {
         let sizes: [String: CGFloat] = ["coconut": 15, "scoop": 16, "melon": 18, "buoy": 16, "note": 15, "bubble": 13, "harpoon": 24, "hook": 16,
-                                        "cannon": 13, "volley": 15, "soccer": 15, "ball": 10, "juggle": 15, "sand": 13, "drop": 12, "wrench": 16, "slipper": 18]
+                                        "cannon": 13, "volley": 15, "soccer": 15, "ball": 10, "juggle": 15, "sand": 13, "drop": 12, "wrench": 16, "slipper": 18, "gust": 18]
         let s = sizes[kind] ?? 12
         if let tex = Sprites.external("proj_" + kind) {
             let sp = SKSpriteNode(texture: tex)
@@ -530,6 +531,13 @@ enum Art {
             let col = team == 0 ? UIColor(red: 0.25, green: 0.6, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.4, blue: 0.7, alpha: 1)
             _ = shape(CGPath(roundedRect: CGRect(x: -r * 0.45, y: -r * 0.9, width: r * 0.9, height: r * 1.8), cornerWidth: r * 0.42, cornerHeight: r * 0.5, transform: nil), fill: col)
             line([CGPoint(x: -r * 0.42, y: -r * 0.1), CGPoint(x: 0, y: r * 0.45), CGPoint(x: r * 0.42, y: -r * 0.1)], color: .white, width: 2)
+        case "gust":
+            // folata di vento: tre riccioli bianchi
+            for (k, rr) in [(0, 0.75), (1, 0.5), (2, 0.28)] as [(Int, CGFloat)] {
+                let p = CGMutablePath()
+                p.addArc(center: .zero, radius: r * rr, startAngle: CGFloat(k) * 2.1, endAngle: CGFloat(k) * 2.1 + 4.2, clockwise: false)
+                _ = shape(p, fill: .clear, stroke: UIColor(white: 1, alpha: 0.95 - CGFloat(k) * 0.15), width: 1.8)
+            }
         default:
             return nil
         }
