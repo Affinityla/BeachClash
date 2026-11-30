@@ -376,7 +376,164 @@ enum Art {
                                        "melon": UIColor(red: 1, green: 0.31, blue: 0.37, alpha: 1), "buoy": UIColor(red: 1, green: 0.48, blue: 0.1, alpha: 1),
                                        "cannon": UIColor(white: 0.15, alpha: 1), "sand": UIColor(red: 0.91, green: 0.76, blue: 0.48, alpha: 1),
                                        "drop": UIColor(red: 0.37, green: 0.78, blue: 0.96, alpha: 1), "bubble": UIColor(red: 0.75, green: 0.94, blue: 1, alpha: 0.7)]
+        if let v = vectorProjectile(kind: kind, size: s, team: team) { return v }
         return circle(s * 0.3, fill: cols[kind] ?? teamColors[team], stroke: UIColor(red: 0.23, green: 0.14, blue: 0.09, alpha: 1), width: 1.2)
+    }
+
+    /// Proiettili disegnati a mano nel codice: riconoscibili anche senza le immagini del server.
+    /// Quelli che puntano (arpione, amo) sono disegnati lungo l'asse x, verso destra.
+    static func vectorProjectile(kind: String, size s: CGFloat, team: Int) -> SKNode? {
+        let root = SKNode()
+        let ink = UIColor(red: 0.2, green: 0.12, blue: 0.08, alpha: 1)
+        let r = s * 0.5
+        func shape(_ p: CGPath, fill: UIColor, stroke: UIColor = ink, width: CGFloat = 1.1) -> SKShapeNode {
+            let n = SKShapeNode(path: p)
+            n.fillColor = fill
+            n.strokeColor = stroke
+            n.lineWidth = width
+            n.lineJoin = .round
+            n.lineCap = .round
+            root.addChild(n)
+            return n
+        }
+        func disc(_ rr: CGFloat, _ c: CGPoint = .zero, fill: UIColor, stroke: UIColor = ink, width: CGFloat = 1.1) -> SKShapeNode {
+            return shape(CGPath(ellipseIn: CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2), transform: nil), fill: fill, stroke: stroke, width: width)
+        }
+        func shine(_ rr: CGFloat, _ c: CGPoint) { _ = disc(rr, c, fill: UIColor(white: 1, alpha: 0.75), stroke: .clear, width: 0) }
+        func line(_ pts: [CGPoint], color: UIColor, width: CGFloat) {
+            let p = CGMutablePath()
+            p.addLines(between: pts)
+            _ = shape(p, fill: .clear, stroke: color, width: width)
+        }
+        switch kind {
+        case "coconut":
+            _ = disc(r * 0.8, fill: UIColor(red: 0.5, green: 0.3, blue: 0.14, alpha: 1))
+            for a in [0.6, 1.6, 2.6] as [CGFloat] { _ = disc(r * 0.12, CGPoint(x: cos(a) * r * 0.3, y: sin(a) * r * 0.3), fill: ink, stroke: .clear, width: 0) }
+            line([CGPoint(x: -r * 0.5, y: -r * 0.3), CGPoint(x: -r * 0.2, y: -r * 0.55)], color: UIColor(red: 0.7, green: 0.5, blue: 0.3, alpha: 1), width: 1)
+        case "scoop":
+            let c = [UIColor(red: 1, green: 0.62, blue: 0.76, alpha: 1), UIColor(red: 0.56, green: 0.88, blue: 0.78, alpha: 1), UIColor(red: 1, green: 0.95, blue: 0.75, alpha: 1)]
+            let col = c[Int.random(in: 0..<3)]
+            let p = CGMutablePath()
+            p.addArc(center: .zero, radius: r * 0.75, startAngle: -0.25, endAngle: .pi + 0.25, clockwise: false)
+            for i in 0...4 { p.addLine(to: CGPoint(x: -r * 0.72 + CGFloat(i) * r * 0.36, y: -r * (i % 2 == 0 ? 0.25 : 0.5))) }
+            p.closeSubpath()
+            _ = shape(p, fill: col)
+            for (x, y, cc) in [(-0.3, 0.3, UIColor.red), (0.2, 0.45, UIColor.blue), (0.35, 0.05, UIColor(red: 0.1, green: 0.7, blue: 0.2, alpha: 1))] as [(CGFloat, CGFloat, UIColor)] {
+                line([CGPoint(x: x * r, y: y * r), CGPoint(x: x * r + 2, y: y * r + 1)], color: cc, width: 1.2)
+            }
+            shine(r * 0.15, CGPoint(x: -r * 0.35, y: r * 0.45))
+        case "melon":
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: -r * 0.9, y: -r * 0.2))
+            p.addArc(center: CGPoint(x: 0, y: -r * 0.2), radius: r * 0.9, startAngle: .pi, endAngle: 0, clockwise: true)
+            p.closeSubpath()
+            _ = shape(p, fill: UIColor(red: 0.2, green: 0.62, blue: 0.25, alpha: 1))
+            let f = CGMutablePath()
+            f.move(to: CGPoint(x: -r * 0.72, y: -r * 0.2))
+            f.addArc(center: CGPoint(x: 0, y: -r * 0.2), radius: r * 0.72, startAngle: .pi, endAngle: 0, clockwise: true)
+            f.closeSubpath()
+            _ = shape(f, fill: UIColor(red: 1, green: 0.32, blue: 0.38, alpha: 1), stroke: .clear, width: 0)
+            for x in [-0.35, 0, 0.35] as [CGFloat] { _ = disc(r * 0.07, CGPoint(x: x * r, y: -r * 0.5), fill: ink, stroke: .clear, width: 0) }
+        case "buoy":
+            _ = disc(r * 0.8, fill: .clear, stroke: ink, width: r * 0.62)
+            _ = disc(r * 0.8, fill: .clear, stroke: UIColor(red: 1, green: 0.45, blue: 0.1, alpha: 1), width: r * 0.42)
+            for a in [0.4, 2.0, 3.6, 5.2] as [CGFloat] {
+                line([CGPoint(x: cos(a) * r * 0.6, y: sin(a) * r * 0.6), CGPoint(x: cos(a) * r, y: sin(a) * r)], color: .white, width: r * 0.3)
+            }
+        case "note":
+            let col = team == 0 ? UIColor(red: 0.35, green: 0.75, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.45, blue: 0.65, alpha: 1)
+            let head = shape(CGPath(ellipseIn: CGRect(x: -r * 0.55, y: -r * 0.55, width: r * 0.75, height: r * 0.55), transform: nil), fill: col)
+            head.zRotation = 0.35
+            line([CGPoint(x: r * 0.15, y: -r * 0.3), CGPoint(x: r * 0.15, y: r * 0.75)], color: ink, width: 1.6)
+            line([CGPoint(x: r * 0.15, y: r * 0.75), CGPoint(x: r * 0.6, y: r * 0.4)], color: ink, width: 2)
+        case "bubble":
+            _ = disc(r * 0.75, fill: UIColor(red: 0.75, green: 0.94, blue: 1, alpha: 0.35), stroke: UIColor(red: 0.85, green: 0.97, blue: 1, alpha: 0.95), width: 1.2)
+            let p = CGMutablePath()
+            p.addArc(center: .zero, radius: r * 0.5, startAngle: 1.9, endAngle: 2.9, clockwise: false)
+            _ = shape(p, fill: .clear, stroke: .white, width: 1.5)
+        case "harpoon":
+            line([CGPoint(x: -r, y: 0), CGPoint(x: r * 0.55, y: 0)], color: UIColor(red: 0.45, green: 0.3, blue: 0.18, alpha: 1), width: 2.2)
+            let t = CGMutablePath()
+            t.move(to: CGPoint(x: r, y: 0)); t.addLine(to: CGPoint(x: r * 0.5, y: r * 0.22)); t.addLine(to: CGPoint(x: r * 0.6, y: 0)); t.addLine(to: CGPoint(x: r * 0.5, y: -r * 0.22)); t.closeSubpath()
+            _ = shape(t, fill: UIColor(white: 0.82, alpha: 1), width: 0.9)
+            line([CGPoint(x: -r, y: 0), CGPoint(x: -r * 0.8, y: r * 0.18)], color: UIColor(red: 1, green: 0.4, blue: 0.3, alpha: 1), width: 1.4)
+            line([CGPoint(x: -r, y: 0), CGPoint(x: -r * 0.8, y: -r * 0.18)], color: UIColor(red: 1, green: 0.4, blue: 0.3, alpha: 1), width: 1.4)
+        case "hook":
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: -r * 0.6, y: r * 0.3))
+            p.addLine(to: CGPoint(x: r * 0.4, y: r * 0.3))
+            p.addArc(center: CGPoint(x: r * 0.4, y: 0), radius: r * 0.3, startAngle: .pi / 2, endAngle: -.pi / 2 - 0.9, clockwise: true)
+            _ = shape(p, fill: .clear, stroke: UIColor(white: 0.75, alpha: 1), width: 1.8)
+            _ = disc(r * 0.14, CGPoint(x: -r * 0.6, y: r * 0.3), fill: UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1), width: 0.6)
+        case "cannon":
+            _ = disc(r * 0.7, fill: UIColor(white: 0.13, alpha: 1), stroke: .black)
+            shine(r * 0.18, CGPoint(x: -r * 0.25, y: r * 0.25))
+            line([CGPoint(x: r * 0.45, y: r * 0.45), CGPoint(x: r * 0.7, y: r * 0.75)], color: UIColor(red: 0.6, green: 0.45, blue: 0.3, alpha: 1), width: 1.2)
+            _ = disc(r * 0.14, CGPoint(x: r * 0.72, y: r * 0.78), fill: UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 1), stroke: .clear, width: 0)
+        case "volley":
+            _ = disc(r * 0.8, fill: .white)
+            for (a, c) in [(0.0, UIColor(red: 1, green: 0.8, blue: 0.1, alpha: 1)), (2.1, UIColor(red: 0.2, green: 0.45, blue: 0.95, alpha: 1)), (4.2, UIColor(red: 1, green: 0.8, blue: 0.1, alpha: 1))] as [(CGFloat, UIColor)] {
+                let p = CGMutablePath()
+                p.addArc(center: CGPoint(x: cos(a) * r * 0.75, y: sin(a) * r * 0.75), radius: r * 0.6, startAngle: a + 1.9, endAngle: a + 4.4, clockwise: false)
+                _ = shape(p, fill: .clear, stroke: c, width: 1.6)
+            }
+        case "soccer":
+            _ = disc(r * 0.8, fill: .white)
+            let p = CGMutablePath()
+            for i in 0..<5 {
+                let a = CGFloat(i) / 5 * 2 * .pi + .pi / 2
+                let q = CGPoint(x: cos(a) * r * 0.3, y: sin(a) * r * 0.3)
+                if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+                line([CGPoint(x: cos(a) * r * 0.3, y: sin(a) * r * 0.3), CGPoint(x: cos(a) * r * 0.75, y: sin(a) * r * 0.75)], color: ink, width: 0.8)
+            }
+            p.closeSubpath()
+            _ = shape(p, fill: ink, width: 0.5)
+        case "ball":
+            _ = disc(r * 0.8, fill: UIColor(red: 0.85, green: 1, blue: 0.25, alpha: 1), width: 0.8)
+            let p = CGMutablePath()
+            p.addArc(center: CGPoint(x: -r * 0.9, y: 0), radius: r * 0.7, startAngle: -0.9, endAngle: 0.9, clockwise: false)
+            _ = shape(p, fill: .clear, stroke: .white, width: 1)
+        case "juggle":
+            // birillo da giocoliere
+            let b = CGMutablePath()
+            b.addEllipse(in: CGRect(x: -r * 0.35, y: -r * 0.8, width: r * 0.7, height: r * 1.0))
+            _ = shape(b, fill: .white)
+            line([CGPoint(x: 0, y: r * 0.15), CGPoint(x: 0, y: r * 0.85)], color: ink, width: r * 0.32)
+            line([CGPoint(x: 0, y: r * 0.15), CGPoint(x: 0, y: r * 0.85)], color: .white, width: r * 0.18)
+            line([CGPoint(x: -r * 0.33, y: -r * 0.35), CGPoint(x: r * 0.33, y: -r * 0.35)], color: UIColor(red: 1, green: 0.3, blue: 0.3, alpha: 1), width: 2)
+        case "sand":
+            let p = CGMutablePath()
+            for i in 0..<9 {
+                let a = CGFloat(i) / 9 * 2 * .pi
+                let rr = r * (i % 2 == 0 ? 0.72 : 0.52)
+                let q = CGPoint(x: cos(a) * rr, y: sin(a) * rr)
+                if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+            }
+            p.closeSubpath()
+            _ = shape(p, fill: UIColor(red: 0.93, green: 0.79, blue: 0.5, alpha: 1), stroke: UIColor(red: 0.6, green: 0.45, blue: 0.25, alpha: 1))
+            for _ in 0..<4 { _ = disc(0.8, CGPoint(x: CGFloat.random(in: -r * 0.3...r * 0.3), y: CGFloat.random(in: -r * 0.3...r * 0.3)), fill: UIColor(red: 0.65, green: 0.5, blue: 0.3, alpha: 1), stroke: .clear, width: 0) }
+        case "drop":
+            // palloncino d'acqua delle torri
+            let col = team == 0 ? UIColor(red: 0.35, green: 0.72, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.42, blue: 0.5, alpha: 1)
+            _ = disc(r * 0.7, fill: col, width: 1)
+            let k = CGMutablePath()
+            k.move(to: CGPoint(x: -r * 0.15, y: -r * 0.95)); k.addLine(to: CGPoint(x: 0, y: -r * 0.65)); k.addLine(to: CGPoint(x: r * 0.15, y: -r * 0.95)); k.closeSubpath()
+            _ = shape(k, fill: col, width: 0.8)
+            shine(r * 0.18, CGPoint(x: -r * 0.25, y: r * 0.25))
+        case "wrench":
+            line([CGPoint(x: -r * 0.7, y: -r * 0.7), CGPoint(x: r * 0.35, y: r * 0.35)], color: ink, width: r * 0.42)
+            line([CGPoint(x: -r * 0.7, y: -r * 0.7), CGPoint(x: r * 0.35, y: r * 0.35)], color: UIColor(white: 0.78, alpha: 1), width: r * 0.26)
+            let h = CGMutablePath()
+            h.addArc(center: CGPoint(x: r * 0.5, y: r * 0.5), radius: r * 0.38, startAngle: -0.6, endAngle: 3.9 - 1.6, clockwise: false)
+            _ = shape(h, fill: .clear, stroke: UIColor(white: 0.78, alpha: 1), width: r * 0.26)
+        case "slipper":
+            let col = team == 0 ? UIColor(red: 0.25, green: 0.6, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.4, blue: 0.7, alpha: 1)
+            _ = shape(CGPath(roundedRect: CGRect(x: -r * 0.45, y: -r * 0.9, width: r * 0.9, height: r * 1.8), cornerWidth: r * 0.42, cornerHeight: r * 0.5, transform: nil), fill: col)
+            line([CGPoint(x: -r * 0.42, y: -r * 0.1), CGPoint(x: 0, y: r * 0.45), CGPoint(x: r * 0.42, y: -r * 0.1)], color: .white, width: 2)
+        default:
+            return nil
+        }
+        return root
     }
 
     static func projectile(for id: String, team: Int) -> SKNode {

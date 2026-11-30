@@ -1365,7 +1365,7 @@ final class GameScene: SKScene {
         }
         faceTarget(a, t)
         if a.range > 30 {
-            let kind = Art.projectileKind(source: a.sourceId, beh: a.beh, isTower: a.isTower)
+            let kind = a.isKing ? "cannon" : Art.projectileKind(source: a.sourceId, beh: a.beh, isTower: a.isTower)
             if a.isTower {
                 fireRanged(a, t, kind: kind)
                 return
@@ -1496,7 +1496,7 @@ final class GameScene: SKScene {
             case "wrench": p.spin = 12; p.arc = 20; p.speed = 300
             default: p.speed = a.isTower ? 380 : 340
             }
-            if a.isTower { p.arc = 8 }
+            if a.isTower { p.arc = a.isKing ? 30 : 18; p.speed = a.isKing ? 300 : 340; p.spin = a.isKing ? 0 : 3 }
             // ombra a terra per i colpi lanciati in aria: fa capire dove cadranno
             if p.arc > 12 && !t.flying {
                 let sh = SKShapeNode(ellipseOf: CGSize(width: 10, height: 4))
@@ -1507,7 +1507,7 @@ final class GameScene: SKScene {
                 fx.addChild(sh)
                 p.shadow = sh
             }
-            if kind == "cannon" { muzzleFX(at: from, dir: CGPoint(x: t.pos.x - from.x, y: t.pos.y - from.y)) }
+            if kind == "cannon" { Sfx.play("boom", on: self, minGap: 0.2); muzzleFX(at: from, dir: CGPoint(x: t.pos.x - from.x, y: t.pos.y - from.y)) }
             // il proiettile "esce" dalla mano: parte piccolo e cresce subito
             node.setScale(0.4)
             node.run(SKAction.scale(to: 1, duration: 0.08))
@@ -1782,6 +1782,12 @@ final class GameScene: SKScene {
     }
 
     func impactFX(kind: String, at p: CGPoint) {
+        switch kind {
+        case "drop", "water", "bubble", "buoy": Sfx.play("splash", on: self, minGap: 0.12)
+        case "note", "scoop", "volley", "soccer", "ball": Sfx.play("pop", on: self, minGap: 0.1)
+        case "cannon": Sfx.play("boom", on: self, minGap: 0.15)
+        default: break
+        }
         let bits: [UIColor]
         var n = 6, sp: CGFloat = 26, r: ClosedRange<CGFloat> = 1.6...3
         switch kind {
@@ -1941,10 +1947,27 @@ final class GameScene: SKScene {
                 puff(at: e.pos, count: e.isTower ? 16 : 7)
                 e.barBg.isHidden = true
                 e.hpFill.isHidden = true
-                e.node.run(SKAction.sequence([
-                    SKAction.group([SKAction.scale(to: 1.35, duration: 0.18), SKAction.fadeOut(withDuration: 0.18)]),
-                    SKAction.removeFromParent()]))
-                if !e.isStructure && !e.flying { ghost(at: e.pos) }
+                if e.isStructure {
+                    e.node.run(SKAction.sequence([
+                        SKAction.group([SKAction.scale(to: 1.35, duration: 0.18), SKAction.fadeOut(withDuration: 0.18)]),
+                        SKAction.removeFromParent()]))
+                } else {
+                    // KO: lampo bianco, salta all'indietro girando e svanisce
+                    if let sp = Art.sprite(of: e.art) {
+                        sp.removeAllActions()
+                        sp.run(SKAction.colorize(with: .white, colorBlendFactor: 0.9, duration: 0.03))
+                    }
+                    let back: CGFloat = e.team == 0 ? -1 : 1
+                    let side: CGFloat = CGFloat.random(in: -1...1)
+                    let hop = SKAction.sequence([SKAction.moveBy(x: side * 6, y: back * 6 + 12, duration: 0.14), SKAction.moveBy(x: side * 4, y: -10, duration: 0.14)])
+                    e.node.run(SKAction.sequence([
+                        SKAction.group([hop, SKAction.rotate(byAngle: side >= 0 ? -1.2 : 1.2, duration: 0.28),
+                                        SKAction.sequence([SKAction.wait(forDuration: 0.12), SKAction.fadeOut(withDuration: 0.16)]),
+                                        SKAction.scale(to: 0.8, duration: 0.28)]),
+                        SKAction.removeFromParent()]))
+                    starBurst(at: CGPoint(x: e.pos.x, y: e.pos.y + e.radius), color: UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1), n: 5, size: 1.1)
+                    if !e.flying { ghost(at: e.pos) }
+                }
             } else {
                 // affondo d'attacco: avanti veloce, ritorno morbido
                 var off = CGPoint.zero
