@@ -341,9 +341,17 @@ final class Projectile {
     var trail: CGFloat = 0
     var stunOnHit: CGFloat = 0
     var slowOnHit: CGFloat = 0
+    var kind = "drop"
+    var total: CGFloat = 1
+    var arc: CGFloat = 0
+    var spin: CGFloat = 0
+    var speed: CGFloat = 320
+    var faceDir = false
+    var wobble = false
 
     init(from: CGPoint, target: Entity, dmg: CGFloat, source: String, team: Int, node: SKNode) {
         self.pos = from
+        self.total = max(1, hypot(target.pos.x - from.x, target.pos.y - from.y))
         self.target = target
         self.dmg = dmg
         self.source = source

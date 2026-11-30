@@ -318,6 +318,53 @@ enum Art {
         return sp
     }
 
+    /// Che cosa lancia chi attacca da lontano: ogni carta il suo oggetto
+    static func projectileKind(source: String, beh: String, isTower: Bool) -> String {
+        if isTower { return "drop" }
+        func k(_ s: String) -> String? {
+            switch s {
+            case "scimmia", "cocco": return "coconut"
+            case "venditore_anguria": return "melon"
+            case "gelataio": return "scoop"
+            case "bagnina", "maestra_nuoto": return "buoy"
+            case "pistola", "pompiere": return "water"
+            case "fotografo", "guardiano_faro": return "flash"
+            case "faro", "faro_prismatico": return "light"
+            case "sirena", "acquagym", "chitarrista", "animatore", "barista", "dj": return "note"
+            case "meccanico": return "wrench"
+            case "cavalluccio": return "bubble"
+            case "sub": return "harpoon"
+            case "pescatore": return "hook"
+            case "capitano", "barca_capitano": return "cannon"
+            case "pallavolista": return "volley"
+            case "beach_soccer": return "soccer"
+            case "racchettoni", "maestro_racchettoni": return "ball"
+            case "giocoliere": return "juggle"
+            case "castello", "fortezza_sabbia", "torre_ombrellone": return "sand"
+            case "nonna": return "slipper"
+            default: return nil
+            }
+        }
+        return k(source) ?? k(beh) ?? "drop"
+    }
+
+    /// Disegno del proiettile: l'immagine dal server se c'è, altrimenti una forma semplice dello stesso colore
+    static func projectileNode(kind: String, team: Int) -> SKNode {
+        let sizes: [String: CGFloat] = ["coconut": 15, "scoop": 16, "melon": 18, "buoy": 16, "note": 15, "bubble": 13, "harpoon": 24, "hook": 16,
+                                        "cannon": 13, "volley": 15, "soccer": 15, "ball": 10, "juggle": 15, "sand": 13, "drop": 12, "wrench": 16, "slipper": 18]
+        let s = sizes[kind] ?? 12
+        if let tex = Sprites.external("proj_" + kind) {
+            let sp = SKSpriteNode(texture: tex)
+            sp.size = CGSize(width: s, height: s)
+            return sp
+        }
+        let cols: [String: UIColor] = ["coconut": UIColor(red: 0.48, green: 0.29, blue: 0.13, alpha: 1), "scoop": UIColor(red: 1, green: 0.62, blue: 0.76, alpha: 1),
+                                       "melon": UIColor(red: 1, green: 0.31, blue: 0.37, alpha: 1), "buoy": UIColor(red: 1, green: 0.48, blue: 0.1, alpha: 1),
+                                       "cannon": UIColor(white: 0.15, alpha: 1), "sand": UIColor(red: 0.91, green: 0.76, blue: 0.48, alpha: 1),
+                                       "drop": UIColor(red: 0.37, green: 0.78, blue: 0.96, alpha: 1), "bubble": UIColor(red: 0.75, green: 0.94, blue: 1, alpha: 0.7)]
+        return circle(s * 0.3, fill: cols[kind] ?? teamColors[team], stroke: UIColor(red: 0.23, green: 0.14, blue: 0.09, alpha: 1), width: 1.2)
+    }
+
     static func projectile(for id: String, team: Int) -> SKNode {
         switch id {
         case "scimmia":

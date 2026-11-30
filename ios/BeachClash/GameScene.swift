@@ -1361,15 +1361,36 @@ final class GameScene: SKScene {
         }
         if a.range > 30 {
             Sfx.play("shoot", on: self, minGap: 0.09)
-            let node = Art.projectile(for: a.beh.isEmpty ? a.sourceId : a.beh, team: a.team)
-            let p = Projectile(from: a.pos, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
-            p.splash = a.def?.splash ?? 0
-            if a.beh == "fotografo" { p.stunOnHit = 0.5 }
-            if a.beh == "gelataio" { p.stunOnHit = 0.25 }
-            if a.beh == "bagnina" { p.slowOnHit = 2.5 }
-            p.hitsAir = a.canHitAir
-            fx.addChild(p.node)
-            projectiles.append(p)
+            let kind = Art.projectileKind(source: a.sourceId, beh: a.beh, isTower: a.isTower)
+            let stun: CGFloat = a.beh == "fotografo" ? 0.5 : (a.beh == "gelataio" ? 0.25 : 0)
+            let slow: CGFloat = a.beh == "bagnina" ? 2.5 : 0
+            let from = CGPoint(x: a.pos.x, y: a.pos.y + (a.isTower ? 26 : 10))
+            if kind == "water" || kind == "flash" || kind == "light" {
+                // getto d'acqua, flash o raggio di luce: colpiscono subito, con il loro effetto
+                beamFX(kind: kind, from: from, to: t.pos, team: a.team)
+                landHit(t, dmg: a.dmg, source: a.sourceId, team: a.team, splash: a.def?.splash ?? 0, hitsAir: a.canHitAir, stun: stun, slow: slow, kind: kind)
+            } else {
+                let node = Art.projectileNode(kind: kind, team: a.team)
+                let p = Projectile(from: from, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
+                p.kind = kind
+                p.splash = a.def?.splash ?? 0
+                p.stunOnHit = stun
+                p.slowOnHit = slow
+                p.hitsAir = a.canHitAir
+                switch kind {
+                case "coconut", "melon", "slipper", "juggle": p.arc = 34; p.spin = 9; p.speed = 260
+                case "scoop", "sand": p.arc = 30; p.speed = 270
+                case "buoy", "volley", "soccer": p.arc = 30; p.spin = 7; p.speed = 280
+                case "cannon": p.arc = 44; p.speed = 240
+                case "harpoon", "hook": p.faceDir = true; p.speed = 420
+                case "ball": p.arc = 10; p.speed = 430
+                case "note", "bubble": p.wobble = true; p.speed = 220
+                case "wrench": p.spin = 12; p.arc = 20; p.speed = 300
+                default: p.speed = 340
+                }
+                fx.addChild(p.node)
+                projectiles.append(p)
+            }
             if a.isTower { a.art?.run(SKAction.sequence([SKAction.scale(to: 1.06, duration: 0.05), SKAction.scale(to: 1.0, duration: 0.1)])) }
         } else {
             var dmg = a.dmg
@@ -1460,39 +1481,116 @@ final class GameScene: SKScene {
             let dx = t.pos.x - p.pos.x
             let dy = t.pos.y - p.pos.y
             let d = hypot(dx, dy)
-            let step: CGFloat = 320 * dt
+            let step: CGFloat = p.speed * dt
             if d <= max(step, 6) {
-                applyDamage(t, p.dmg, source: p.source)
-                spark(at: t.pos, color: UIColor(white: 1, alpha: 0.95))
-                if p.slowOnHit > 0 && !t.isStructure { t.slow = max(t.slow, p.slowOnHit) }
-                if p.stunOnHit > 0 && !t.isTower {
-                    t.stun = max(t.stun, p.stunOnHit)
-                    let fl = Art.circle(14, fill: UIColor(white: 1, alpha: 0.85))
-                    fl.position = t.pos
-                    fl.zPosition = 80
-                    fx.addChild(fl)
-                    fl.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1.8, duration: 0.15), SKAction.fadeOut(withDuration: 0.15)]), SKAction.removeFromParent()]))
-                }
-                if p.splash > 0 {
-                    splashDamage(center: t.pos, radius: p.splash, amount: p.dmg * 0.8, team: p.team, hitsAir: p.hitsAir, except: t, source: p.source)
-                }
+                landHit(t, dmg: p.dmg, source: p.source, team: p.team, splash: p.splash, hitsAir: p.hitsAir, stun: p.stunOnHit, slow: p.slowOnHit, kind: p.kind)
                 p.node.removeFromParent()
                 continue
             }
             p.pos = CGPoint(x: p.pos.x + dx / d * step, y: p.pos.y + dy / d * step)
-            p.node.position = p.pos
+            // traiettoria: ad arco per chi lancia, dritta per arpione e amo, ondeggiante per note e bolle
+            let prog = max(0, min(1, 1 - d / max(p.total, d)))
+            var off = CGPoint.zero
+            if p.arc > 0 { off.y = sin(prog * .pi) * p.arc * min(1, p.total / 110) }
+            if p.wobble { off.x = sin(prog * 14) * 4; off.y = cos(prog * 11) * 3 }
+            p.node.position = CGPoint(x: p.pos.x + off.x, y: p.pos.y + off.y)
+            if p.spin != 0 { p.node.zRotation += p.spin * dt * (dx < 0 ? 1 : -1) }
+            if p.faceDir { p.node.zRotation = atan2(dy, dx) }
             p.trail += dt
-            if p.trail > 0.025 {
+            if p.trail > 0.035 && (p.kind == "drop" || p.kind == "cannon" || p.kind == "bubble") {
                 p.trail = 0
-                let ghostDot = Art.circle(2.2, fill: UIColor(white: 1, alpha: 0.55))
-                ghostDot.position = p.pos
-                ghostDot.zPosition = 59
-                fx.addChild(ghostDot)
-                ghostDot.run(SKAction.sequence([SKAction.group([SKAction.fadeOut(withDuration: 0.2), SKAction.scale(to: 0.2, duration: 0.2)]), SKAction.removeFromParent()]))
+                let c: UIColor = p.kind == "cannon" ? UIColor(white: 0.85, alpha: 0.6) : UIColor(red: 0.6, green: 0.88, blue: 1, alpha: 0.7)
+                let dot = Art.circle(p.kind == "cannon" ? 3.5 : 1.8, fill: c)
+                dot.position = p.node.position
+                dot.zPosition = 59
+                fx.addChild(dot)
+                dot.run(SKAction.sequence([SKAction.group([SKAction.fadeOut(withDuration: 0.25), SKAction.scale(to: p.kind == "cannon" ? 1.8 : 0.3, duration: 0.25)]), SKAction.removeFromParent()]))
             }
             keep.append(p)
         }
         projectiles = keep
+    }
+
+    /// Colpo arrivato: danno, effetti speciali e l'impatto del tipo giusto (schizzo, cocco che si rompe, esplosione…)
+    func landHit(_ t: Entity, dmg: CGFloat, source: String, team: Int, splash: CGFloat, hitsAir: Bool, stun: CGFloat, slow: CGFloat, kind: String) {
+        applyDamage(t, dmg, source: source)
+        impactFX(kind: kind, at: t.pos)
+        if slow > 0 && !t.isStructure { t.slow = max(t.slow, slow) }
+        if stun > 0 && !t.isTower {
+            t.stun = max(t.stun, stun)
+            let fl = Art.circle(14, fill: UIColor(white: 1, alpha: 0.85))
+            fl.position = t.pos
+            fl.zPosition = 80
+            fx.addChild(fl)
+            fl.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1.8, duration: 0.15), SKAction.fadeOut(withDuration: 0.15)]), SKAction.removeFromParent()]))
+        }
+        if splash > 0 {
+            splashDamage(center: t.pos, radius: splash, amount: dmg * 0.8, team: team, hitsAir: hitsAir, except: t, source: source)
+        }
+    }
+
+    func impactFX(kind: String, at p: CGPoint) {
+        let bits: [UIColor]
+        var n = 6, sp: CGFloat = 26, r: ClosedRange<CGFloat> = 1.6...3
+        switch kind {
+        case "drop", "water", "bubble": bits = [UIColor(red: 0.45, green: 0.82, blue: 1, alpha: 1), .white]; n = 8
+        case "coconut": bits = [UIColor(red: 0.48, green: 0.29, blue: 0.13, alpha: 1), UIColor(white: 0.97, alpha: 1)]; n = 7; r = 2...3.6
+        case "melon": bits = [UIColor(red: 1, green: 0.31, blue: 0.37, alpha: 1), UIColor(red: 0.18, green: 0.62, blue: 0.24, alpha: 1)]; n = 7
+        case "scoop": bits = [UIColor(red: 1, green: 0.62, blue: 0.76, alpha: 1), UIColor(red: 0.56, green: 0.88, blue: 0.78, alpha: 1), .white]; n = 8
+        case "sand": bits = [UIColor(red: 0.91, green: 0.76, blue: 0.48, alpha: 1)]; n = 9; sp = 20
+        case "cannon":
+            let ring = Art.circle(10, fill: UIColor(red: 1, green: 0.75, blue: 0.3, alpha: 0.85))
+            ring.position = p
+            ring.zPosition = 79
+            fx.addChild(ring)
+            ring.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 2.4, duration: 0.2), SKAction.fadeOut(withDuration: 0.25)]), SKAction.removeFromParent()]))
+            bits = [UIColor(white: 0.8, alpha: 0.9), UIColor(white: 0.55, alpha: 0.9)]; n = 8; sp = 34; r = 2.5...4.5
+        case "note": bits = [UIColor(red: 1, green: 0.44, blue: 0.63, alpha: 1), UIColor(red: 0.5, green: 0.82, blue: 0.96, alpha: 1)]; n = 5
+        case "flash", "light": bits = [.white, UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1)]; n = 8
+        default: spark(at: p, color: UIColor(white: 1, alpha: 0.95)); return
+        }
+        for i in 0..<n {
+            let c = Art.circle(CGFloat.random(in: r), fill: bits[i % bits.count])
+            c.position = p
+            c.zPosition = 80
+            fx.addChild(c)
+            let a = CGFloat.random(in: 0...(2 * .pi)), d = CGFloat.random(in: sp * 0.5...sp)
+            c.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: cos(a) * d, y: sin(a) * d + 6, duration: 0.3),
+                                                     SKAction.fadeOut(withDuration: 0.3)]), SKAction.removeFromParent()]))
+        }
+    }
+
+    /// Effetti istantanei: getto della pistola ad acqua, flash del fotografo, raggio del faro
+    func beamFX(kind: String, from: CGPoint, to: CGPoint, team: Int) {
+        let path = CGMutablePath()
+        path.move(to: from)
+        let mid = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + (kind == "water" ? 12 : 0))
+        path.addQuadCurve(to: to, control: mid)
+        if kind == "water" {
+            for (w, c) in [(5.0, UIColor(red: 0.2, green: 0.55, blue: 0.9, alpha: 0.9)), (2.4, UIColor(red: 0.75, green: 0.95, blue: 1, alpha: 1))] {
+                let s = SKShapeNode(path: path)
+                s.strokeColor = c
+                s.lineWidth = CGFloat(w)
+                s.lineCap = .round
+                s.zPosition = 70
+                fx.addChild(s)
+                s.run(SKAction.sequence([SKAction.wait(forDuration: 0.08), SKAction.fadeOut(withDuration: 0.15), SKAction.removeFromParent()]))
+            }
+        } else {
+            let s = SKShapeNode(path: path)
+            s.strokeColor = kind == "light" ? UIColor(red: 1, green: 0.95, blue: 0.55, alpha: 0.75) : UIColor(white: 1, alpha: 0.9)
+            s.lineWidth = kind == "light" ? 9 : 3
+            s.lineCap = .round
+            s.glowWidth = 4
+            s.zPosition = 70
+            fx.addChild(s)
+            s.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.2), SKAction.removeFromParent()]))
+            let fl = Art.circle(kind == "light" ? 10 : 8, fill: UIColor(white: 1, alpha: 0.95))
+            fl.position = from
+            fl.zPosition = 71
+            fx.addChild(fl)
+            fl.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 2, duration: 0.12), SKAction.fadeOut(withDuration: 0.15)]), SKAction.removeFromParent()]))
+        }
     }
 
     func separate() {
