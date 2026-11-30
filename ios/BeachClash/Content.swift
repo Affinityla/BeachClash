@@ -38,11 +38,16 @@ enum Content {
     }
 
     private static var syncing = false
-    /// Scarica gli aggiornamenti. done(n) viene chiamato sul thread principale con il numero di file aggiornati
-    static func sync(done: @escaping (Int) -> Void) {
-        guard !syncing, let url = URL(string: base + "manifest.json") else { return }
+    static var isSyncing: Bool { return syncing }
+    private static var lastCheck: Double = 0
+    /// Scarica gli aggiornamenti a gruppi (6 alla volta), riprova i file falliti e salva i progressi man mano.
+    /// progress(fatti, totale) e done(n) arrivano sul thread principale.
+    static func sync(force: Bool = true, progress: ((Int, Int) -> Void)? = nil, done: @escaping (Int) -> Void) {
+        let now = Date().timeIntervalSince1970
+        guard !syncing, force || now - lastCheck > 60, let url = URL(string: base + "manifest.json") else { return }
         syncing = true
-        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        lastCheck = now
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         req.httpMethod = "GET"
         URLSession.shared.dataTask(with: req) { data, resp, _ in
             guard let data = data, (resp as? HTTPURLResponse)?.statusCode == 200,
@@ -59,44 +64,77 @@ enum Content {
                 newCards = parsed.filter { !before.contains($0.id) }.count
                 DispatchQueue.main.async { RemoteCards.save(carte) }
             }
-            var have = versions
+            let have = versions
             var todo: [(String, Int)] = []
             for f in files {
                 guard let n = f["nome"] as? String, n.hasSuffix(".png") || n.hasSuffix(".webp") else { continue }
-                let ext = n.hasSuffix(".webp") ? "webp" : "png"
-                let name = String(n.dropLast(ext.count + 1)) + "." + ext
                 let v = f["v"] as? Int ?? 1
-                let stem = String(name.split(separator: ".").first ?? "")
-                if safe(stem) && (have[name] ?? 0) < v { todo.append((name, v)) }
+                let stem = String(n.split(separator: ".").first ?? "")
+                if safe(stem) && (have[n] ?? 0) < v { todo.append((n, v)) }
             }
-            let group = DispatchGroup()
+            if todo.isEmpty {
+                DispatchQueue.main.async { version = serverVersion; syncing = false; done(newCards) }
+                return
+            }
+            let total = todo.count
             let lock = NSLock()
-            var updated = 0
-            for (name, v) in todo {
-                guard let fu = URL(string: base + name) else { continue }
-                group.enter()
-                URLSession.shared.dataTask(with: URLRequest(url: fu, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)) { d, r, _ in
-                    defer { group.leave() }
-                    guard let d = d, (r as? HTTPURLResponse)?.statusCode == 200, UIImage(data: d) != nil else { return }
-                    let dest = dir.appendingPathComponent(name)
-                    if (try? d.write(to: dest, options: .atomic)) != nil {
-                        // il WebP sostituisce il vecchio PNG: libera spazio
+            var queue = todo
+            var finished = 0, updated = 0
+            var got: [String: Int] = [:]
+            let cfg = URLSessionConfiguration.default
+            cfg.httpMaximumConnectionsPerHost = 6
+            cfg.timeoutIntervalForRequest = 30
+            cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+            let session = URLSession(configuration: cfg)
+            let group = DispatchGroup()
+            func save() {
+                var all = versions
+                for (k, v) in got { all[k] = v }
+                versions = all
+            }
+            func worker() {
+                lock.lock()
+                guard !queue.isEmpty else { lock.unlock(); group.leave(); return }
+                let (name, v) = queue.removeFirst()
+                lock.unlock()
+                fetch(name, v, tries: 3)
+            }
+            func fetch(_ name: String, _ v: Int, tries: Int) {
+                guard let fu = URL(string: base + name) else { step(nil, v); return }
+                session.dataTask(with: fu) { d, r, _ in
+                    if let d = d, (r as? HTTPURLResponse)?.statusCode == 200, UIImage(data: d) != nil,
+                       (try? d.write(to: dir.appendingPathComponent(name), options: .atomic)) != nil {
                         if name.hasSuffix(".webp") {
-                            let old = dir.appendingPathComponent(String(name.dropLast(5)) + ".png")
-                            try? FileManager.default.removeItem(at: old)
+                            try? FileManager.default.removeItem(at: dir.appendingPathComponent(String(name.dropLast(5)) + ".png"))
                         }
-                        lock.lock(); have[name] = v; updated += 1; lock.unlock()
+                        step(name, v)
+                    } else if tries > 1 {
+                        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { fetch(name, v, tries: tries - 1) }
+                    } else {
+                        step(nil, v)   // riproverà al prossimo controllo
                     }
                 }.resume()
             }
+            func step(_ name: String?, _ v: Int) {
+                lock.lock()
+                finished += 1
+                if let n = name { got[n] = v; updated += 1 }
+                let f = finished
+                if f % 60 == 0 { save() }
+                lock.unlock()
+                if f % 20 == 0 || f == total { DispatchQueue.main.async { progress?(f, total) } }
+                worker()
+            }
+            for _ in 0..<6 { group.enter(); worker() }
             group.notify(queue: .main) {
-                versions = have
-                version = serverVersion
+                lock.lock(); save(); lock.unlock()
+                if updated == total { version = serverVersion }
                 let f = DateFormatter()
                 f.dateFormat = "dd/MM HH:mm"
                 lastSync = f.string(from: Date())
                 if updated > 0 { Sprites.clearExternal() }
                 syncing = false
+                session.finishTasksAndInvalidate()
                 done(updated + newCards)
             }
         }.resume()

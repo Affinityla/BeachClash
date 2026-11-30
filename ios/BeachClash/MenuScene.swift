@@ -155,13 +155,61 @@ final class MenuScene: SKScene {
         // aggiornamenti dal server AFFINITY (immagini e animazioni nuove senza reinstallare)
         if !MenuScene.contentChecked {
             MenuScene.contentChecked = true
-            Content.sync { [weak self] n in
-                guard let self = self, n > 0 else { return }
-                self.toast("🌊 Contenuti aggiornati: \(n) novità dal server")
-                self.show(self.tab, animated: false)
-            }
+            startContentSync(force: true)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(appActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 30), SKAction.run { Aehtra.refresh(force: true) }])))
+    }
+
+    // MARK: Aggiornamento contenuti dal server
+
+    var dlNode: SKNode?
+    @objc func appActive() { startContentSync(force: false) }
+    func startContentSync(force: Bool) {
+        Content.sync(force: force, progress: { [weak self] done, total in
+            self?.showDownload(done, total)
+        }, done: { [weak self] n in
+            guard let self = self else { return }
+            self.dlNode?.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.3), SKAction.removeFromParent()]))
+            self.dlNode = nil
+            guard n > 0 else { return }
+            self.toast("🌊 Contenuti aggiornati: \(n) novità dal server")
+            self.show(self.tab, animated: false)
+        })
+    }
+    func showDownload(_ done: Int, _ total: Int) {
+        guard total > 30 else { return }
+        if dlNode == nil {
+            let n = SKNode()
+            n.zPosition = 95
+            n.position = CGPoint(x: W / 2, y: H - 92)
+            let bg = SKShapeNode(rectOf: CGSize(width: 250, height: 34), cornerRadius: 12)
+            bg.fillColor = UIColor(red: 0.23, green: 0.14, blue: 0.09, alpha: 0.9)
+            bg.strokeColor = UIColor(white: 1, alpha: 0.8)
+            bg.lineWidth = 1.5
+            n.addChild(bg)
+            let track = SKShapeNode(rectOf: CGSize(width: 220, height: 7), cornerRadius: 3.5)
+            track.fillColor = UIColor(white: 1, alpha: 0.2)
+            track.strokeColor = .clear
+            track.position = CGPoint(x: 0, y: -9)
+            n.addChild(track)
+            let fill = SKSpriteNode(color: UIColor(red: 1, green: 0.83, blue: 0.3, alpha: 1), size: CGSize(width: 1, height: 7))
+            fill.anchorPoint = CGPoint(x: 0, y: 0.5)
+            fill.position = CGPoint(x: -110, y: -9)
+            fill.name = "fill"
+            n.addChild(fill)
+            let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            l.fontSize = 11
+            l.fontColor = .white
+            l.position = CGPoint(x: 0, y: 2)
+            l.name = "lbl"
+            n.addChild(l)
+            addChild(n)
+            dlNode = n
+        }
+        let r = CGFloat(done) / CGFloat(max(1, total))
+        (dlNode?.childNode(withName: "fill") as? SKSpriteNode)?.size = CGSize(width: max(1, 220 * r), height: 7)
+        (dlNode?.childNode(withName: "lbl") as? SKLabelNode)?.text = "🌊 Scarico la grafica nuova… \(Int(r * 100))%"
     }
 
     // MARK: Sfondo animato
