@@ -151,7 +151,7 @@ final class MenuScene: SKScene {
         buildAehtraChip()
         show(.battle, animated: false)
         NotificationCenter.default.addObserver(self, selector: #selector(aehtraChanged), name: Aehtra.statusChanged, object: nil)
-        Aehtra.refresh(force: true) { on in if on { Lines.refresh(); BotBrain.askAehtra() } }
+        Aehtra.refresh(force: true) { [weak self] on in if on { Lines.refresh(); BotBrain.askAehtra(); self?.refreshAdventures() } }
         // aggiornamenti dal server AFFINITY (immagini e animazioni nuove senza reinstallare)
         if !MenuScene.contentChecked {
             MenuScene.contentChecked = true
@@ -380,6 +380,7 @@ final class MenuScene: SKScene {
                 self.toast("Aehtra non ha risposto in tempo. Riprova tra poco.")
                 return
             }
+            GameScene.mode = .normal
             GameScene.aehtraDeck = ids
             GameScene.aehtraPlan = (j?["strategia"] as? String) ?? ""
             let name = (j?["nome"] as? String) ?? "Mazzo di Aehtra"
@@ -690,6 +691,7 @@ final class MenuScene: SKScene {
             s2.name = name
             b.addChild(s2)
         }
+        buildAdventureButtons()
         buildChestSlots()
     }
 
@@ -1989,6 +1991,7 @@ final class MenuScene: SKScene {
         if scrolling { scrolling = false; return }
         let all = names(at: p)
         if let info = infoOverlay {
+            if handleAdventureOverlay(all) { return }
             if all.contains("btnUpgrade"), let id = infoCardId {
                 if Levels.upgrade(id) {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -2099,6 +2102,7 @@ final class MenuScene: SKScene {
         guard let tapped = priority ?? all.first(where: { $0.hasPrefix("nav") || $0.hasPrefix("slot:") || $0.hasPrefix("col:") }) else {
             return
         }
+        if handleAdventureNav(tapped) { return }
         switch tapped {
         case "navShop": pendingCard = nil; show(.shop)
         case "btnModeToggle":
@@ -2170,6 +2174,7 @@ final class MenuScene: SKScene {
         case "btnAehtraInfo":
             toast(Aehtra.online ? "Aehtra è attiva: coach, sfide, missioni e bilanciamento sono suoi." : "Aehtra è spenta: il gioco usa l'IA locale. Accendila dal pod per averla in partita.")
         case "btnBattle":
+            GameScene.mode = .normal
             GameScene.aehtraDeck = nil
             GameScene.aehtraPlan = nil
             pressAnimation(content.childNode(withName: "btnBattle"))

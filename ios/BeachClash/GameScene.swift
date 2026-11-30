@@ -6,6 +6,15 @@ final class GameScene: SKScene {
     static var doubleMode = false
     static var aehtraDeck: [String]?
     static var aehtraPlan: String?
+    static var mode: MatchMode = .normal
+    var weather: Meteo.Kind = .sole
+    var windX: CGFloat = 0
+    var riverHalf: CGFloat = 15
+    var elixirRate: CGFloat = 1
+    var eventDone = false
+    var scheduledEvent: String?
+    var weatherNodes: [SKNode] = []
+    var coconutVendor: SKNode?
     var overlayBody: SKLabelNode?
 
     var phase: Phase = .menu
@@ -569,6 +578,8 @@ final class GameScene: SKScene {
         }
         hands[1] = Array(botDeck.prefix(4))
         queues[1] = Array(botDeck.dropFirst(4))
+        coconutVendor = nil
+        setupSpice()
 
         makeTower(team: 0, x: 80, y: 220, king: false)
         makeTower(team: 0, x: 280, y: 220, king: false)
@@ -1150,7 +1161,7 @@ final class GameScene: SKScene {
         var mult: CGFloat = (overtime || timeLeft < 60) ? 2 : 1
         if GameScene.doubleMode { mult *= 2 }
         for t in 0..<2 {
-            elixir[t] = min(10, elixir[t] + dt * mult / 2.8)
+            elixir[t] = min(10, elixir[t] + dt * mult / 2.8 * elixirRate)
         }
         if elixir[0] >= 10 { leak += dt }
 
@@ -1165,6 +1176,7 @@ final class GameScene: SKScene {
             updateEntity(e, dt: dt)
         }
         updatePending(dt: dt)
+        updateSpice(dt: dt)
         updateProjectiles(dt: dt)
         updateVortices(dt: dt)
         separate()
@@ -1318,7 +1330,7 @@ final class GameScene: SKScene {
     }
 
     func illegalRiver(_ p: CGPoint) -> Bool {
-        return abs(p.y - riverY) < 15 && bridgeXs.allSatisfy { abs(p.x - $0) > 17 }
+        return abs(p.y - riverY) < riverHalf && bridgeXs.allSatisfy { abs(p.x - $0) > 17 }
     }
 
     func move(_ e: Entity, toward t: CGPoint, speed: CGFloat, dt: CGFloat) {
@@ -1330,7 +1342,7 @@ final class GameScene: SKScene {
                 let bx = abs(e.pos.x - bridgeXs[0]) < abs(e.pos.x - bridgeXs[1]) ? bridgeXs[0] : bridgeXs[1]
                 let side: CGFloat = eTop ? 1 : -1
                 if abs(e.pos.x - bx) > 6 {
-                    dest = CGPoint(x: bx, y: riverY + side * 24)
+                    dest = CGPoint(x: bx, y: riverY + side * max(24, riverHalf + 9))
                 } else {
                     dest = CGPoint(x: bx, y: riverY - side * 40)
                 }
@@ -1342,7 +1354,7 @@ final class GameScene: SKScene {
         if d < 0.01 { return }
         let step = min(speed * dt, d)
         let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
-        if e.ignoresWater || !illegalRiver(np) {
+        if e.ignoresWater || !illegalRiver(np) || illegalRiver(e.pos) {
             e.pos = np
         }
         if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
@@ -1776,7 +1788,7 @@ final class GameScene: SKScene {
                 p.shadow?.removeFromParent()
                 continue
             }
-            p.pos = CGPoint(x: p.pos.x + dx / d * step, y: p.pos.y + dy / d * step)
+            p.pos = CGPoint(x: p.pos.x + dx / d * step + windX * dt * 0.7, y: p.pos.y + dy / d * step)
             // traiettoria: ad arco per chi lancia, dritta per arpione e amo, ondeggiante per note e bolle
             let prog = max(0, min(1, 1 - d / max(p.total, d)))
             var off = CGPoint.zero
@@ -2543,7 +2555,7 @@ final class GameScene: SKScene {
     func validDeploy(_ c: CardDef, _ p: CGPoint) -> Bool {
         if p.x < 6 || p.x > W - 6 || p.y < arenaBottom + 8 || p.y > H - 40 { return false }
         if c.isSpell { return true }
-        if p.y <= riverY - 20 { return true }
+        if p.y <= riverY - max(20, riverHalf + 2) { return true }
         // Tasca: se hai abbattuto l'ombrellone di una corsia puoi schierare più avanti
         let left = p.x < W / 2
         let laneDown = !entities.contains { $0.team == 1 && $0.isTower && !$0.isKing && !$0.dead && ($0.pos.x < W / 2) == left }
@@ -2991,6 +3003,7 @@ final class GameScene: SKScene {
         if winnerTeam == 0, let ct = Chests.award() {
             prizeText += "\nE un baule: \(Chests.types[ct].icon) \(Chests.types[ct].name)!"
         }
+        prizeText += spiceEndGame(winnerTeam: winnerTeam)
         let ups = Levels.autoUpgrade()
         if !ups.isEmpty { prizeText += "\n⬆ Salite di livello: " + Levels.upgradeText(ups) }
         let myLv = matchPlays[0].keys.map { CGFloat(Levels.level($0)) }
