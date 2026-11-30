@@ -29,9 +29,12 @@ enum Content {
     /// Immagine scaricata (se esiste) per un nome come "unit_bagnino_front0"
     static func image(_ name: String) -> UIImage? {
         guard safe(name) else { return nil }
-        let p = dir.appendingPathComponent(name + ".png").path
-        guard FileManager.default.fileExists(atPath: p) else { return nil }
-        return UIImage(contentsOfFile: p)
+        // prima il WebP (6 volte più leggero), poi il PNG dei vecchi aggiornamenti
+        for ext in ["webp", "png"] {
+            let p = dir.appendingPathComponent(name + "." + ext).path
+            if FileManager.default.fileExists(atPath: p), let img = UIImage(contentsOfFile: p) { return img }
+        }
+        return nil
     }
 
     private static var syncing = false
@@ -59,22 +62,29 @@ enum Content {
             var have = versions
             var todo: [(String, Int)] = []
             for f in files {
-                guard let n = f["nome"] as? String, n.hasSuffix(".png") else { continue }
-                let name = String(n.dropLast(4))
+                guard let n = f["nome"] as? String, n.hasSuffix(".png") || n.hasSuffix(".webp") else { continue }
+                let ext = n.hasSuffix(".webp") ? "webp" : "png"
+                let name = String(n.dropLast(ext.count + 1)) + "." + ext
                 let v = f["v"] as? Int ?? 1
-                if safe(name) && (have[name] ?? 0) < v { todo.append((name, v)) }
+                let stem = String(name.split(separator: ".").first ?? "")
+                if safe(stem) && (have[name] ?? 0) < v { todo.append((name, v)) }
             }
             let group = DispatchGroup()
             let lock = NSLock()
             var updated = 0
             for (name, v) in todo {
-                guard let fu = URL(string: base + name + ".png") else { continue }
+                guard let fu = URL(string: base + name) else { continue }
                 group.enter()
                 URLSession.shared.dataTask(with: URLRequest(url: fu, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)) { d, r, _ in
                     defer { group.leave() }
                     guard let d = d, (r as? HTTPURLResponse)?.statusCode == 200, UIImage(data: d) != nil else { return }
-                    let dest = dir.appendingPathComponent(name + ".png")
+                    let dest = dir.appendingPathComponent(name)
                     if (try? d.write(to: dest, options: .atomic)) != nil {
+                        // il WebP sostituisce il vecchio PNG: libera spazio
+                        if name.hasSuffix(".webp") {
+                            let old = dir.appendingPathComponent(String(name.dropLast(5)) + ".png")
+                            try? FileManager.default.removeItem(at: old)
+                        }
                         lock.lock(); have[name] = v; updated += 1; lock.unlock()
                     }
                 }.resume()

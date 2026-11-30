@@ -149,7 +149,9 @@ enum Sprites {
     /// Immagine esterna opzionale (PNG nel progetto): se c'è, sostituisce il disegno in codice
     static func external(_ name: String) -> SKTexture? {
         if let t = cache["ext-" + name] { return t }
-        guard let img = Content.image(name) ?? UIImage(named: name) else { return nil }
+        var bundled: UIImage? = nil
+        if let p = Bundle.main.path(forResource: name, ofType: "webp") { bundled = UIImage(contentsOfFile: p) }
+        guard let img = Content.image(name) ?? bundled ?? UIImage(named: name) else { return nil }
         let t = SKTexture(image: img)
         cache["ext-" + name] = t
         return t
