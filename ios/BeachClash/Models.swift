@@ -289,6 +289,8 @@ final class Entity {
     var animDir = ""
     var baseTexture: SKTexture?
     var firstHit = true
+    var lungeT: CGFloat = 0
+    var lungeDir = CGPoint.zero
     var abilityUsed = false
     var frenzy: CGFloat = 0
     let node = SKNode()
@@ -348,9 +350,12 @@ final class Projectile {
     var speed: CGFloat = 320
     var faceDir = false
     var wobble = false
+    var shadow: SKNode?
+    var aim: CGPoint
 
     init(from: CGPoint, target: Entity, dmg: CGFloat, source: String, team: Int, node: SKNode) {
         self.pos = from
+        self.aim = target.pos
         self.total = max(1, hypot(target.pos.x - from.x, target.pos.y - from.y))
         self.target = target
         self.dmg = dmg

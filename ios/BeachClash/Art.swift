@@ -348,6 +348,20 @@ enum Art {
         return k(source) ?? k(beh) ?? "drop"
     }
 
+    /// Che tipo di colpo dà chi attacca da vicino (per l'effetto giusto)
+    static func meleeKind(_ id: String) -> String {
+        switch id {
+        case "granchi", "paguro", "granchione", "aragosta": return "pinch"
+        case "squalo", "orca", "foca", "delfino", "pellicano", "gabbiani", "tartaruga": return "bite"
+        case "nonna", "re", "balena", "bodybuilder", "polpo": return "smash"
+        case "pirata": return "slash"
+        case "cuoco", "racchettoni": return "bonk"
+        case "moto", "ciclista", "pedalo", "surfista": return "ram"
+        case "zanzare": return "sting"
+        default: return "punch"
+        }
+    }
+
     /// Disegno del proiettile: l'immagine dal server se c'è, altrimenti una forma semplice dello stesso colore
     static func projectileNode(kind: String, team: Int) -> SKNode {
         let sizes: [String: CGFloat] = ["coconut": 15, "scoop": 16, "melon": 18, "buoy": 16, "note": 15, "bubble": 13, "harpoon": 24, "hook": 16,

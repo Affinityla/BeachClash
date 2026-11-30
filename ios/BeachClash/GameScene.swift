@@ -11,6 +11,7 @@ final class GameScene: SKScene {
     var phase: Phase = .menu
     var entities: [Entity] = []
     var projectiles: [Projectile] = []
+    var pendingActions: [(CGFloat, () -> Void)] = []
     var elixir: [CGFloat] = [5, 5]
     var crowns: [Int] = [0, 0]
     var timeLeft: CGFloat = 180
@@ -511,7 +512,9 @@ final class GameScene: SKScene {
         world.removeAllChildren()
         fx.removeAllChildren()
         entities = []
+        projectiles.forEach { $0.shadow?.removeFromParent() }
         projectiles = []
+        pendingActions = []
         vortices = []
         matchPlays = [[:], [:]]
         matchDealt = [[:], [:]]
@@ -1112,6 +1115,7 @@ final class GameScene: SKScene {
         for e in entities where !e.dead {
             updateEntity(e, dt: dt)
         }
+        updatePending(dt: dt)
         updateProjectiles(dt: dt)
         updateVortices(dt: dt)
         separate()
@@ -1359,39 +1363,20 @@ final class GameScene: SKScene {
             }
             return
         }
+        faceTarget(a, t)
         if a.range > 30 {
-            Sfx.play("shoot", on: self, minGap: 0.09)
             let kind = Art.projectileKind(source: a.sourceId, beh: a.beh, isTower: a.isTower)
-            let stun: CGFloat = a.beh == "fotografo" ? 0.5 : (a.beh == "gelataio" ? 0.25 : 0)
-            let slow: CGFloat = a.beh == "bagnina" ? 2.5 : 0
-            let from = CGPoint(x: a.pos.x, y: a.pos.y + (a.isTower ? 26 : 10))
-            if kind == "water" || kind == "flash" || kind == "light" {
-                // getto d'acqua, flash o raggio di luce: colpiscono subito, con il loro effetto
-                beamFX(kind: kind, from: from, to: t.pos, team: a.team)
-                landHit(t, dmg: a.dmg, source: a.sourceId, team: a.team, splash: a.def?.splash ?? 0, hitsAir: a.canHitAir, stun: stun, slow: slow, kind: kind)
-            } else {
-                let node = Art.projectileNode(kind: kind, team: a.team)
-                let p = Projectile(from: from, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
-                p.kind = kind
-                p.splash = a.def?.splash ?? 0
-                p.stunOnHit = stun
-                p.slowOnHit = slow
-                p.hitsAir = a.canHitAir
-                switch kind {
-                case "coconut", "melon", "slipper", "juggle": p.arc = 34; p.spin = 9; p.speed = 260
-                case "scoop", "sand": p.arc = 30; p.speed = 270
-                case "buoy", "volley", "soccer": p.arc = 30; p.spin = 7; p.speed = 280
-                case "cannon": p.arc = 44; p.speed = 240
-                case "harpoon", "hook": p.faceDir = true; p.speed = 420
-                case "ball": p.arc = 10; p.speed = 430
-                case "note", "bubble": p.wobble = true; p.speed = 220
-                case "wrench": p.spin = 12; p.arc = 20; p.speed = 300
-                default: p.speed = 340
-                }
-                fx.addChild(p.node)
-                projectiles.append(p)
+            if a.isTower {
+                fireRanged(a, t, kind: kind)
+                return
             }
-            if a.isTower { a.art?.run(SKAction.sequence([SKAction.scale(to: 1.06, duration: 0.05), SKAction.scale(to: 1.0, duration: 0.1)])) }
+            // prima il gesto (carica il braccio), poi parte il colpo: così il lancio coincide con l'animazione
+            playAttackAnim(a, t)
+            let windup: CGFloat = (kind == "water" || kind == "light" || kind == "flash") ? 0.1 : 0.17
+            later(windup) { [weak self, weak a, weak t] in
+                guard let self = self, let a = a, let t = t, !a.dead, !t.dead else { return }
+                self.fireRanged(a, t, kind: kind)
+            }
         } else {
             var dmg = a.dmg
             if a.firstHit {
@@ -1399,34 +1384,16 @@ final class GameScene: SKScene {
                 if a.beh == "bagnino" && !t.isStructure {
                     t.stun = max(t.stun, 0.8)
                     floatText("Fiii!", at: CGPoint(x: a.pos.x, y: a.pos.y + 18), color: .white)
+                    whistleFX(at: a.pos)
                 }
                 a.firstHit = false
             }
-            if let atkF = a.dirFrames["atk"], let sp = Art.sprite(of: a.art) {
-                sp.removeAction(forKey: "walk")
-                a.animDir = ""
-                let idle = a.dirFrames[a.dir]?.first
-                // l'attacco dura circa mezzo secondo qualunque sia il numero di fotogrammi
-                let atkStep = max(0.03, min(0.09, 0.5 / Double(atkF.count)))
-                sp.run(SKAction.sequence([SKAction.animate(with: atkF, timePerFrame: atkStep, resize: false, restore: false),
-                                          SKAction.run { if let i = idle { sp.texture = i } }]), withKey: "atk")
-            } else if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
-                sp.removeAction(forKey: "walk")
-                let base = a.baseTexture
-                sp.run(SKAction.sequence([SKAction.setTexture(atk), SKAction.wait(forDuration: 0.22),
-                                          SKAction.run { if let b = base { sp.texture = b } }]), withKey: "atk")
-            } else if let sp = Art.sprite(of: a.art), sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
-                // illustrazione singola: scatto d'attacco (carica, colpo, ritorno)
-                let lean: CGFloat = (t.pos.x < a.pos.x ? 1 : -1) * 0.18
-                sp.run(SKAction.sequence([
-                    SKAction.group([SKAction.scaleY(to: 0.86, duration: 0.07), SKAction.rotate(toAngle: -lean * 0.5, duration: 0.07)]),
-                    SKAction.group([SKAction.scaleY(to: 1.12, duration: 0.06), SKAction.rotate(toAngle: lean, duration: 0.06)]),
-                    SKAction.group([SKAction.scaleY(to: 1.0, duration: 0.14), SKAction.rotate(toAngle: 0, duration: 0.14)])
-                ]), withKey: "atk")
-            }
-            if t.pos.x != a.pos.x { a.facing = t.pos.x < a.pos.x ? -1 : 1 }
+            playAttackAnim(a, t)
+            let mk = Art.meleeKind(a.sourceId)
+            let heavy = ["smash", "bite", "ram"].contains(mk) && a.maxHp >= 900
             applyDamage(t, dmg, source: a.sourceId)
-            spark(at: CGPoint(x: (a.pos.x + t.pos.x) / 2, y: (a.pos.y + t.pos.y) / 2 + 4), color: UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1))
+            meleeFX(kind: mk, from: a, to: t)
+            if heavy { squash(t, amount: 0.22) } else { squash(t, amount: 0.1) }
             if let sp = a.def?.splash, sp > 0 {
                 splashDamage(center: t.pos, radius: sp, amount: dmg * 0.8, team: a.team, hitsAir: a.canHitAir, except: t, source: a.sourceId)
             }
@@ -1435,11 +1402,270 @@ final class GameScene: SKScene {
                     applyDamage(o, dmg * 0.8, source: a.sourceId)
                 }
             }
+            // affondo verso il bersaglio: più lungo per i pesi massimi
             let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
             let d = max(hypot(dx, dy), 0.01)
-            a.art?.run(SKAction.sequence([SKAction.moveBy(x: dx / d * 5, y: dy / d * 5, duration: 0.06),
-                                          SKAction.moveBy(x: -dx / d * 5, y: -dy / d * 5, duration: 0.1)]))
+            let lunge: CGFloat = heavy ? 9 : (mk == "ram" ? 8 : 5)
+            a.lungeDir = CGPoint(x: dx / d * lunge, y: dy / d * lunge)
+            a.lungeT = 0.26
         }
+    }
+
+    /// Ritardo in tempo di gioco (si ferma con la partita)
+    func later(_ t: CGFloat, _ f: @escaping () -> Void) {
+        pendingActions.append((t, f))
+    }
+
+    func updatePending(dt: CGFloat) {
+        guard !pendingActions.isEmpty else { return }
+        var keep: [(CGFloat, () -> Void)] = []
+        var fire: [() -> Void] = []
+        for (t, f) in pendingActions {
+            if t - dt <= 0 { fire.append(f) } else { keep.append((t - dt, f)) }
+        }
+        pendingActions = keep
+        fire.forEach { $0() }
+    }
+
+    /// Si gira verso il bersaglio prima di colpire
+    func faceTarget(_ a: Entity, _ t: Entity) {
+        guard !a.isStructure else { return }
+        let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
+        if abs(dx) > 2 { a.facing = dx < 0 ? -1 : 1 }
+        if !a.dirFrames.isEmpty {
+            if abs(dx) > abs(dy) * 1.2 { a.dir = "side" } else { a.dir = dy > 0 ? "back" : "front" }
+        }
+    }
+
+    func playAttackAnim(_ a: Entity, _ t: Entity) {
+        if let atkF = a.dirFrames["atk"], let sp = Art.sprite(of: a.art) {
+            sp.removeAction(forKey: "walk")
+            a.animDir = ""
+            let idle = a.dirFrames[a.dir]?.first
+            // l'attacco dura circa mezzo secondo qualunque sia il numero di fotogrammi
+            let atkStep = max(0.03, min(0.09, 0.5 / Double(atkF.count)))
+            sp.run(SKAction.sequence([SKAction.animate(with: atkF, timePerFrame: atkStep, resize: false, restore: false),
+                                      SKAction.run { if let i = idle { sp.texture = i } }]), withKey: "atk")
+        } else if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
+            sp.removeAction(forKey: "walk")
+            let base = a.baseTexture
+            sp.run(SKAction.sequence([SKAction.setTexture(atk), SKAction.wait(forDuration: 0.22),
+                                      SKAction.run { if let b = base { sp.texture = b } }]), withKey: "atk")
+        } else if let sp = Art.sprite(of: a.art), sp.action(forKey: "atk") == nil, sp.action(forKey: "spawn") == nil {
+            // illustrazione singola: scatto d'attacco (carica, colpo, ritorno)
+            let lean: CGFloat = (t.pos.x < a.pos.x ? 1 : -1) * 0.18
+            sp.run(SKAction.sequence([
+                SKAction.group([SKAction.scaleY(to: 0.86, duration: 0.07), SKAction.rotate(toAngle: -lean * 0.5, duration: 0.07)]),
+                SKAction.group([SKAction.scaleY(to: 1.12, duration: 0.06), SKAction.rotate(toAngle: lean, duration: 0.06)]),
+                SKAction.group([SKAction.scaleY(to: 1.0, duration: 0.14), SKAction.rotate(toAngle: 0, duration: 0.14)])
+            ]), withKey: "atk")
+        }
+    }
+
+    func fireRanged(_ a: Entity, _ t: Entity, kind: String) {
+        Sfx.play("shoot", on: self, minGap: 0.09)
+        let stun: CGFloat = a.beh == "fotografo" ? 0.5 : (a.beh == "gelataio" ? 0.25 : 0)
+        let slow: CGFloat = a.beh == "bagnina" ? 2.5 : 0
+        // il colpo parte dalla mano, dal lato verso cui guarda
+        let hand: CGFloat = a.isStructure ? 0 : a.facing * a.radius * 0.6
+        let from = CGPoint(x: a.pos.x + hand, y: a.pos.y + (a.isTower ? 26 : a.radius + 4))
+        if kind == "water" || kind == "flash" || kind == "light" {
+            beamFX(kind: kind, from: from, to: t.pos, team: a.team)
+            let delay: CGFloat = kind == "water" ? 0.1 : 0
+            let dmg = a.dmg, src = a.sourceId, team = a.team, spl = a.def?.splash ?? 0, air = a.canHitAir
+            later(delay) { [weak self, weak t] in
+                guard let self = self, let t = t, !t.dead else { return }
+                self.landHit(t, dmg: dmg, source: src, team: team, splash: spl, hitsAir: air, stun: stun, slow: slow, kind: kind)
+            }
+        } else {
+            let node = Art.projectileNode(kind: kind, team: a.team)
+            let p = Projectile(from: from, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
+            p.kind = kind
+            p.splash = a.def?.splash ?? 0
+            p.stunOnHit = stun
+            p.slowOnHit = slow
+            p.hitsAir = a.canHitAir
+            switch kind {
+            case "coconut", "melon", "slipper", "juggle": p.arc = 34; p.spin = 9; p.speed = 260
+            case "scoop", "sand": p.arc = 30; p.speed = 270
+            case "buoy", "volley", "soccer": p.arc = 30; p.spin = 7; p.speed = 280
+            case "cannon": p.arc = 44; p.speed = 240
+            case "harpoon", "hook": p.faceDir = true; p.speed = 420
+            case "ball": p.arc = 10; p.speed = 430
+            case "note", "bubble": p.wobble = true; p.speed = 220
+            case "wrench": p.spin = 12; p.arc = 20; p.speed = 300
+            default: p.speed = a.isTower ? 380 : 340
+            }
+            if a.isTower { p.arc = 8 }
+            // ombra a terra per i colpi lanciati in aria: fa capire dove cadranno
+            if p.arc > 12 && !t.flying {
+                let sh = SKShapeNode(ellipseOf: CGSize(width: 10, height: 4))
+                sh.fillColor = UIColor(white: 0, alpha: 0.28)
+                sh.strokeColor = .clear
+                sh.position = from
+                sh.zPosition = 8
+                fx.addChild(sh)
+                p.shadow = sh
+            }
+            if kind == "cannon" { muzzleFX(at: from, dir: CGPoint(x: t.pos.x - from.x, y: t.pos.y - from.y)) }
+            // il proiettile "esce" dalla mano: parte piccolo e cresce subito
+            node.setScale(0.4)
+            node.run(SKAction.scale(to: 1, duration: 0.08))
+            fx.addChild(p.node)
+            projectiles.append(p)
+        }
+        if a.isTower { a.art?.run(SKAction.sequence([SKAction.scale(to: 1.06, duration: 0.05), SKAction.scale(to: 1.0, duration: 0.1)])) }
+    }
+
+    /// Schiacciata del bersaglio colpito (non le torri, che già tremano)
+    func squash(_ t: Entity, amount: CGFloat) {
+        guard !t.isStructure, let art = t.art, art.action(forKey: "squash") == nil else { return }
+        art.run(SKAction.sequence([SKAction.group([SKAction.scaleX(to: 1 + amount * 0.6, duration: 0.05), SKAction.scaleY(to: 1 - amount, duration: 0.05)]),
+                                   SKAction.group([SKAction.scaleX(to: 1, duration: 0.12), SKAction.scaleY(to: 1, duration: 0.12)])]), withKey: "squash")
+    }
+
+    func muzzleFX(at p: CGPoint, dir: CGPoint) {
+        let d = max(hypot(dir.x, dir.y), 0.01)
+        let f = Art.circle(7, fill: UIColor(red: 1, green: 0.85, blue: 0.4, alpha: 0.95))
+        f.position = p
+        f.zPosition = 72
+        fx.addChild(f)
+        f.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1.8, duration: 0.08), SKAction.fadeOut(withDuration: 0.12)]), SKAction.removeFromParent()]))
+        for _ in 0..<4 {
+            let sm = Art.circle(CGFloat.random(in: 3...5), fill: UIColor(white: 0.85, alpha: 0.7))
+            sm.position = p
+            sm.zPosition = 71
+            fx.addChild(sm)
+            sm.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: dir.x / d * 10 + CGFloat.random(in: -5...5), y: dir.y / d * 10 + CGFloat.random(in: 2...8), duration: 0.45),
+                                                      SKAction.fadeOut(withDuration: 0.45), SKAction.scale(to: 2, duration: 0.45)]), SKAction.removeFromParent()]))
+        }
+    }
+
+    func whistleFX(at p: CGPoint) {
+        for i in 0..<2 {
+            let r = Art.circle(10, fill: .clear, stroke: UIColor(white: 1, alpha: 0.9), width: 1.5)
+            r.position = CGPoint(x: p.x, y: p.y + 14)
+            r.zPosition = 75
+            r.alpha = 0
+            fx.addChild(r)
+            r.run(SKAction.sequence([SKAction.wait(forDuration: Double(i) * 0.12), SKAction.fadeIn(withDuration: 0.01),
+                                     SKAction.group([SKAction.scale(to: 2.6, duration: 0.35), SKAction.fadeOut(withDuration: 0.35)]), SKAction.removeFromParent()]))
+        }
+    }
+
+    /// Effetto del colpo corpo a corpo, diverso per tipo: chele, morso, botta, fendente, carica…
+    func meleeFX(kind: String, from a: Entity, to t: Entity) {
+        let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
+        let d = max(hypot(dx, dy), 0.01)
+        let ang = atan2(dy, dx)
+        let hit = CGPoint(x: t.pos.x - dx / d * t.radius * 0.5, y: t.pos.y - dy / d * t.radius * 0.5 + 4)
+        func arc(_ r: CGFloat, _ a0: CGFloat, _ a1: CGFloat, color: UIColor, width: CGFloat) -> SKShapeNode {
+            let path = CGMutablePath()
+            path.addArc(center: .zero, radius: r, startAngle: a0, endAngle: a1, clockwise: false)
+            let s = SKShapeNode(path: path)
+            s.strokeColor = color
+            s.lineWidth = width
+            s.lineCap = .round
+            s.zPosition = 78
+            return s
+        }
+        switch kind {
+        case "pinch":
+            // due chele che si chiudono sul bersaglio
+            for side in [-1.0, 1.0] as [CGFloat] {
+                let c = arc(7, -0.9, 0.9, color: UIColor(red: 1, green: 0.4, blue: 0.25, alpha: 1), width: 2.5)
+                c.position = hit
+                c.zRotation = ang + .pi + side * 0.9
+                fx.addChild(c)
+                c.run(SKAction.sequence([SKAction.rotate(byAngle: -side * 0.8, duration: 0.08), SKAction.fadeOut(withDuration: 0.12), SKAction.removeFromParent()]))
+            }
+            starBurst(at: hit, color: UIColor(red: 1, green: 0.9, blue: 0.6, alpha: 1), n: 4, size: 0.8)
+        case "bite":
+            // fauci che si chiudono: due archi bianchi, sopra e sotto
+            for side in [1.0, -1.0] as [CGFloat] {
+                let j = arc(10, .pi * 0.15, .pi * 0.85, color: .white, width: 3)
+                j.position = CGPoint(x: hit.x, y: hit.y + side * 9)
+                j.yScale = side
+                fx.addChild(j)
+                j.run(SKAction.sequence([SKAction.moveBy(x: 0, y: -side * 7, duration: 0.07), SKAction.fadeOut(withDuration: 0.12), SKAction.removeFromParent()]))
+            }
+            for _ in 0..<3 {
+                let dr = Art.circle(1.8, fill: UIColor(red: 0.55, green: 0.85, blue: 1, alpha: 1))
+                dr.position = hit
+                dr.zPosition = 79
+                fx.addChild(dr)
+                dr.run(SKAction.sequence([SKAction.moveBy(x: CGFloat.random(in: -14...14), y: CGFloat.random(in: 4...14), duration: 0.25),
+                                          SKAction.fadeOut(withDuration: 0.1), SKAction.removeFromParent()]))
+            }
+        case "smash":
+            // botta pesante: polvere a terra e onda d'urto
+            dustRing(at: t.pos, radius: t.radius + 6)
+            let ring = Art.circle(t.radius + 4, fill: .clear, stroke: UIColor(white: 1, alpha: 0.85), width: 2.5)
+            ring.position = t.pos
+            ring.zPosition = 77
+            ring.setScale(0.5)
+            fx.addChild(ring)
+            ring.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1.5, duration: 0.18), SKAction.fadeOut(withDuration: 0.22)]), SKAction.removeFromParent()]))
+            starBurst(at: hit, color: UIColor(red: 1, green: 0.85, blue: 0.4, alpha: 1), n: 6, size: 1.2)
+            if a.maxHp >= 2000 { shake(2) }
+        case "slash":
+            // fendente: scia bianca curva
+            let s = arc(14, -1.1, 1.1, color: UIColor(white: 1, alpha: 0.95), width: 3.5)
+            s.position = hit
+            s.zRotation = ang + .pi
+            s.glowWidth = 2
+            fx.addChild(s)
+            s.run(SKAction.sequence([SKAction.group([SKAction.rotate(byAngle: -0.8, duration: 0.1), SKAction.fadeOut(withDuration: 0.16)]), SKAction.removeFromParent()]))
+        case "bonk":
+            // padella o racchetta: "dong" con stelline
+            let r = Art.circle(6, fill: .clear, stroke: UIColor(red: 1, green: 0.95, blue: 0.5, alpha: 1), width: 2)
+            r.position = hit
+            r.zPosition = 78
+            fx.addChild(r)
+            r.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 2.4, duration: 0.16), SKAction.fadeOut(withDuration: 0.18)]), SKAction.removeFromParent()]))
+            starBurst(at: hit, color: UIColor(red: 1, green: 0.95, blue: 0.4, alpha: 1), n: 5, size: 1)
+        case "ram":
+            // carica: linee di velocità dietro e polvere all'urto
+            for i in 0..<3 {
+                let l = SKShapeNode(rectOf: CGSize(width: 14, height: 1.6), cornerRadius: 0.8)
+                l.fillColor = UIColor(white: 1, alpha: 0.8)
+                l.strokeColor = .clear
+                l.zRotation = ang
+                l.position = CGPoint(x: a.pos.x - dx / d * 12 + CGFloat(i - 1) * -dy / d * 6, y: a.pos.y - dy / d * 12 + CGFloat(i - 1) * dx / d * 6)
+                l.zPosition = 30
+                fx.addChild(l)
+                l.run(SKAction.sequence([SKAction.group([SKAction.moveBy(x: -dx / d * 10, y: -dy / d * 10, duration: 0.18), SKAction.fadeOut(withDuration: 0.18)]), SKAction.removeFromParent()]))
+            }
+            puff(at: hit, count: 4)
+        case "sting":
+            spark(at: hit, color: UIColor(red: 1, green: 0.4, blue: 0.4, alpha: 1))
+        default:
+            starBurst(at: hit, color: UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1), n: 4, size: 0.9)
+        }
+    }
+
+    /// Stellina a raggi (colpo a segno)
+    func starBurst(at p: CGPoint, color: UIColor, n: Int, size: CGFloat) {
+        let path = CGMutablePath()
+        let pts = n * 2
+        for i in 0..<pts {
+            let r: CGFloat = (i % 2 == 0 ? 9 : 3.5) * size
+            let a = CGFloat(i) / CGFloat(pts) * 2 * .pi + .pi / 2
+            let q = CGPoint(x: cos(a) * r, y: sin(a) * r)
+            if i == 0 { path.move(to: q) } else { path.addLine(to: q) }
+        }
+        path.closeSubpath()
+        let st = SKShapeNode(path: path)
+        st.fillColor = color
+        st.strokeColor = UIColor(white: 1, alpha: 0.9)
+        st.lineWidth = 1
+        st.position = p
+        st.zPosition = 79
+        st.setScale(0.4)
+        st.zRotation = CGFloat.random(in: 0...1)
+        fx.addChild(st)
+        st.run(SKAction.sequence([SKAction.scale(to: 1.2, duration: 0.06), SKAction.group([SKAction.scale(to: 0.8, duration: 0.12), SKAction.fadeOut(withDuration: 0.12)]),
+                                  SKAction.removeFromParent()]))
     }
 
     func applyDamage(_ t: Entity, _ amount: CGFloat, source: String) {
@@ -1474,32 +1700,56 @@ final class GameScene: SKScene {
     func updateProjectiles(dt: CGFloat) {
         var keep: [Projectile] = []
         for p in projectiles {
-            guard let t = p.target, !t.dead else {
-                p.node.removeFromParent()
-                continue
-            }
-            let dx = t.pos.x - p.pos.x
-            let dy = t.pos.y - p.pos.y
+            // se il bersaglio muore in volo il colpo prosegue fino all'ultimo punto e cade a terra
+            if let t = p.target, !t.dead { p.aim = t.pos } else { p.target = nil }
+            let dx = p.aim.x - p.pos.x
+            let dy = p.aim.y - p.pos.y
             let d = hypot(dx, dy)
             let step: CGFloat = p.speed * dt
             if d <= max(step, 6) {
-                landHit(t, dmg: p.dmg, source: p.source, team: p.team, splash: p.splash, hitsAir: p.hitsAir, stun: p.stunOnHit, slow: p.slowOnHit, kind: p.kind)
+                if let t = p.target {
+                    landHit(t, dmg: p.dmg, source: p.source, team: p.team, splash: p.splash, hitsAir: p.hitsAir, stun: p.stunOnHit, slow: p.slowOnHit, kind: p.kind)
+                } else {
+                    impactFX(kind: p.kind, at: p.aim)
+                    if p.splash > 0 {
+                        splashDamage(center: p.aim, radius: p.splash, amount: p.dmg * 0.8, team: p.team, hitsAir: p.hitsAir, except: nil, source: p.source)
+                    }
+                }
                 p.node.removeFromParent()
+                p.shadow?.removeFromParent()
                 continue
             }
             p.pos = CGPoint(x: p.pos.x + dx / d * step, y: p.pos.y + dy / d * step)
             // traiettoria: ad arco per chi lancia, dritta per arpione e amo, ondeggiante per note e bolle
             let prog = max(0, min(1, 1 - d / max(p.total, d)))
             var off = CGPoint.zero
-            if p.arc > 0 { off.y = sin(prog * .pi) * p.arc * min(1, p.total / 110) }
+            var h: CGFloat = 0
+            if p.arc > 0 { h = sin(prog * .pi) * p.arc * min(1, p.total / 110); off.y = h }
             if p.wobble { off.x = sin(prog * 14) * 4; off.y = cos(prog * 11) * 3 }
             p.node.position = CGPoint(x: p.pos.x + off.x, y: p.pos.y + off.y)
+            // in alto il proiettile sembra più vicino (più grande), l'ombra si stringe
+            if p.arc > 12 { p.node.setScale(1 + h / 110) }
+            if let sh = p.shadow {
+                sh.position = p.pos
+                sh.setScale(max(0.45, 1 - h / 70))
+                sh.alpha = max(0.4, 1 - h / 90)
+            }
             if p.spin != 0 { p.node.zRotation += p.spin * dt * (dx < 0 ? 1 : -1) }
-            if p.faceDir { p.node.zRotation = atan2(dy, dx) }
+            if p.faceDir {
+                // con l'arco la punta segue la curva
+                let slope = p.arc > 0 ? cos(prog * .pi) * p.arc * .pi / max(p.total, 1) * min(1, p.total / 110) : 0
+                p.node.zRotation = atan2(dy / d + slope, dx / d)
+            }
             p.trail += dt
-            if p.trail > 0.035 && (p.kind == "drop" || p.kind == "cannon" || p.kind == "bubble") {
+            if p.trail > 0.035 && ["drop", "cannon", "bubble", "harpoon", "note"].contains(p.kind) {
                 p.trail = 0
-                let c: UIColor = p.kind == "cannon" ? UIColor(white: 0.85, alpha: 0.6) : UIColor(red: 0.6, green: 0.88, blue: 1, alpha: 0.7)
+                let c: UIColor
+                switch p.kind {
+                case "cannon": c = UIColor(white: 0.85, alpha: 0.6)
+                case "note": c = UIColor(red: 1, green: 0.8, blue: 0.95, alpha: 0.6)
+                case "harpoon": c = UIColor(white: 1, alpha: 0.5)
+                default: c = UIColor(red: 0.6, green: 0.88, blue: 1, alpha: 0.7)
+                }
                 let dot = Art.circle(p.kind == "cannon" ? 3.5 : 1.8, fill: c)
                 dot.position = p.node.position
                 dot.zPosition = 59
@@ -1515,6 +1765,8 @@ final class GameScene: SKScene {
     func landHit(_ t: Entity, dmg: CGFloat, source: String, team: Int, splash: CGFloat, hitsAir: Bool, stun: CGFloat, slow: CGFloat, kind: String) {
         applyDamage(t, dmg, source: source)
         impactFX(kind: kind, at: t.pos)
+        squash(t, amount: ["cannon", "coconut", "melon", "slipper", "buoy"].contains(kind) ? 0.2 : 0.08)
+        if kind == "water" || kind == "drop" || kind == "bubble" { puddle(at: t.pos, size: kind == "water" ? 1 : 0.6) }
         if slow > 0 && !t.isStructure { t.slow = max(t.slow, slow) }
         if stun > 0 && !t.isTower {
             t.stun = max(t.stun, stun)
@@ -1567,14 +1819,43 @@ final class GameScene: SKScene {
         let mid = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + (kind == "water" ? 12 : 0))
         path.addQuadCurve(to: to, control: mid)
         if kind == "water" {
-            for (w, c) in [(5.0, UIColor(red: 0.2, green: 0.55, blue: 0.9, alpha: 0.9)), (2.4, UIColor(red: 0.75, green: 0.95, blue: 1, alpha: 1))] {
-                let s = SKShapeNode(path: path)
-                s.strokeColor = c
-                s.lineWidth = CGFloat(w)
-                s.lineCap = .round
-                s.zPosition = 70
-                fx.addChild(s)
-                s.run(SKAction.sequence([SKAction.wait(forDuration: 0.08), SKAction.fadeOut(withDuration: 0.15), SKAction.removeFromParent()]))
+            // getto vero: si allunga dalla pistola al bersaglio, poi le gocce cadono
+            func q(_ u: CGFloat) -> CGPoint {
+                let v = 1 - u
+                return CGPoint(x: v * v * from.x + 2 * v * u * mid.x + u * u * to.x, y: v * v * from.y + 2 * v * u * mid.y + u * u * to.y)
+            }
+            let layers: [(CGFloat, UIColor)] = [(5.5, UIColor(red: 0.18, green: 0.52, blue: 0.92, alpha: 0.85)), (2.6, UIColor(red: 0.78, green: 0.96, blue: 1, alpha: 1))]
+            let steps = 6
+            for i in 1...steps {
+                let u = CGFloat(i) / CGFloat(steps)
+                let part = CGMutablePath()
+                part.move(to: from)
+                for j in 1...(i * 3) { part.addLine(to: q(u * CGFloat(j) / CGFloat(i * 3))) }
+                for (w, c) in layers {
+                    let sn = SKShapeNode(path: part)
+                    sn.strokeColor = c
+                    sn.lineWidth = w
+                    sn.lineCap = .round
+                    sn.zPosition = 70
+                    sn.alpha = 0
+                    fx.addChild(sn)
+                    let show = Double(i - 1) * 0.016
+                    sn.run(SKAction.sequence([SKAction.wait(forDuration: show), SKAction.fadeIn(withDuration: 0),
+                                              SKAction.wait(forDuration: i == steps ? 0.12 : 0.017), SKAction.fadeOut(withDuration: i == steps ? 0.14 : 0),
+                                              SKAction.removeFromParent()]))
+                }
+            }
+            for k in 0..<5 {
+                let u = CGFloat.random(in: 0.2...0.95)
+                let pt = q(u)
+                let dr = Art.circle(CGFloat.random(in: 1.2...2.2), fill: UIColor(red: 0.7, green: 0.92, blue: 1, alpha: 0.9))
+                dr.position = pt
+                dr.zPosition = 69
+                dr.alpha = 0
+                fx.addChild(dr)
+                dr.run(SKAction.sequence([SKAction.wait(forDuration: 0.1 + Double(k) * 0.02), SKAction.fadeIn(withDuration: 0),
+                                          SKAction.group([SKAction.moveBy(x: CGFloat.random(in: -4...4), y: -10, duration: 0.25), SKAction.fadeOut(withDuration: 0.25)]),
+                                          SKAction.removeFromParent()]))
             }
         } else {
             let s = SKShapeNode(path: path)
@@ -1591,6 +1872,19 @@ final class GameScene: SKScene {
             fx.addChild(fl)
             fl.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 2, duration: 0.12), SKAction.fadeOut(withDuration: 0.15)]), SKAction.removeFromParent()]))
         }
+    }
+
+    /// Pozzanghera che si allarga e svanisce sotto chi è stato bagnato
+    func puddle(at p: CGPoint, size: CGFloat) {
+        let pd = SKShapeNode(ellipseOf: CGSize(width: 22 * size, height: 8 * size))
+        pd.fillColor = UIColor(red: 0.35, green: 0.7, blue: 1, alpha: 0.45)
+        pd.strokeColor = UIColor(red: 0.75, green: 0.93, blue: 1, alpha: 0.7)
+        pd.lineWidth = 1
+        pd.position = CGPoint(x: p.x, y: p.y - 6)
+        pd.zPosition = 7
+        pd.setScale(0.3)
+        fx.addChild(pd)
+        pd.run(SKAction.sequence([SKAction.scale(to: 1, duration: 0.15), SKAction.wait(forDuration: 0.4), SKAction.fadeOut(withDuration: 0.5), SKAction.removeFromParent()]))
     }
 
     func separate() {
@@ -1652,7 +1946,15 @@ final class GameScene: SKScene {
                     SKAction.removeFromParent()]))
                 if !e.isStructure && !e.flying { ghost(at: e.pos) }
             } else {
-                e.node.position = e.pos
+                // affondo d'attacco: avanti veloce, ritorno morbido
+                var off = CGPoint.zero
+                if e.lungeT > 0 {
+                    e.lungeT = max(0, e.lungeT - dt)
+                    let k = 1 - e.lungeT / 0.26
+                    let prof = k < 0.3 ? k / 0.3 : max(0, 1 - (k - 0.3) / 0.7)
+                    off = CGPoint(x: e.lungeDir.x * prof, y: e.lungeDir.y * prof)
+                }
+                e.node.position = CGPoint(x: e.pos.x + off.x, y: e.pos.y + off.y)
                 e.node.zPosition = e.flying ? 50 : 10 + (H - e.pos.y) * 0.01
                 let ratio = max(0, e.hp / e.maxHp)
                 e.hpFill.size = CGSize(width: e.barWidth * ratio, height: 4)
