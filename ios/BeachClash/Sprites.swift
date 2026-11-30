@@ -175,11 +175,11 @@ enum Sprites {
         var out: [String: [SKTexture]] = [:]
         for v in ["front", "back", "side", "atk"] {
             var fr: [SKTexture] = []
-            for k in 0..<4 {
+            for k in 0..<16 {
                 guard let t = external("unit_\(id)_\(v)\(k)") else { break }
                 fr.append(t)
             }
-            if fr.count == 4 { out[v] = fr }
+            if fr.count >= 2 { out[v] = fr }
         }
         return (out["front"] != nil && out["back"] != nil && out["side"] != nil) ? out : [:]
     }

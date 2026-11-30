@@ -1384,7 +1384,9 @@ final class GameScene: SKScene {
                 sp.removeAction(forKey: "walk")
                 a.animDir = ""
                 let idle = a.dirFrames[a.dir]?.first
-                sp.run(SKAction.sequence([SKAction.animate(with: atkF, timePerFrame: 0.08, resize: false, restore: false),
+                // l'attacco dura circa mezzo secondo qualunque sia il numero di fotogrammi
+                let atkStep = max(0.03, min(0.09, 0.5 / Double(atkF.count)))
+                sp.run(SKAction.sequence([SKAction.animate(with: atkF, timePerFrame: atkStep, resize: false, restore: false),
                                           SKAction.run { if let i = idle { sp.texture = i } }]), withKey: "atk")
             } else if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
                 sp.removeAction(forKey: "walk")
@@ -1584,7 +1586,9 @@ final class GameScene: SKScene {
                                 sp.removeAction(forKey: "walk")
                                 e.animDir = e.dir
                                 if let fr = e.dirFrames[e.dir] {
-                                    sp.run(SKAction.repeatForever(SKAction.animate(with: fr, timePerFrame: 0.11, resize: false, restore: false)), withKey: "walk")
+                                    // un passo completo dura circa 0,45 s ogni 4 fotogrammi, più fluido con 8 o 16
+                                    let step = fr.count <= 4 ? 0.11 : (fr.count <= 8 ? 0.075 : 0.055)
+                                    sp.run(SKAction.repeatForever(SKAction.animate(with: fr, timePerFrame: step, resize: false, restore: false)), withKey: "walk")
                                 }
                             }
                             art.zRotation += (sin(e.walk) * 0.03 - art.zRotation) * min(1, dt * 10)
