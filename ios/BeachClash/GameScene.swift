@@ -30,6 +30,7 @@ final class GameScene: SKScene {
     var doubleAnnounced = false
     var matchPlays: [[String: Int]] = [[:], [:]]
     var matchDealt: [[String: CGFloat]] = [[:], [:]]
+    var matchTaken: [[String: CGFloat]] = [[:], [:]]
     var statsPanel: SKNode?
     var confirmPanel: SKNode?
     var emotePanel: SKNode?
@@ -530,6 +531,7 @@ final class GameScene: SKScene {
         vortices = []
         matchPlays = [[:], [:]]
         matchDealt = [[:], [:]]
+        matchTaken = [[:], [:]]
         endingStarted = false
         deployedCount = 0
         spellCount = 0
@@ -1727,6 +1729,7 @@ final class GameScene: SKScene {
         t.hp -= amount
         if amount >= 20 { Sfx.play("hit", on: self, minGap: 0.08) }
         if source != "torre" { matchDealt[1 - t.team][source, default: 0] += amount }
+        if let tid = t.def?.id, !t.isTower { matchTaken[t.team][tid, default: 0] += min(amount, max(0, t.hp + amount)) }
         if t.isKing { t.active = true }
         if t.team == 0 && t.isTower {
             damageBy[source, default: 0] += amount
@@ -2990,7 +2993,10 @@ final class GameScene: SKScene {
         }
         let ups = Levels.autoUpgrade()
         if !ups.isEmpty { prizeText += "\n⬆ Salite di livello: " + Levels.upgradeText(ups) }
-        let changes = Balance.record(plays: matchPlays, dealt: matchDealt, winner: winnerTeam)
+        let myLv = matchPlays[0].keys.map { CGFloat(Levels.level($0)) }
+        let avgLv = myLv.isEmpty ? CGFloat(botLevel) : myLv.reduce(0, +) / CGFloat(myLv.count)
+        let gap = avgLv - CGFloat(botLevel)
+        let changes = Balance.record(plays: matchPlays, dealt: matchDealt, taken: matchTaken, winner: winnerTeam, levelGap: [0: gap, 1: -gap])
         if winnerTeam == 0 { Sfx.play("win", on: self) } else if winnerTeam == 1 { Sfx.play("lose", on: self) }
         if winnerTeam == 0 { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         else if winnerTeam == 1 { UINotificationFeedbackGenerator().notificationOccurred(.error) }

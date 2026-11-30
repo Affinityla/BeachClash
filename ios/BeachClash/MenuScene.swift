@@ -1864,9 +1864,13 @@ final class MenuScene: SKScene {
         content.addChild(bt)
         y -= 16
         let logL = SKLabelNode(fontNamed: "AvenirNext-Medium")
-        let recent = Balance.log.suffix(3)
-        logL.text = recent.isEmpty ? "L'IA osserva ogni partita e corregge le carte troppo forti o troppo deboli. Nessuna modifica finora." : recent.map { "• " + $0 }.joined(separator: "\n")
-        logL.fontSize = 11
+        let recent = Balance.log.suffix(2)
+        let tuned = Balance.summary(limit: 3)
+        var txt = "L'IA ritocca vita o danni a piccoli passi, solo con dati sicuri."
+        if !recent.isEmpty { txt += "\n\nUltime modifiche:\n" + recent.map { "• " + $0 }.joined(separator: "\n") }
+        if !tuned.isEmpty { txt += "\n\nPiù ritoccate:\n" + tuned.map { "• " + $0 }.joined(separator: "\n") }
+        logL.text = txt
+        logL.fontSize = 10.5
         logL.fontColor = UIColor(white: 1, alpha: 0.9)
         logL.numberOfLines = 0
         logL.preferredMaxLayoutWidth = 296
@@ -1874,10 +1878,15 @@ final class MenuScene: SKScene {
         logL.position = CGPoint(x: W / 2, y: y)
         content.addChild(logL)
         // se lo spazio non basta, il rapporto scende sotto il pannello del bilanciatore
-        let repY = min(150, y - logL.frame.height - 30)
-        let rep = chunkyButton("📊 RAPPORTO PER ANDREI", name: "btnReport", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1),
-                               size: CGSize(width: 230, height: 36), fontSize: 13)
-        rep.position = CGPoint(x: W / 2, y: max(122, repY))
+        // pulsanti affiancati sotto il testo, mai sotto il bordo del pannello
+        let rowY = max(132, min(170, y - logL.frame.height - 24))
+        let reset = chunkyButton("↺ AZZERA IA", name: "btnBalReset", color: UIColor(red: 0.55, green: 0.55, blue: 0.6, alpha: 1),
+                                 size: CGSize(width: 120, height: 32), fontSize: 11)
+        reset.position = CGPoint(x: W / 2 - 82, y: rowY)
+        content.addChild(reset)
+        let rep = chunkyButton("📊 RAPPORTO", name: "btnReport", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1),
+                               size: CGSize(width: 150, height: 32), fontSize: 12)
+        rep.position = CGPoint(x: W / 2 + 68, y: rowY)
         content.addChild(rep)
     }
 
@@ -2136,6 +2145,10 @@ final class MenuScene: SKScene {
         case "navNews": pendingCard = nil; show(.news)
         case "btnRate": showVerdict(DeckAdvisor.evaluate(Profile.deck))
         case "btnReport": showReport()
+        case "btnBalReset":
+            Balance.reset()
+            toast("Ritocchi dell'IA azzerati: restano solo le correzioni di base")
+            show(.rules)
         case "btnModeClassic":
             GameScene.doubleMode = false
             show(.battle, animated: false)

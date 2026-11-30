@@ -37,7 +37,11 @@ func cardStatsPanel(_ c: CardDef) -> SKNode {
     let sub = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
     var subText = "\(rarityNames[c.rarity]) · \(c.cost) ghiaccioli"
     if Heroes.abilities[c.id] != nil { subText += " · EROE" }
-    if m != 1 { subText += String(format: " · IA %@%d%%", m > 1 ? "+" : "", Int(round((m - 1) * 100))) }
+    if abs(m - 1) >= 0.005 {
+        let h = Int(round((Balance.hpMult(c.id) - 1) * 100)), d = Int(round((Balance.dmgMult(c.id) - 1) * 100))
+        func f(_ x: Int) -> String { return x == 0 ? "=" : (x > 0 ? "+\(x)%" : "\(x)%") }
+        subText += " · ❤️\(f(h)) ⚔️\(f(d))"
+    }
     sub.text = subText
     sub.fontSize = 12
     sub.fontColor = rarityColors[c.rarity]

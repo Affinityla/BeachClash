@@ -375,49 +375,92 @@ final class Projectile {
 
 
 // MARK: - Bilanciatore IA
-// Osserva le partite (le tue e quelle del bot) e corregge le carte troppo forti o troppo deboli.
+// Due livelli:
+// 1) Taratura di base: correzioni fisse decise analizzando vita, danni, velocità, gittata e abilità di tutte le carte
+//    rispetto al loro costo (le carte fuori scala sono state riportate nella media).
+// 2) Bilanciatore in partita: osserva chi vince e cosa fa ogni carta (danni fatti e danni assorbiti per ghiacciolo)
+//    e ritocca separatamente VITA o DANNI, a piccoli passi, solo quando ha abbastanza partite per esserne sicuro.
 enum Balance {
-    static let minMult: CGFloat = 0.75
-    static let maxMult: CGFloat = 1.30
-    static let minPlays = 6
+    static let minMult: CGFloat = 0.70
+    static let maxMult: CGFloat = 1.35
+    static let minMatches: Double = 5
 
-    static var multipliers: [String: Double] {
-        get { return UserDefaults.standard.dictionary(forKey: "bal_mult") as? [String: Double] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: "bal_mult") }
+    /// Taratura di base: fattore su vita e danni (1 = invariato)
+    static let base: [String: CGFloat] = [
+        // troppo deboli per quello che costano
+        "pescatore": 1.20, "fotografo": 1.15, "aquilone": 1.20, "guardiano_faro": 1.18, "costruttore_sabbia": 1.20,
+        "tartaruga": 1.20, "pedalo": 1.15, "cavalluccio": 1.15, "scimmia": 1.12, "giocoliere": 1.14, "sub": 1.12, "kitesurf": 1.10,
+        // troppo forti per quello che costano
+        "granchione": 0.94, "barca_capitano": 0.92, "stelle": 0.91, "orca": 0.91, "bagnanti": 0.90, "pirata": 0.90,
+        "racchettoni": 0.88, "orca_ariete": 0.86, "piratessa": 0.82, "banana_boat": 0.80, "paguro": 0.85,
+        // incantesimi e edifici
+        "sabbie_mobili": 0.82, "secchiata": 0.92
+    ]
+    /// Durata extra per gli edifici che producevano troppo poco
+    static let lifeBoost: [String: CGFloat] = ["chiosco_gelati": 1.22]
+
+    static var hpMults: [String: Double] {
+        get { return UserDefaults.standard.dictionary(forKey: "bal_hp") as? [String: Double] ?? migrated }
+        set { UserDefaults.standard.set(newValue, forKey: "bal_hp") }
     }
-    static var stats: [String: [Double]] {   // [giocate, vittorie, danni]
-        get { return UserDefaults.standard.dictionary(forKey: "bal_stats") as? [String: [Double]] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: "bal_stats") }
+    static var dmgMults: [String: Double] {
+        get { return UserDefaults.standard.dictionary(forKey: "bal_dmg") as? [String: Double] ?? migrated }
+        set { UserDefaults.standard.set(newValue, forKey: "bal_dmg") }
+    }
+    /// i vecchi moltiplicatori unici diventano il punto di partenza per vita e danni
+    private static var migrated: [String: Double] { return UserDefaults.standard.dictionary(forKey: "bal_mult") as? [String: Double] ?? [:] }
+
+    /// compatibilità: media dei due ritocchi
+    static var multipliers: [String: Double] {
+        get {
+            var out: [String: Double] = [:]
+            for id in Set(hpMults.keys).union(dmgMults.keys) { out[id] = ((hpMults[id] ?? 1) + (dmgMults[id] ?? 1)) / 2 }
+            return out
+        }
+        set { hpMults = newValue; dmgMults = newValue }
+    }
+    /// [partite pesate, vittorie pesate, danni fatti, danni assorbiti, carte giocate]
+    static var stats: [String: [Double]] {
+        get { return UserDefaults.standard.dictionary(forKey: "bal_stats2") as? [String: [Double]] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "bal_stats2") }
     }
     static var log: [String] {
         get { return UserDefaults.standard.stringArray(forKey: "bal_log") ?? [] }
         set { UserDefaults.standard.set(Array(newValue.suffix(30)), forKey: "bal_log") }
     }
 
-    static func mult(_ id: String) -> CGFloat {
-        return CGFloat(multipliers[id] ?? 1)
-    }
+    static func hpMult(_ id: String) -> CGFloat { return (base[id] ?? 1) * CGFloat(hpMults[id] ?? 1) }
+    static func dmgMult(_ id: String) -> CGFloat { return (base[id] ?? 1) * CGFloat(dmgMults[id] ?? 1) }
+    /// ritocco complessivo (per i pannelli)
+    static func mult(_ id: String) -> CGFloat { return (hpMult(id) + dmgMult(id)) / 2 }
+    /// solo la parte decisa dall'IA in partita (senza la taratura di base)
+    static func aiHp(_ id: String) -> Double { return hpMults[id] ?? 1 }
+    static func aiDmg(_ id: String) -> Double { return dmgMults[id] ?? 1 }
 
-    /// Carta con i valori corretti dal bilanciatore
+    /// Carta con i valori corretti
     static func adjusted(_ c: CardDef) -> CardDef {
-        let m = mult(c.id)
-        if m == 1 { return c }
+        let h = hpMult(c.id), d = dmgMult(c.id)
         var a = c
-        a.hp *= m
-        a.dmg *= m
-        a.deathDmg *= m
+        if h != 1 { a.hp *= h }
+        if d != 1 { a.dmg *= d; a.deathDmg *= d }
+        if let l = lifeBoost[c.id] { a.life *= l }
         return a
     }
 
-    /// Registra una partita e restituisce le modifiche fatte
-    static func record(plays: [[String: Int]], dealt: [[String: CGFloat]], winner: Int?) -> [String] {
+    /// Registra una partita. Ogni carta conta UNA volta per partita (non una per ogni volta che la giochi),
+    /// e le partite con molta differenza di livello contano meno.
+    static func record(plays: [[String: Int]], dealt: [[String: CGFloat]], taken: [[String: CGFloat]], winner: Int?, levelGap: [Int: CGFloat]) -> [String] {
         var st = stats
         for team in 0..<2 {
+            let w = Double(1 / (1 + 0.5 * abs(levelGap[team] ?? 0)))
             for (id, n) in plays[team] {
-                var v = st[id] ?? [0, 0, 0]
-                v[0] += Double(n)
-                if winner == team { v[1] += Double(n) }
+                var v = st[id] ?? [0, 0, 0, 0, 0]
+                while v.count < 5 { v.append(0) }
+                v[0] += w
+                if winner == team { v[1] += w } else if winner == nil { v[1] += w * 0.5 }
                 v[2] += Double(dealt[team][id] ?? 0)
+                v[3] += Double(taken[team][id] ?? 0)
+                v[4] += Double(n)
                 st[id] = v
             }
         }
@@ -427,38 +470,78 @@ enum Balance {
 
     static func evaluate() -> [String] {
         var st = stats
-        var mults = multipliers
+        var hm = hpMults, dm = dmgMults
         var changes: [String] = []
-        let ready = st.filter { Int($0.value[0]) >= minPlays }
-        guard ready.count >= 3 else { return [] }
-        var dpeList: [Double] = []
+        let ready = st.filter { $0.value.count >= 5 && $0.value[0] >= minMatches }
+        guard ready.count >= 4 else { return [] }
+        // medie per ghiacciolo speso (danni fatti e danni assorbiti) tra le carte che fanno quella cosa
+        func per(_ v: [Double], _ k: Int, _ c: CardDef) -> Double { return v[k] / max(1, v[4] * Double(c.cost)) }
+        var dpe: [Double] = [], tpe: [Double] = []
         for (id, v) in ready {
-            guard let c = Cards.byId(id) else { continue }
-            dpeList.append(v[2] / max(1, v[0] * Double(c.cost)))
+            guard let c = Cards.byId(id), !c.isSpell else { continue }
+            if c.dmg > 0 { dpe.append(per(v, 2, c)) }
+            if c.hp > 0 { tpe.append(per(v, 3, c)) }
         }
-        let avg = dpeList.reduce(0, +) / Double(max(1, dpeList.count))
+        func median(_ a: [Double]) -> Double { let s = a.sorted(); return s.isEmpty ? 0 : s[s.count / 2] }
+        let mDpe = median(dpe), mTpe = median(tpe)
         for (id, v) in ready {
-            guard let c = Cards.byId(id), avg > 0 else { continue }
-            let winRate = v[1] / max(1, v[0])
-            let dpe = v[2] / max(1, v[0] * Double(c.cost))
-            let score = (winRate - 0.5) + 0.5 * (dpe / avg - 1)
-            var m = mults[id] ?? 1
-            if score > 0.22 && m > Double(minMult) {
-                m = max(Double(minMult), m * 0.95)
-                changes.append("\(c.name): troppo forte, −5% danni e vita")
-            } else if score < -0.22 && m < Double(maxMult) {
-                m = min(Double(maxMult), m * 1.05)
-                changes.append("\(c.name): troppo debole, +5% danni e vita")
-            } else {
-                continue
+            guard let c = Cards.byId(id), c.dmg > 0 || c.hp > 0 else { continue }
+            // percentuale di vittorie "prudente": parte da 50% e si sposta solo con tante partite
+            let wr = (v[1] + 4) / (v[0] + 8)
+            let dev = wr - 0.5
+            let dRatio = (c.dmg > 0 && mDpe > 0 && !c.isSpell) ? per(v, 2, c) / mDpe : 1
+            let tRatio = (c.hp > 0 && mTpe > 0 && !c.isSpell) ? per(v, 3, c) / mTpe : 1
+            let step = min(0.08, 0.03 + abs(dev) * 0.25)
+            var note: String? = nil
+            let pct = Int(round(wr * 100))
+            if dev > 0.1 {
+                // troppo forte: tolgo dalla parte che rende di più
+                if dRatio >= tRatio || c.hp <= 0 {
+                    dm[id] = max(Double(minMult), (dm[id] ?? 1) * (1 - step)); note = "\(c.name): vince il \(pct)% delle partite → −\(Int(step * 100))% danni"
+                } else {
+                    hm[id] = max(Double(minMult), (hm[id] ?? 1) * (1 - step)); note = "\(c.name): vince il \(pct)% delle partite e incassa troppo → −\(Int(step * 100))% vita"
+                }
+            } else if dev < -0.1 {
+                // troppo debole: aiuto la parte che rende di meno
+                if (dRatio <= tRatio && c.dmg > 0) || c.hp <= 0 {
+                    dm[id] = min(Double(maxMult), (dm[id] ?? 1) * (1 + step)); note = "\(c.name): vince solo il \(pct)% → +\(Int(step * 100))% danni"
+                } else {
+                    hm[id] = min(Double(maxMult), (hm[id] ?? 1) * (1 + step)); note = "\(c.name): vince solo il \(pct)% e muore subito → +\(Int(step * 100))% vita"
+                }
+            } else if c.dmg > 0 && !c.isSpell && dRatio > 1.7 {
+                dm[id] = max(Double(minMult), (dm[id] ?? 1) * 0.96); note = "\(c.name): fa troppi danni per quello che costa → −4% danni"
+            } else if c.dmg > 0 && !c.isSpell && dRatio < 0.45 && v[4] >= 8 {
+                dm[id] = min(Double(maxMult), (dm[id] ?? 1) * 1.04); note = "\(c.name): fa pochissimi danni per quello che costa → +4% danni"
             }
-            mults[id] = m
-            st[id] = [0, 0, 0]
+            guard let n = note else { continue }
+            changes.append(n)
+            // non azzero tutto: tengo metà della storia, così non oscilla avanti e indietro
+            st[id] = v.map { $0 * 0.5 }
         }
-        multipliers = mults
+        hpMults = hm
+        dmgMults = dm
         stats = st
         if !changes.isEmpty { log = log + changes }
         return changes
+    }
+
+    /// Torna ai valori della taratura di base (cancella i ritocchi dell'IA)
+    static func reset() {
+        hpMults = [:]; dmgMults = [:]; stats = [:]
+        UserDefaults.standard.removeObject(forKey: "bal_mult")
+        log = log + ["Ritocchi azzerati: si riparte dalla taratura di base"]
+    }
+
+    /// Elenco leggibile delle carte ritoccate (per le regole)
+    static func summary(limit: Int) -> [String] {
+        var rows: [(String, Double)] = []
+        for c in Cards.all {
+            let h = Double(hpMult(c.id)), d = Double(dmgMult(c.id))
+            if abs(h - 1) < 0.005 && abs(d - 1) < 0.005 { continue }
+            func f(_ x: Double) -> String { let p = Int(round((x - 1) * 100)); return p == 0 ? "=" : (p > 0 ? "+\(p)%" : "\(p)%") }
+            rows.append(("\(c.name): vita \(f(h)), danni \(f(d))", abs(h - 1) + abs(d - 1)))
+        }
+        return rows.sorted { $0.1 > $1.1 }.prefix(limit).map { $0.0 }
     }
 }
 

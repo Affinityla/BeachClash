@@ -85,29 +85,38 @@ enum Aehtra {
     static func proposeBalance(done: @escaping ([String]) -> Void) {
         let st = Balance.stats
         var rows: [[String: Any]] = []
-        for (id, v) in st where v[0] >= 4 {
+        for (id, v) in st where v.count >= 5 && v[0] >= 4 {
             guard let c = Cards.byId(id) else { continue }
-            rows.append(["id": id, "nome": c.name, "giocate": Int(v[0]),
+            let spent = max(1, v[4] * Double(c.cost))
+            rows.append(["id": id, "nome": c.name, "costo": c.cost, "partite": Int(v[0]),
                          "vittorie_percento": Int(v[1] / max(1, v[0]) * 100),
-                         "danni_per_ghiacciolo": Int(v[2] / max(1, v[0] * Double(c.cost))),
-                         "moltiplicatore": Double(Balance.mult(id))])
+                         "danni_fatti_per_ghiacciolo": Int(v[2] / spent),
+                         "danni_assorbiti_per_ghiacciolo": Int(v[3] / spent),
+                         "vita_attuale_percento": Int(round(Double(Balance.hpMult(id)) * 100)),
+                         "danni_attuali_percento": Int(round(Double(Balance.dmgMult(id)) * 100)),
+                         "descrizione": c.desc])
         }
         guard rows.count >= 3 else { done([]); return }
-        ask("bilancia", dati: ["statistiche": rows]) { j in
+        ask("bilancia", dati: ["statistiche": rows,
+                               "regole": "Per ogni carta puoi proporre 'cambio' tra -6 e +6 (percento) e 'parte': 'vita', 'danni' o 'entrambi'. Massimo 3 carte. Tocca solo carte con dati chiari."]) { j in
             guard let mods = j?["modifiche"] as? [[String: Any]] else { done([]); return }
-            var mults = Balance.multipliers
+            var hm = Balance.hpMults, dm = Balance.dmgMults
             var notes: [String] = []
             for m in mods.prefix(3) {
                 guard let id = m["id"] as? String, let c = Cards.byId(id) else { continue }
-                let change = max(-5, min(5, (m["cambio"] as? Double) ?? Double((m["cambio"] as? Int) ?? 0)))
+                let change = max(-6, min(6, (m["cambio"] as? NSNumber)?.doubleValue ?? 0))
                 if change == 0 { continue }
-                let cur = mults[id] ?? 1
-                let next = min(Double(Balance.maxMult), max(Double(Balance.minMult), cur * (1 + change / 100)))
-                mults[id] = next
+                let part = (m["parte"] as? String ?? "entrambi").lowercased()
+                let k = 1 + change / 100
+                func clamp(_ x: Double) -> Double { return min(Double(Balance.maxMult), max(Double(Balance.minMult), x)) }
+                if part.hasPrefix("vit") || part.hasPrefix("entr") { hm[id] = clamp((hm[id] ?? 1) * k) }
+                if part.hasPrefix("dan") || part.hasPrefix("entr") { dm[id] = clamp((dm[id] ?? 1) * k) }
+                let what = part.hasPrefix("vit") ? "vita" : (part.hasPrefix("dan") ? "danni" : "vita e danni")
                 let why = (m["motivo"] as? String).map { String($0.prefix(90)) } ?? ""
-                notes.append("Aehtra · \(c.name) \(change > 0 ? "+" : "")\(Int(change))%: \(why)")
+                notes.append("Aehtra · \(c.name) \(change > 0 ? "+" : "")\(Int(change))% \(what): \(why)")
             }
-            Balance.multipliers = mults
+            Balance.hpMults = hm
+            Balance.dmgMults = dm
             if !notes.isEmpty { Balance.log = Balance.log + notes }
             done(notes)
         }
