@@ -196,6 +196,55 @@ enum DeckAdvisor {
         return cards.contains { $0.id != c.id && $0.hitsAir && !$0.isSpell }
     }
 
+    /// Mazzo completo costruito in locale: prova tante combinazioni e tiene la migliore,
+    /// preferendo le carte di livello più alto e quelle che usi di più.
+    static func buildLocal() -> [String] {
+        let all = Cards.all
+        let use = Missions.cardUse
+        func weight(_ c: CardDef) -> Double { return Double(Levels.level(c.id)) * 1.5 + Double(min(20, use[c.id] ?? 0)) * 0.15 + Double.random(in: 0..<2) }
+        func pick(_ pool: [CardDef], _ taken: [String]) -> CardDef? {
+            return pool.filter { !taken.contains($0.id) }.max { weight($0) < weight($1) }
+        }
+        var best: [String] = Profile.deck, bestScore = -1.0
+        for _ in 0..<40 {
+            var d: [String] = []
+            let roles: [[CardDef]] = [
+                all.filter { !$0.isSpell && !$0.isBuilding && $0.hp * CGFloat($0.count) >= 900 },          // truppa resistente
+                all.filter { $0.buildingsOnly },                                                               // punta alle torri
+                all.filter { $0.hitsAir && !$0.isSpell },                                                      // difesa aerea
+                all.filter { $0.isSpell && $0.cost <= 3 },                                                     // magia leggera
+                all.filter { $0.isSpell && $0.cost >= 4 },                                                     // magia pesante
+                all.filter { $0.cost <= 2 && !$0.isSpell },                                                    // carta economica
+                all.filter { $0.cost <= 3 && !$0.isSpell },
+                all.filter { !$0.isSpell }]
+            for pool in roles { if let c = pick(pool, d) { d.append(c.id) } }
+            while d.count < 8, let c = pick(all, d) { d.append(c.id) }
+            let v = evaluate(d)
+            let avg = Double(d.compactMap { Cards.byId($0)?.cost }.reduce(0, +)) / 8
+            let s = v.score - (avg > 4.2 ? 1 : 0) - (avg < 3 ? 1 : 0) + Double(d.reduce(0) { $0 + Levels.level($1) }) * 0.02
+            if s > bestScore { bestScore = s; best = d }
+        }
+        return best
+    }
+
+    /// Aehtra costruisce un mazzo completo per te (con nome e strategia); se è spenta usa quello locale
+    static func buildWithAehtra(done: @escaping (_ deck: [String], _ name: String, _ plan: String, _ byAehtra: Bool) -> Void) {
+        let local = buildLocal()
+        guard Aehtra.online else { done(local, "Mazzo del lido", "Costruito in base ai livelli delle tue carte e a quelle che usi di più.", false); return }
+        let use = Missions.cardUse
+        let dati: [String: Any] = [
+            "carte": Cards.all.map { ["id": $0.id, "nome": $0.name, "costo": $0.cost, "livello": Levels.level($0.id), "volte_usata": use[$0.id] ?? 0,
+                                      "vola": $0.flying, "colpisce_in_aria": $0.hitsAir, "magia": $0.isSpell, "punta_alle_torri": $0.buildingsOnly, "descrizione": $0.desc] },
+            "mazzo_attuale": Profile.deck, "vittorie": Profile.wins, "sconfitte": Profile.losses, "arena": Profile.arenas[min(max(0, Profile.arenaIndex), Profile.arenas.count - 1)].name]
+        Aehtra.ask("costruisci_mazzo", dati: dati) { j in
+            var ids: [String] = []
+            for id in (j?["mazzo"] as? [String]) ?? [] where Cards.byId(id) != nil && !ids.contains(id) && ids.count < 8 { ids.append(id) }
+            guard ids.count >= 5 else { done(local, "Mazzo del lido", "Aehtra non ha risposto: l'ho costruito io con i tuoi livelli.", false); return }
+            for id in local where ids.count < 8 && !ids.contains(id) { ids.append(id) }
+            done(ids, (j?["nome"] as? String) ?? "Mazzo di Aehtra", (j?["strategia"] as? String) ?? "", true)
+        }
+    }
+
     static func askAehtra(_ ids: [String], done: @escaping (DeckVerdict?) -> Void) {
         let dati: [String: Any] = ["mazzo": ids.compactMap { c in Cards.byId(c).map { ["id": $0.id, "nome": $0.name, "costo": $0.cost, "descrizione": $0.desc] } },
                                    "carteDisponibili": Cards.all.filter { !ids.contains($0.id) }.map { ["id": $0.id, "nome": $0.name, "costo": $0.cost] }]
@@ -245,10 +294,15 @@ enum Chronicle {
 
     static var aehtraIssue: [(String, String)] {
         get {
-            guard let arr = UserDefaults.standard.array(forKey: "gazzetta_aehtra") as? [[String]] else { return [] }
+            // un'edizione vecchia non vale più: il giorno dopo Aehtra ne scrive una nuova
+            guard UserDefaults.standard.string(forKey: "gazzetta_aehtra_day") == Missions.todayKey(),
+                  let arr = UserDefaults.standard.array(forKey: "gazzetta_aehtra") as? [[String]] else { return [] }
             return arr.compactMap { $0.count == 2 ? ($0[0], $0[1]) : nil }
         }
-        set { UserDefaults.standard.set(newValue.map { [$0.0, $0.1] }, forKey: "gazzetta_aehtra") }
+        set {
+            UserDefaults.standard.set(newValue.map { [$0.0, $0.1] }, forKey: "gazzetta_aehtra")
+            UserDefaults.standard.set(Missions.todayKey(), forKey: "gazzetta_aehtra_day")
+        }
     }
 
     static func refreshGazzetta(done: @escaping (Bool) -> Void) {

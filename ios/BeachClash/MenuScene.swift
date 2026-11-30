@@ -1374,6 +1374,60 @@ final class MenuScene: SKScene {
 
     var pendingVerdict: DeckVerdict?
 
+    var proposedDeck: [String]?
+    /// Anteprima del mazzo costruito da Aehtra: 8 carte, nome, strategia e voto, con i tasti per usarlo
+    func showDeckProposal(_ deck: [String], name: String, plan: String, byAehtra: Bool) {
+        proposedDeck = deck
+        infoOverlay?.removeFromParent()
+        let o = SKNode()
+        o.zPosition = 60
+        let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.65), size: CGSize(width: W, height: H))
+        dim.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(dim)
+        let panel = SKShapeNode(rectOf: CGSize(width: 336, height: 470), cornerRadius: 20)
+        panel.fillColor = UIColor(red: 0.06, green: 0.08, blue: 0.2, alpha: 0.98)
+        panel.strokeColor = UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1)
+        panel.lineWidth = 3
+        panel.position = CGPoint(x: W / 2, y: H / 2)
+        o.addChild(panel)
+        let t = outlinedLabel((byAehtra ? "✦ " : "") + String(name.prefix(26)).uppercased(), size: 18, fill: UIColor(red: 0.6, green: 0.9, blue: 1, alpha: 1), thickness: 1.6)
+        t.position = CGPoint(x: W / 2, y: H / 2 + 205)
+        o.addChild(t)
+        for (i, id) in deck.prefix(8).enumerated() {
+            guard let c = Cards.byId(id) else { continue }
+            let tile = cardTile(c)
+            tile.setScale(0.78)
+            tile.position = CGPoint(x: W / 2 - 114 + CGFloat(i % 4) * 76, y: H / 2 + 128 - CGFloat(i / 4) * 92)
+            o.addChild(tile)
+        }
+        let v = DeckAdvisor.evaluate(deck)
+        let avg = Double(deck.compactMap { Cards.byId($0)?.cost }.reduce(0, +)) / 8
+        let info = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        info.text = String(format: "Voto %.1f · costo medio %.1f", v.score, avg)
+        info.fontSize = 13
+        info.fontColor = UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)
+        info.position = CGPoint(x: W / 2, y: H / 2 - 50)
+        o.addChild(info)
+        let p = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        p.text = plan.isEmpty ? v.comment : String(plan.prefix(220))
+        p.fontSize = 12
+        p.fontColor = .white
+        p.numberOfLines = 0
+        p.preferredMaxLayoutWidth = 296
+        p.verticalAlignmentMode = .top
+        p.position = CGPoint(x: W / 2, y: H / 2 - 64)
+        o.addChild(p)
+        let use = chunkyButton("USA NEL MAZZO \(Profile.deckIndex + 1)", name: "btnUseProposal", color: UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1),
+                               size: CGSize(width: 190, height: 40), fontSize: 14)
+        use.position = CGPoint(x: W / 2 - 50, y: H / 2 - 196)
+        o.addChild(use)
+        let again = chunkyButton("ALTRO", name: "btnBuildDeck", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1), size: CGSize(width: 90, height: 40), fontSize: 13)
+        again.position = CGPoint(x: W / 2 + 100, y: H / 2 - 196)
+        o.addChild(again)
+        addChild(o)
+        infoOverlay = o
+    }
+
     func showVerdict(_ v: DeckVerdict) {
         pendingVerdict = v
         infoOverlay?.removeFromParent()
@@ -1382,11 +1436,11 @@ final class MenuScene: SKScene {
         let dim = SKSpriteNode(color: UIColor(white: 0, alpha: 0.6), size: CGSize(width: W, height: H))
         dim.position = CGPoint(x: W / 2, y: H / 2)
         o.addChild(dim)
-        let panel = SKShapeNode(rectOf: CGSize(width: 320, height: 330), cornerRadius: 20)
+        let panel = SKShapeNode(rectOf: CGSize(width: 320, height: 390), cornerRadius: 20)
         panel.fillColor = UIColor(red: 0.04, green: 0.18, blue: 0.24, alpha: 0.98)
         panel.strokeColor = v.byAehtra ? UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1) : UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
         panel.lineWidth = 3
-        panel.position = CGPoint(x: W / 2, y: H / 2 + 20)
+        panel.position = CGPoint(x: W / 2, y: H / 2 - 10)
         o.addChild(panel)
         let t = outlinedLabel(v.byAehtra ? "✦ VOTO DI AEHTRA" : "VOTO DEL MAZZO", size: 20, fill: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), thickness: 1.8)
         t.position = CGPoint(x: W / 2, y: H / 2 + 160)
@@ -1436,11 +1490,15 @@ final class MenuScene: SKScene {
             ask.position = CGPoint(x: W / 2 + 76, y: H / 2 - 108)
             o.addChild(ask)
         }
+        let full = chunkyButton(Aehtra.online ? "✦ AEHTRA, FAMMI UN MAZZO COMPLETO" : "CREA UN MAZZO COMPLETO", name: "btnBuildDeck",
+                                color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1), size: CGSize(width: 290, height: 40), fontSize: 13)
+        full.position = CGPoint(x: W / 2, y: H / 2 - 158)
+        o.addChild(full)
         let close = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
         close.text = "Tocca fuori per chiudere"
         close.fontSize = 11
         close.fontColor = UIColor(white: 1, alpha: 0.6)
-        close.position = CGPoint(x: W / 2, y: H / 2 - 150)
+        close.position = CGPoint(x: W / 2, y: H / 2 - 222)
         o.addChild(close)
         addChild(o)
         infoOverlay = o
@@ -1783,44 +1841,44 @@ final class MenuScene: SKScene {
         content.addChild(cv)
         let body = SKLabelNode(fontNamed: "AvenirNext-Medium")
         body.text = """
-        • Vinci partite per ottenere bauli: si aprono col tempo (4 posti in Battaglia). Nel Negozio: regalo del giorno, offerte di carte e bauli.
-        • Strada dei trofei: tocca la barra dei trofei per riscattare i premi.
-        • Ogni carta va dal livello 1 al 10: vinci partite per ottenere copie, poi migliorala dal mazzo con le conchiglie (+10% vita e danni a livello).
-        • Trascina una carta sulla tua metà di spiaggia per schierarla. Tienila premuta per vedere le statistiche.
-        • Le carte costano ghiaccioli: si ricaricano da soli e nell'ultimo minuto vanno al doppio.
-        • Ogni torretta abbattuta vale una corona. Se cade il bar vinci subito.
-        • Se abbatti una torretta puoi schierare più avanti in quella corsia.
+        • Trascina una carta sulla tua metà di spiaggia per schierarla; tienila premuta per le statistiche.
+        • Le carte costano ghiaccioli: si ricaricano da soli, nell'ultimo minuto vanno al doppio.
+        • Ogni torretta abbattuta vale una corona; se cade il bar vinci subito.
+        • Ogni partita ti dà copie delle carte (8 se vinci, 3 se perdi) e, vincendo, un baule.
+        • Le carte salgono di livello da sole (1–10) quando hai copie e conchiglie: +10% vita e danni a livello.
         • Vittoria +30 trofei, sconfitta −20: con i trofei sblocchi arene nuove.
-        • Dopo ogni partita il coach ti dà consigli.
-        • Eroi (Bagnino, Nonna, Squalo, Sirena, Re del Lido): in campo appare il loro tasto abilità.
-        • Bandiera bianca in alto a sinistra per arrenderti, faccina in basso a destra per le emote.
-        • Con Aehtra accesa: coach personale, sfide contro i suoi mazzi, missioni e bilanciamento scritti da lei.
+        • Eroi in campo: tasto abilità. Bandiera bianca per arrenderti, faccina per le emote.
+        • Con Aehtra accesa: coach, sfide, missioni, Gazzetta e mazzi costruiti da lei.
         """
-        body.fontSize = 13
+        body.fontSize = 12
         body.fontColor = .white
         body.numberOfLines = 0
-        body.preferredMaxLayoutWidth = 290
+        body.preferredMaxLayoutWidth = 296
         body.verticalAlignmentMode = .top
-        body.position = CGPoint(x: W / 2, y: 604)
+        body.position = CGPoint(x: W / 2, y: 600)
         content.addChild(body)
-
+        // la sezione del bilanciatore parte sotto le regole, così le scritte non si sovrappongono
+        var y = 600 - body.frame.height - 26
+        let bt = outlinedLabel("BILANCIATORE IA", size: 16, fill: UIColor(red: 0.5, green: 1, blue: 0.8, alpha: 1), thickness: 1.5)
+        bt.position = CGPoint(x: W / 2, y: y)
+        content.addChild(bt)
+        y -= 16
+        let logL = SKLabelNode(fontNamed: "AvenirNext-Medium")
+        let recent = Balance.log.suffix(3)
+        logL.text = recent.isEmpty ? "L'IA osserva ogni partita e corregge le carte troppo forti o troppo deboli. Nessuna modifica finora." : recent.map { "• " + $0 }.joined(separator: "\n")
+        logL.fontSize = 11
+        logL.fontColor = UIColor(white: 1, alpha: 0.9)
+        logL.numberOfLines = 0
+        logL.preferredMaxLayoutWidth = 296
+        logL.verticalAlignmentMode = .top
+        logL.position = CGPoint(x: W / 2, y: y)
+        content.addChild(logL)
+        // se lo spazio non basta, il rapporto scende sotto il pannello del bilanciatore
+        let repY = min(150, y - logL.frame.height - 30)
         let rep = chunkyButton("📊 RAPPORTO PER ANDREI", name: "btnReport", color: UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1),
                                size: CGSize(width: 230, height: 36), fontSize: 13)
-        rep.position = CGPoint(x: W / 2, y: 130)
+        rep.position = CGPoint(x: W / 2, y: max(122, repY))
         content.addChild(rep)
-        let bt = outlinedLabel("BILANCIATORE IA", size: 18, fill: UIColor(red: 0.5, green: 1, blue: 0.8, alpha: 1), thickness: 1.6)
-        bt.position = CGPoint(x: W / 2, y: 250)
-        content.addChild(bt)
-        let logL = SKLabelNode(fontNamed: "AvenirNext-Medium")
-        let recent = Balance.log.suffix(4)
-        logL.text = recent.isEmpty ? "L'IA osserva ogni partita e corregge le carte troppo forti o troppo deboli. Nessuna modifica finora." : recent.map { "• " + $0 }.joined(separator: "\n")
-        logL.fontSize = 12
-        logL.fontColor = .white
-        logL.numberOfLines = 0
-        logL.preferredMaxLayoutWidth = 290
-        logL.verticalAlignmentMode = .top
-        logL.position = CGPoint(x: W / 2, y: 232)
-        content.addChild(logL)
     }
 
     // MARK: Tocchi
@@ -1975,6 +2033,26 @@ final class MenuScene: SKScene {
                 info.removeFromParent()
                 infoOverlay = nil
                 show(.deck, animated: false)
+                return
+            }
+            if all.contains("btnBuildDeck") {
+                info.removeFromParent()
+                infoOverlay = nil
+                if Aehtra.online { showLoading("✦ Aehtra sta costruendo il tuo mazzo\ncon le carte che hai…") }
+                DeckAdvisor.buildWithAehtra { [weak self] deck, name, plan, by in
+                    self?.hideLoading()
+                    self?.showDeckProposal(deck, name: name, plan: plan, byAehtra: by)
+                }
+                return
+            }
+            if all.contains("btnUseProposal"), let d = proposedDeck {
+                Profile.deck = d
+                proposedDeck = nil
+                info.removeFromParent()
+                infoOverlay = nil
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                show(.deck, animated: false)
+                toast("✦ Nuovo mazzo pronto nel Mazzo \(Profile.deckIndex + 1)")
                 return
             }
             if all.contains("btnAskRate") {

@@ -567,10 +567,10 @@ final class GameScene: SKScene {
         banner("PRONTI?", color: UIColor(red: 1, green: 0.85, blue: 0.25, alpha: 1), hold: 0.9)
         if GameScene.aehtraDeck == nil && !botProfile.note.isEmpty {
             let note = (botProfile.byAehtra ? "✦ " : "") + botProfile.note
-            run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash(String(note.prefix(62))) }]))
+            run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash(String(note.prefix(120))) }]))
         }
         if GameScene.aehtraDeck != nil, let plan = GameScene.aehtraPlan, !plan.isEmpty {
-            run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash("Aehtra: " + String(plan.prefix(60))) }]))
+            run(SKAction.sequence([SKAction.wait(forDuration: 2.0), SKAction.run { [weak self] in self?.flash("Aehtra: " + String(plan.prefix(120))) }]))
         }
         run(SKAction.sequence([SKAction.wait(forDuration: 1.2), SKAction.run { [weak self] in
             self?.banner("VIA!", color: UIColor(red: 1, green: 0.42, blue: 0.32, alpha: 1), hold: 0.5)
@@ -1828,21 +1828,28 @@ final class GameScene: SKScene {
     }
 
     func flash(_ text: String) {
-        let l = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        // messaggio su più righe dentro un riquadro scuro che lo contiene tutto: leggibile anche sulla sabbia chiara
+        let n = SKNode()
+        n.position = CGPoint(x: W / 2, y: riverY + 52)
+        n.zPosition = 90
+        let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
         l.text = text
-        l.fontSize = 15
+        l.fontSize = 13
         l.fontColor = .white
+        l.numberOfLines = 0
+        l.preferredMaxLayoutWidth = 290
+        l.horizontalAlignmentMode = .center
         l.verticalAlignmentMode = .center
-        l.position = CGPoint(x: W / 2, y: riverY + 40)
-        l.zPosition = 90
-        let bg = SKShapeNode(rectOf: CGSize(width: 330, height: 30), cornerRadius: 15)
-        bg.fillColor = UIColor(white: 0, alpha: 0.55)
-        bg.strokeColor = .clear
-        bg.zPosition = -1
-        l.addChild(bg)
-        l.setScale(0.6)
-        addChild(l)
-        l.run(SKAction.sequence([SKAction.scale(to: 1, duration: 0.15), SKAction.wait(forDuration: 1.5),
+        let size = CGSize(width: min(330, l.frame.width + 28), height: l.frame.height + 18)
+        let bg = SKShapeNode(rectOf: size, cornerRadius: 14)
+        bg.fillColor = UIColor(red: 0.16, green: 0.10, blue: 0.07, alpha: 0.88)
+        bg.strokeColor = UIColor(white: 1, alpha: 0.85)
+        bg.lineWidth = 1.5
+        n.addChild(bg)
+        n.addChild(l)
+        n.setScale(0.6)
+        addChild(n)
+        n.run(SKAction.sequence([SKAction.scale(to: 1, duration: 0.15), SKAction.wait(forDuration: 2.6),
                                  SKAction.fadeOut(withDuration: 0.4), SKAction.removeFromParent()]))
     }
 
