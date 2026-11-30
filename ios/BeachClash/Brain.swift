@@ -239,7 +239,7 @@ enum Chronicle {
         if let last = Balance.log.last {
             out.append(("Ultime dal bilanciamento", last + "."))
         }
-        out.append(("Record", "Record di trofei: \(bestTrophies). Arena attuale: \(Profile.arenas[Profile.arenaIndex].name)."))
+        out.append(("Record", "Record di trofei: \(bestTrophies). Arena attuale: \(Profile.arenas[min(max(0, Profile.arenaIndex), Profile.arenas.count - 1)].name)."))
         return out
     }
 
@@ -255,16 +255,19 @@ enum Chronicle {
         guard Aehtra.online, UserDefaults.standard.string(forKey: "gazzetta_day") != Missions.todayKey() else { done(false); return }
         UserDefaults.standard.set(Missions.todayKey(), forKey: "gazzetta_day")
         let dati: [String: Any] = ["vittorie": Profile.wins, "sconfitte": Profile.losses, "serie_vittorie": streak,
-                                   "trofei": Profile.trophies, "record_trofei": bestTrophies, "arena": Profile.arenas[Profile.arenaIndex].name,
+                                   "trofei": Profile.trophies, "record_trofei": bestTrophies, "arena": Profile.arenas[min(max(0, Profile.arenaIndex), Profile.arenas.count - 1)].name,
                                    "carte_preferite": Style.favoriteCards(3).compactMap { Cards.byId($0)?.name },
                                    "modifiche_bilanciamento": Array(Balance.log.suffix(4))]
         Aehtra.ask("gazzetta", dati: dati) { j in
-            guard let arts = j?["articoli"] as? [[String: Any]] else { done(false); return }
+            guard let arts = j?["articoli"] as? [[String: Any]] else {
+                UserDefaults.standard.removeObject(forKey: "gazzetta_day")   // riprova alla prossima apertura
+                done(false); return
+            }
             let list = arts.prefix(4).compactMap { a -> (String, String)? in
                 guard let t = a["titolo"] as? String, let x = a["testo"] as? String else { return nil }
                 return (String(t.prefix(50)), String(x.prefix(260)))
             }
-            if !list.isEmpty { aehtraIssue = list }
+            if !list.isEmpty { aehtraIssue = list } else { UserDefaults.standard.removeObject(forKey: "gazzetta_day") }
             done(!list.isEmpty)
         }
     }

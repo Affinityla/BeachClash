@@ -1427,11 +1427,14 @@ final class MenuScene: SKScene {
             }
             if y < 140 { break }
         }
-        if Aehtra.online && aehtraIssue.isEmpty {
+        if Aehtra.online && aehtraIssue.isEmpty && UserDefaults.standard.string(forKey: "gazzetta_day") != Missions.todayKey() {
             showLoading("✦ Aehtra sta scrivendo la Gazzetta di oggi…")
-            Chronicle.refreshGazzetta { [weak self] _ in
-                self?.hideLoading()
-                if self?.tab == .news { self?.show(.news, animated: false) }
+            Chronicle.refreshGazzetta { [weak self] ok in
+                DispatchQueue.main.async {
+                    self?.hideLoading()
+                    // ricostruisce solo se Aehtra ha davvero scritto: evita il ciclo infinito che chiudeva l'app
+                    if ok, self?.tab == .news, !Chronicle.aehtraIssue.isEmpty { self?.show(.news, animated: false) }
+                }
             }
         }
     }
