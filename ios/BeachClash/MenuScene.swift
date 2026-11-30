@@ -167,121 +167,36 @@ final class MenuScene: SKScene {
     // MARK: Sfondo animato
 
     func buildBackground() {
-        let sky = SKSpriteNode(texture: Sprites.make("menu-sky", CGSize(width: W, height: 330)) { g, s in
-            if let gr = Sprites.gradient([UIColor(red: 0.30, green: 0.68, blue: 0.95, alpha: 1),
-                                          UIColor(red: 0.62, green: 0.87, blue: 0.98, alpha: 1),
-                                          UIColor(red: 1.0, green: 0.90, blue: 0.75, alpha: 1)], [0, 0.65, 1]) {
-                g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: s.height), options: [])
-            }
-        }, size: CGSize(width: W, height: 330))
-        sky.anchorPoint = CGPoint(x: 0.5, y: 0)
-        sky.position = CGPoint(x: W / 2, y: H - 330)
-        addChild(sky)
-
-        // sole con raggi che girano
-        let sun = SKNode()
-        sun.position = CGPoint(x: 292, y: 640)
-        for k in 0..<12 {
-            let ray = SKShapeNode(rectOf: CGSize(width: 6, height: 70), cornerRadius: 3)
-            ray.fillColor = UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 0.35)
-            ray.strokeColor = .clear
-            ray.zRotation = CGFloat(k) * .pi / 6
-            sun.addChild(ray)
+        let tex = Art.arenaTexture()
+        let bg = SKSpriteNode(texture: tex)
+        let h = H, w = H * tex.size().width / max(1, tex.size().height)
+        bg.size = CGSize(width: max(W, w), height: h)
+        bg.position = CGPoint(x: W / 2, y: H / 2)
+        bg.zPosition = -10
+        addChild(bg)
+        // velature in alto e in basso per leggere l'interfaccia
+        for (y, up) in [(H, true), (CGFloat(0), false)] {
+            let shade = SKSpriteNode(texture: Sprites.make(up ? "menu-shade-top" : "menu-shade-bottom", CGSize(width: W, height: 140)) { g, sz in
+                let c1 = UIColor(red: 0.04, green: 0.16, blue: 0.28, alpha: 0.75), c2 = UIColor(red: 0.04, green: 0.16, blue: 0.28, alpha: 0)
+                if let gr = Sprites.gradient(up ? [c1, c2] : [c2, c1], [0, 1]) {
+                    g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: sz.height), options: [])
+                }
+            }, size: CGSize(width: W, height: 140))
+            shade.anchorPoint = CGPoint(x: 0.5, y: up ? 1 : 0)
+            shade.position = CGPoint(x: W / 2, y: y)
+            shade.zPosition = -9
+            addChild(shade)
         }
-        sun.run(SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: 30)))
-        let disc = Art.circle(26, fill: UIColor(red: 1, green: 0.88, blue: 0.35, alpha: 1), stroke: UIColor(red: 1, green: 0.7, blue: 0.2, alpha: 1), width: 3)
-        disc.position = sun.position
-        addChild(sun)
-        addChild(disc)
+    }
 
-        // nuvole
-        for (i, y) in [600.0, 660.0].enumerated() {
-            let cloud = SKNode()
-            for (dx, r) in [(-18.0, 14.0), (0.0, 20.0), (20.0, 15.0), (36.0, 10.0)] {
-                let puffNode = Art.circle(CGFloat(r), fill: UIColor(white: 1, alpha: 0.9))
-                puffNode.position = CGPoint(x: CGFloat(dx), y: 0)
-                cloud.addChild(puffNode)
-            }
-            cloud.position = CGPoint(x: CGFloat(i) * 200 - 60, y: CGFloat(y))
-            addChild(cloud)
-            let dur = Double(40 + i * 15)
-            cloud.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.moveTo(x: W + 80, duration: dur * Double(W + 80 - cloud.position.x) / Double(W + 160)),
-                SKAction.moveTo(x: -80, duration: 0),
-                SKAction.moveTo(x: W + 80, duration: dur)])))
-        }
-
-        // mare a strati
-        let seaColors = [UIColor(red: 0.12, green: 0.55, blue: 0.80, alpha: 1), UIColor(red: 0.16, green: 0.66, blue: 0.86, alpha: 1),
-                         UIColor(red: 0.30, green: 0.80, blue: 0.90, alpha: 1)]
-        for (i, col) in seaColors.enumerated() {
-            let y = 520 - CGFloat(i) * 26
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: -40, y: 0))
-            var x: CGFloat = -40
-            while x < W + 40 {
-                p.addQuadCurve(to: CGPoint(x: x + 40, y: 0), control: CGPoint(x: x + 20, y: 7))
-                x += 40
-            }
-            p.addLine(to: CGPoint(x: W + 40, y: -120))
-            p.addLine(to: CGPoint(x: -40, y: -120))
-            p.closeSubpath()
-            let wave = SKShapeNode(path: p)
-            wave.fillColor = col
-            wave.strokeColor = UIColor(white: 1, alpha: 0.7)
-            wave.lineWidth = 2
-            wave.position = CGPoint(x: 0, y: y)
-            wave.zPosition = CGFloat(i)
-            addChild(wave)
-            let dx: CGFloat = i % 2 == 0 ? 20 : -20
-            wave.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.moveBy(x: dx, y: 3, duration: 2.0 + Double(i) * 0.4),
-                SKAction.moveBy(x: -dx, y: -3, duration: 2.0 + Double(i) * 0.4)])))
-        }
-
-        // spiaggia
-        let sand = SKSpriteNode(texture: Sprites.make("menu-sand", CGSize(width: W, height: 470)) { g, s in
-            if let gr = Sprites.gradient([UIColor(red: 0.99, green: 0.90, blue: 0.68, alpha: 1),
-                                          UIColor(red: 0.93, green: 0.78, blue: 0.52, alpha: 1)], [0, 1]) {
-                g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: s.height), options: [])
-            }
-            UIColor(red: 0.85, green: 0.70, blue: 0.46, alpha: 0.5).setStroke()
-            for _ in 0..<70 {
-                let x = CGFloat.random(in: 0...s.width), y = CGFloat.random(in: 10...s.height)
-                let p = UIBezierPath()
-                p.move(to: CGPoint(x: x, y: y))
-                p.addQuadCurve(to: CGPoint(x: x + 16, y: y), controlPoint: CGPoint(x: x + 8, y: y - 3))
-                p.lineWidth = 1.2
-                p.stroke()
-            }
-        }, size: CGSize(width: W, height: 470))
-        sand.anchorPoint = CGPoint(x: 0.5, y: 0)
-        sand.position = CGPoint(x: W / 2, y: 0)
-        sand.zPosition = 5
-        addChild(sand)
-        let foam = SKShapeNode(rectOf: CGSize(width: W, height: 6), cornerRadius: 3)
-        foam.fillColor = UIColor(white: 1, alpha: 0.8)
-        foam.strokeColor = .clear
-        foam.position = CGPoint(x: W / 2, y: 470)
-        foam.zPosition = 6
-        addChild(foam)
-        foam.run(SKAction.repeatForever(SKAction.sequence([SKAction.moveBy(x: 0, y: 5, duration: 1.6), SKAction.moveBy(x: 0, y: -5, duration: 1.6)])))
-
-        // palme che oscillano
-        for (x, flip) in [(CGFloat(18), CGFloat(1)), (CGFloat(W - 18), CGFloat(-1))] {
-            let palm = SKSpriteNode(texture: Sprites.palm())
-            palm.size = CGSize(width: 130, height: 200)
-            palm.anchorPoint = CGPoint(x: 0.2, y: 0)
-            palm.xScale = flip
-            palm.position = CGPoint(x: x, y: 410)
-            palm.zPosition = 7
-            addChild(palm)
-            palm.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.rotate(toAngle: -0.04 * flip, duration: 2.2), SKAction.rotate(toAngle: 0.03 * flip, duration: 2.2)])))
-        }
-
-        // gabbiani che attraversano il cielo
-        run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 4, withRange: 3), SKAction.run { [weak self] in self?.flyGull() }])))
+    /// Immagine del kit grafico (WebP incluso nell'app)
+    func kit(_ name: String, width: CGFloat? = nil, height: CGFloat? = nil) -> SKSpriteNode {
+        let t = Sprites.external(name) ?? SKTexture()
+        let n = SKSpriteNode(texture: t)
+        let ts = t.size()
+        if let w = width { n.size = CGSize(width: w, height: w * ts.height / max(1, ts.width)) }
+        else if let h = height { n.size = CGSize(width: h * ts.width / max(1, ts.height), height: h) }
+        return n
     }
 
     func flyGull() {
@@ -437,123 +352,145 @@ final class MenuScene: SKScene {
     let coinLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
 
     func buildTopBar() {
-        let bar = SKShapeNode(rectOf: CGSize(width: W - 20, height: 38), cornerRadius: 19)
-        bar.fillColor = UIColor(white: 0, alpha: 0.35)
-        bar.strokeColor = UIColor(white: 1, alpha: 0.4)
-        bar.position = CGPoint(x: W / 2, y: H - 30)
-        bar.zPosition = 30
-        addChild(bar)
-        let trophy = SKSpriteNode(texture: Sprites.trophy())
-        trophy.size = CGSize(width: 24, height: 26)
-        trophy.position = CGPoint(x: 34, y: H - 30)
-        trophy.zPosition = 31
-        addChild(trophy)
+        func pill(_ x: CGFloat, _ w: CGFloat) {
+            let b = SKShapeNode(rectOf: CGSize(width: w, height: 32), cornerRadius: 16)
+            b.fillColor = UIColor(red: 0.06, green: 0.14, blue: 0.24, alpha: 0.82)
+            b.strokeColor = UIColor(red: 1, green: 0.84, blue: 0.35, alpha: 0.9)
+            b.lineWidth = 2
+            b.position = CGPoint(x: x, y: H - 32)
+            b.zPosition = 30
+            addChild(b)
+        }
+        let games = Profile.wins + Profile.losses
+        // livello: cornice di corda con il numero e barra di avanzamento
+        pill(104, 128)
+        let frame = kit("ui_level_frame", width: 46)
+        frame.position = CGPoint(x: 42, y: H - 32)
+        frame.zPosition = 32
+        addChild(frame)
+        let lv = outlinedLabel("\(1 + games / 5)", size: 15, fill: .white, thickness: 1.4)
+        lv.position = CGPoint(x: 42, y: H - 32)
+        lv.zPosition = 33
+        addChild(lv)
+        let lt = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        lt.text = "Livello"
+        lt.fontSize = 11
+        lt.horizontalAlignmentMode = .left
+        lt.position = CGPoint(x: 70, y: H - 30)
+        lt.zPosition = 31
+        addChild(lt)
+        let xb = SKShapeNode(rectOf: CGSize(width: 86, height: 7), cornerRadius: 3.5)
+        xb.fillColor = UIColor(white: 0, alpha: 0.5)
+        xb.strokeColor = .clear
+        xb.position = CGPoint(x: 113, y: H - 40)
+        xb.zPosition = 31
+        addChild(xb)
+        let xf = SKSpriteNode(color: UIColor(red: 0.45, green: 0.8, blue: 1, alpha: 1), size: CGSize(width: max(2, 84 * CGFloat(games % 5) / 5), height: 5))
+        xf.anchorPoint = CGPoint(x: 0, y: 0.5)
+        xf.position = CGPoint(x: 71, y: H - 40)
+        xf.zPosition = 32
+        addChild(xf)
+        // trofei
+        pill(220, 86)
+        let tr = kit("ui_trophy", width: 26)
+        tr.position = CGPoint(x: 190, y: H - 32)
+        tr.zPosition = 31
+        addChild(tr)
         trophyLabel.text = "\(Profile.trophies)"
-        trophyLabel.fontSize = 18
+        trophyLabel.fontSize = 15
         trophyLabel.horizontalAlignmentMode = .left
         trophyLabel.verticalAlignmentMode = .center
-        trophyLabel.position = CGPoint(x: 52, y: H - 30)
+        trophyLabel.position = CGPoint(x: 206, y: H - 32)
         trophyLabel.zPosition = 31
         addChild(trophyLabel)
-        coinLabel.text = "🐚 \(Missions.coins)"
-        coinLabel.fontSize = 16
+        // conchiglie
+        pill(310, 86)
+        let sh = kit("ui_shell", width: 24)
+        sh.position = CGPoint(x: 280, y: H - 32)
+        sh.zPosition = 31
+        addChild(sh)
+        coinLabel.text = "\(Missions.coins)"
+        coinLabel.fontSize = 15
+        coinLabel.horizontalAlignmentMode = .left
         coinLabel.verticalAlignmentMode = .center
-        coinLabel.position = CGPoint(x: W / 2, y: H - 30)
+        coinLabel.position = CGPoint(x: 296, y: H - 32)
         coinLabel.zPosition = 31
         addChild(coinLabel)
-        let rec = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        rec.text = "V \(Profile.wins)  ·  S \(Profile.losses)"
-        rec.fontSize = 14
-        rec.fontColor = UIColor(white: 1, alpha: 0.9)
-        rec.horizontalAlignmentMode = .right
-        rec.verticalAlignmentMode = .center
-        rec.position = CGPoint(x: W - 28, y: H - 30)
-        rec.zPosition = 31
-        addChild(rec)
     }
 
     func buildNav() {
-        let bar = SKShapeNode(rectOf: CGSize(width: W, height: 74))
-        bar.fillColor = UIColor(red: 0.05, green: 0.22, blue: 0.30, alpha: 0.97)
-        bar.strokeColor = .clear
-        bar.position = CGPoint(x: W / 2, y: 37)
-        bar.zPosition = 30
-        addChild(bar)
-        let rim = SKSpriteNode(color: UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1), size: CGSize(width: W, height: 3))
-        rim.position = CGPoint(x: W / 2, y: 74)
-        rim.zPosition = 31
-        addChild(rim)
-        let items: [(Tab, String, String, CGFloat)] = [(.shop, "Negozio", "navShop", 30), (.deck, "Mazzo", "navDeck", 90), (.battle, "Battaglia", "navBattle", 150),
-                                                       (.missions, "Missioni", "navMissions", 210), (.news, "Gazzetta", "navNews", 270), (.rules, "Regole", "navRules", 330)]
-        for (t, title, name, x) in items {
+        let base = SKSpriteNode(color: UIColor(red: 0.09, green: 0.19, blue: 0.38, alpha: 1), size: CGSize(width: W, height: 40))
+        base.anchorPoint = CGPoint(x: 0.5, y: 0)
+        base.position = CGPoint(x: W / 2, y: 0)
+        base.zPosition = 29
+        addChild(base)
+        let plank = kit("ui_navbar", width: W + 14)
+        plank.size = CGSize(width: W + 14, height: 46)
+        plank.position = CGPoint(x: W / 2, y: 52)
+        plank.zPosition = 30
+        addChild(plank)
+        let items: [(Tab, String, String, String)] = [(.shop, "Negozio", "navShop", "ui_nav_shop"), (.deck, "Mazzo", "navDeck", "ui_nav_deck"),
+                                                      (.battle, "Battaglia", "navBattle", "ui_nav_battle"), (.missions, "Missioni", "navMissions", "ui_nav_quests"),
+                                                      (.news, "Gazzetta", "navNews", "ui_nav_news"), (.rules, "Regole", "navRules", "ui_nav_rules")]
+        for (i, (t, title, name, img)) in items.enumerated() {
             let n = SKNode()
-            n.position = CGPoint(x: x, y: 37)
+            n.position = CGPoint(x: 30 + CGFloat(i) * 60, y: 58)
             n.zPosition = 32
             n.name = name
-            let bg = SKShapeNode(rectOf: CGSize(width: 58, height: 62), cornerRadius: 14)
-            bg.fillColor = UIColor(white: 1, alpha: 0.001)
-            bg.strokeColor = .clear
-            bg.name = name
-            n.addChild(bg)
-            let icon: SKNode
-            switch t {
-            case .shop:
-                let c = SKLabelNode(text: "🛍️")
-                c.fontSize = 22
-                c.verticalAlignmentMode = .center
-                icon = c
-            case .deck:
-                let c = SKSpriteNode(texture: Sprites.cardBackground(rarity: 1))
-                c.size = CGSize(width: 22, height: 28)
-                icon = c
-            case .battle:
-                let c = SKSpriteNode(texture: Sprites.umbrella(team: 1, radius: 19))
-                c.size = CGSize(width: 32, height: 32)
-                icon = c
-            case .news:
-                let c = SKLabelNode(text: "📰")
-                c.fontSize = 22
-                c.verticalAlignmentMode = .center
-                icon = c
-            case .missions:
-                let c = SKLabelNode(text: "🐚")
-                c.fontSize = 24
-                c.verticalAlignmentMode = .center
-                icon = c
-            case .rules:
-                let c = SKSpriteNode(texture: Sprites.trophy())
-                c.size = CGSize(width: 24, height: 26)
-                icon = c
-            }
-            icon.position = CGPoint(x: 0, y: 9)
+            let hit = SKShapeNode(rectOf: CGSize(width: 58, height: 76), cornerRadius: 12)
+            hit.fillColor = UIColor(white: 1, alpha: 0.001)
+            hit.strokeColor = .clear
+            hit.name = name
+            n.addChild(hit)
+            let glow = SKShapeNode(circleOfRadius: 34)
+            glow.fillColor = UIColor(red: 1, green: 0.93, blue: 0.55, alpha: 0.35)
+            glow.strokeColor = .clear
+            glow.glowWidth = 14
+            glow.name = "glow"
+            glow.isHidden = true
+            glow.zPosition = -1
+            n.addChild(glow)
+            let icon = kit(img, width: 48)
+            if icon.size.height > 48 { icon.size = CGSize(width: 48 * icon.size.width / icon.size.height, height: 48) }
             icon.name = name
             n.addChild(icon)
-            let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
-            l.text = title
-            l.fontSize = 10.5
-            l.position = CGPoint(x: 0, y: -24)
-            l.name = name
+            let l = outlinedLabel(title, size: 11, fill: .white, thickness: 1.3)
+            l.position = CGPoint(x: 0, y: -42)
+            l.name = "label"
+            l.isHidden = true
             n.addChild(l)
             addChild(n)
             navButtons[t] = n
+        }
+        // pallini rossi per le novità
+        var badges: [Tab: Int] = [:]
+        badges[.shop] = Shop.giftClaimed ? 0 : 1
+        badges[.missions] = Missions.current.filter { $0.done && !$0.claimed }.count
+        for (t, c) in badges where c > 0 {
+            guard let n = navButtons[t] else { continue }
+            let b = SKShapeNode(circleOfRadius: 9)
+            b.fillColor = UIColor(red: 0.9, green: 0.15, blue: 0.15, alpha: 1)
+            b.strokeColor = .white
+            b.lineWidth = 1.5
+            b.position = CGPoint(x: 18, y: 20)
+            b.zPosition = 5
+            n.addChild(b)
+            let bl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            bl.text = "\(c)"
+            bl.fontSize = 10
+            bl.verticalAlignmentMode = .center
+            b.addChild(bl)
         }
     }
 
     func highlightNav() {
         for (t, n) in navButtons {
             let on = t == tab
-            n.run(SKAction.scale(to: on ? 1.12 : 0.95, duration: 0.15))
-            n.alpha = on ? 1 : 0.6
-            n.childNode(withName: "sel")?.removeFromParent()
-            if on {
-                let sel = SKShapeNode(rectOf: CGSize(width: 58, height: 62), cornerRadius: 14)
-                sel.fillColor = UIColor(white: 1, alpha: 0.12)
-                sel.strokeColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 0.8)
-                sel.lineWidth = 1.5
-                sel.name = "sel"
-                sel.zPosition = -1
-                n.addChild(sel)
-            }
+            n.removeAction(forKey: "sel")
+            n.run(SKAction.group([SKAction.scale(to: on ? 1.35 : 0.95, duration: 0.15), SKAction.moveTo(y: on ? 72 : 58, duration: 0.15)]), withKey: "sel")
+            n.childNode(withName: "glow")?.isHidden = !on
+            n.childNode(withName: "label")?.isHidden = !on
+            n.zPosition = on ? 34 : 32
         }
     }
 
@@ -571,7 +508,7 @@ final class MenuScene: SKScene {
         case .news: buildNews()
         case .shop: buildShop()
         }
-        coinLabel.text = "🐚 \(Missions.coins)"
+        coinLabel.text = "\(Missions.coins)"
         if animated {
             content.alpha = 0
             content.position = CGPoint(x: 0, y: -12)
@@ -599,151 +536,107 @@ final class MenuScene: SKScene {
     }
 
     func buildBattle() {
-        // logo illustrato
-        let logo = SKSpriteNode(texture: Sprites.logo())
-        logo.size = CGSize(width: 300, height: 140)
-        logo.position = CGPoint(x: W / 2, y: 650)
-        content.addChild(logo)
-        logo.run(SKAction.repeatForever(SKAction.sequence([
-            SKAction.group([SKAction.scale(to: 1.03, duration: 1.3), SKAction.rotate(toAngle: -0.02, duration: 1.3)]),
-            SKAction.group([SKAction.scale(to: 1.0, duration: 1.3), SKAction.rotate(toAngle: 0.02, duration: 1.3)])])))
-        content.run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 0.4), SKAction.run { [weak self] in
-            guard let self = self, self.tab == .battle else { return }
-            let star = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-            star.text = "✦"
-            star.fontSize = CGFloat.random(in: 10...18)
-            star.fontColor = UIColor(red: 1, green: 0.95, blue: 0.6, alpha: 1)
-            star.position = CGPoint(x: W / 2 + CGFloat.random(in: -140...140), y: 650 + CGFloat.random(in: -55...55))
-            star.setScale(0)
-            star.zPosition = 5
-            self.content.addChild(star)
-            star.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.25), SKAction.rotate(byAngle: 1, duration: 0.6)]),
-                                        SKAction.group([SKAction.scale(to: 0, duration: 0.35), SKAction.fadeOut(withDuration: 0.35)]), SKAction.removeFromParent()]))
-        }])))
-
-        // livello giocatore e missioni pronte
-        let games = Profile.wins + Profile.losses
-        let level = 1 + games / 5
-        content.addChild(pill("⭐ Livello \(level)  ·  \(games % 5)/5", name: "lvl", at: CGPoint(x: 100, y: 573), width: 150,
-                              color: UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9)))
-        let ready = Missions.current.filter { $0.done && !$0.claimed }.count
-        let doneCount = Missions.current.filter { $0.claimed }.count
-        let mp = pill(ready > 0 ? "🐚 \(ready) premi da ritirare!" : "📋 Missioni \(doneCount)/3", name: "navMissions", at: CGPoint(x: W - 100, y: 573), width: 160,
-                      color: ready > 0 ? UIColor(red: 0.95, green: 0.55, blue: 0.1, alpha: 0.95) : UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9))
-        if ready > 0 { mp.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.06, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)]))) }
-        content.addChild(mp)
-
-        // cartolina dell'arena
+        // la tua base al centro dell'arena, come la torre del Re
+        for x in [CGFloat(72), CGFloat(W - 72)] {
+            let tw = SKSpriteNode(texture: Sprites.lifeguardTower(team: 0, color: Missions.skinColor))
+            tw.size = CGSize(width: 70, height: 76)
+            tw.anchorPoint = CGPoint(x: 0.5, y: 0.04)
+            tw.position = CGPoint(x: x, y: 362)
+            content.addChild(tw)
+        }
+        let bar = SKSpriteNode(texture: Sprites.beachBar(team: 0))
+        bar.size = CGSize(width: 150, height: 140)
+        bar.anchorPoint = CGPoint(x: 0.5, y: 0.04)
+        bar.position = CGPoint(x: W / 2, y: 378)
+        content.addChild(bar)
+        // due eroi del mazzo che respirano accanto al bar
+        let heroes = Profile.deck.compactMap { Cards.byId($0) }.filter { !$0.isSpell && !$0.isBuilding }.prefix(2)
+        for (i, d) in heroes.enumerated() {
+            let tex = Sprites.dirFrames(d.id)["front"]?.first ?? Sprites.unit(d)
+            let hero = SKSpriteNode(texture: tex)
+            hero.size = CGSize(width: 92, height: 92)
+            hero.anchorPoint = CGPoint(x: 0.5, y: 0.05)
+            hero.position = CGPoint(x: i == 0 ? 118 : W - 118, y: 342)
+            hero.xScale = i == 0 ? 1 : -1
+            hero.name = "navDeck"
+            let shadow = SKShapeNode(ellipseOf: CGSize(width: 54, height: 14))
+            shadow.fillColor = UIColor(white: 0, alpha: 0.28)
+            shadow.strokeColor = .clear
+            shadow.position = CGPoint(x: hero.position.x, y: 346)
+            content.addChild(shadow)
+            content.addChild(hero)
+            hero.run(SKAction.sequence([SKAction.wait(forDuration: Double(i) * 0.5),
+                                        SKAction.repeatForever(SKAction.sequence([SKAction.scaleY(to: 1.04, duration: 0.9), SKAction.scaleY(to: 1.0, duration: 0.9)]))]))
+        }
+        // insegna di legno con l'arena
         let ai = Profile.arenaIndex
-        let arena = Profile.arenas[ai]
-        let frame = SKShapeNode(rectOf: CGSize(width: 276, height: 168), cornerRadius: 20)
-        frame.fillColor = UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
-        frame.strokeColor = UIColor(red: 0.13, green: 0.10, blue: 0.12, alpha: 1)
-        frame.lineWidth = 2.5
-        frame.position = CGPoint(x: W / 2, y: 465)
-        content.addChild(frame)
-        let crop = SKCropNode()
-        let mask = SKShapeNode(rectOf: CGSize(width: 262, height: 154), cornerRadius: 14)
-        mask.fillColor = .white
-        mask.strokeColor = .clear
-        crop.maskNode = mask
-        crop.position = CGPoint(x: W / 2, y: 465)
-        let mini = SKSpriteNode(texture: Art.arenaTexture())
-        mini.size = CGSize(width: 262, height: 466)
-        mini.position = CGPoint(x: 0, y: 0)
-        crop.addChild(mini)
-        let shade = SKSpriteNode(color: UIColor(white: 0, alpha: 0.15), size: CGSize(width: 262, height: 154))
-        crop.addChild(shade)
-        for (dx, dy, team) in [(-72.0, -38.0, 0), (72.0, -38.0, 0), (-72.0, 50.0, 1), (72.0, 50.0, 1)] {
-            let tw = SKSpriteNode(texture: Sprites.lifeguardTower(team: team, color: team == 0 ? Missions.skinColor : nil))
-            tw.size = CGSize(width: 40, height: 54)
-            tw.position = CGPoint(x: CGFloat(dx), y: CGFloat(dy))
-            crop.addChild(tw)
+        let sign = kit("ui_sign", width: 196)
+        sign.position = CGPoint(x: W / 2, y: 628)
+        content.addChild(sign)
+        let a1 = outlinedLabel("ARENA \(ai + 1)", size: 12, fill: UIColor(red: 1, green: 0.9, blue: 0.62, alpha: 1), thickness: 1.2)
+        a1.position = CGPoint(x: W / 2, y: 616)
+        content.addChild(a1)
+        let a2 = outlinedLabel(Profile.arenas[ai].name.uppercased(), size: 17, fill: .white, thickness: 1.8)
+        a2.position = CGPoint(x: W / 2, y: 596)
+        content.addChild(a2)
+        // trofei e strada dei trofei
+        let tp = SKShapeNode(rectOf: CGSize(width: 150, height: 30), cornerRadius: 15)
+        tp.fillColor = UIColor(red: 0.06, green: 0.14, blue: 0.24, alpha: 0.85)
+        tp.strokeColor = UIColor(red: 1, green: 0.84, blue: 0.35, alpha: 0.9)
+        tp.lineWidth = 2
+        tp.position = CGPoint(x: W / 2, y: 536)
+        tp.name = "btnRoad"
+        tp.zPosition = 6
+        content.addChild(tp)
+        let ti = kit("ui_trophy", width: 24)
+        ti.position = CGPoint(x: W / 2 - 52, y: 536)
+        ti.zPosition = 7
+        ti.name = "btnRoad"
+        content.addChild(ti)
+        var nextT = "max"
+        if ai + 1 < Profile.arenas.count { nextT = "\(Profile.arenas[ai + 1].trophies)" }
+        let tl = outlinedLabel("\(Profile.trophies) / \(nextT) ›", size: 13, fill: UIColor(red: 1, green: 0.86, blue: 0.4, alpha: 1), thickness: 1.2)
+        tl.position = CGPoint(x: W / 2 + 12, y: 536)
+        tl.zPosition = 7
+        tl.name = "btnRoad"
+        content.addChild(tl)
+        let nr = TrophyRoad.claimable.count
+        if nr > 0 {
+            let rl = outlinedLabel("🎁 \(nr) premi da riscattare", size: 11, fill: UIColor(red: 0.5, green: 1, blue: 0.6, alpha: 1), thickness: 1.2)
+            rl.position = CGPoint(x: W / 2, y: 512)
+            rl.name = "btnRoad"
+            content.addChild(rl)
+            rl.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.08, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)])))
         }
-        content.addChild(crop)
-        let ribbon = SKShapeNode(rectOf: CGSize(width: 220, height: 34), cornerRadius: 8)
-        ribbon.fillColor = UIColor(red: 0.85, green: 0.25, blue: 0.25, alpha: 1)
-        ribbon.strokeColor = UIColor(red: 0.13, green: 0.10, blue: 0.12, alpha: 1)
-        ribbon.lineWidth = 2
-        ribbon.position = CGPoint(x: W / 2, y: 383)
-        content.addChild(ribbon)
-        let an = outlinedLabel("ARENA \(ai + 1) · \(arena.name.uppercased())", size: 14, fill: .white, thickness: 1.4)
-        an.position = CGPoint(x: W / 2, y: 383)
-        content.addChild(an)
-        ribbon.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.03, duration: 0.9), SKAction.scale(to: 1, duration: 0.9)])))
-
-        // barra verso la prossima arena
-        let barW: CGFloat = 220
-        let bg = SKShapeNode(rectOf: CGSize(width: barW, height: 14), cornerRadius: 7)
-        bg.fillColor = UIColor(white: 0, alpha: 0.4)
-        bg.strokeColor = UIColor(white: 1, alpha: 0.3)
-        bg.position = CGPoint(x: W / 2 + 14, y: 348)
-        content.addChild(bg)
-        let tro = SKSpriteNode(texture: Sprites.trophy())
-        tro.size = CGSize(width: 20, height: 22)
-        tro.position = CGPoint(x: W / 2 - barW / 2 - 6, y: 348)
-        content.addChild(tro)
-        var progress: CGFloat = 1
-        var nextText = "Arena massima raggiunta!"
-        if ai + 1 < Profile.arenas.count {
-            let next = Profile.arenas[ai + 1]
-            progress = CGFloat(Profile.trophies - arena.trophies) / CGFloat(next.trophies - arena.trophies)
-            nextText = "\(Profile.trophies) / \(next.trophies) · prossima: \(next.name)"
-        }
-        let fill = SKSpriteNode(color: UIColor(red: 1, green: 0.78, blue: 0.15, alpha: 1), size: CGSize(width: max(1, (barW - 4) * min(1, max(0, progress))), height: 10))
-        fill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        fill.position = CGPoint(x: W / 2 + 14 - barW / 2 + 2, y: 348)
-        content.addChild(fill)
-        let nt = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-        nt.text = nextText
-        nt.fontSize = 11
-        nt.fontColor = UIColor(red: 0.2, green: 0.15, blue: 0.1, alpha: 1)
-        nt.position = CGPoint(x: W / 2, y: 324)
-        content.addChild(nt)
-
-        // modalità
-        for (k, (title, name)) in [("Classica", "btnModeClassic"), ("Doppio Ghiaccio", "btnModeDouble")].enumerated() {
-            let on = (k == 1) == GameScene.doubleMode
-            let b = chunkyButton(title, name: name, color: on ? UIColor(red: 0.2, green: 0.75, blue: 0.4, alpha: 1) : UIColor(white: 0.45, alpha: 1),
-                                 size: CGSize(width: 132, height: 32), fontSize: 13)
-            b.position = CGPoint(x: W / 2 - 70 + CGFloat(k) * 140, y: 298)
-            b.alpha = on ? 1 : 0.8
+        // pulsanti: Doppio, BATTAGLIA, Aehtra
+        let battle = kit("ui_btn_yellow")
+        battle.size = CGSize(width: 196, height: 74)
+        battle.position = CGPoint(x: W / 2, y: 256)
+        battle.name = "btnBattle"
+        content.addChild(battle)
+        let bl = outlinedLabel("BATTAGLIA", size: 25, fill: .white, thickness: 2.6)
+        bl.position = CGPoint(x: 0, y: 2)
+        bl.name = "btnBattle"
+        battle.addChild(bl)
+        battle.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.04, duration: 0.7), SKAction.scale(to: 1.0, duration: 0.7)])))
+        for (img, name, title, sub, x) in [("ui_btn_blue", "btnModeToggle", GameScene.doubleMode ? "2x" : "1x", GameScene.doubleMode ? "Doppio" : "Classica", CGFloat(46)),
+                                           ("ui_btn_purple", "btnAehtra", "✦", Aehtra.online ? "Aehtra" : "Spenta", W - 46)] {
+            let b = kit(img)
+            b.size = CGSize(width: 64, height: 64)
+            b.position = CGPoint(x: x, y: 256)
+            b.name = name
+            if name == "btnAehtra" && !Aehtra.online { b.alpha = 0.6 }
             content.addChild(b)
+            let t = outlinedLabel(title, size: 19, fill: UIColor(red: 1, green: 0.95, blue: 0.75, alpha: 1), thickness: 1.8)
+            t.position = CGPoint(x: 0, y: 6)
+            t.name = name
+            b.addChild(t)
+            let s2 = outlinedLabel(sub, size: 8.5, fill: .white, thickness: 1)
+            s2.position = CGPoint(x: 0, y: -18)
+            s2.name = name
+            b.addChild(s2)
         }
-
-        // pulsante battaglia
-        let btn = chunkyButton("BATTAGLIA", name: "btnBattle", color: UIColor(red: 1, green: 0.74, blue: 0.12, alpha: 1),
-                               size: CGSize(width: 256, height: 70), fontSize: 30)
-        btn.position = CGPoint(x: W / 2, y: 238)
-        content.addChild(btn)
-        btn.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.05, duration: 0.7), SKAction.scale(to: 1.0, duration: 0.7)])))
-
-        let ae = chunkyButton(Aehtra.online ? "✦ SFIDA AEHTRA" : "✦ AEHTRA SPENTA", name: "btnAehtra",
-                              color: Aehtra.online ? UIColor(red: 0.35, green: 0.30, blue: 0.85, alpha: 1) : UIColor(white: 0.4, alpha: 1),
-                              size: CGSize(width: 210, height: 36), fontSize: 15)
-        ae.position = CGPoint(x: W / 2, y: 178)
-        ae.alpha = Aehtra.online ? 1 : 0.7
-        content.addChild(ae)
-
         buildChestSlots()
-        // strada dei trofei: tocca la barra dei trofei
-        let road = SKShapeNode(rectOf: CGSize(width: 300, height: 44), cornerRadius: 12)
-        road.fillColor = UIColor(white: 1, alpha: 0.001)
-        road.strokeColor = .clear
-        road.position = CGPoint(x: W / 2, y: 340)
-        road.name = "btnRoad"
-        road.zPosition = 6
-        content.addChild(road)
-        let n = TrophyRoad.claimable.count
-        let rl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-        rl.text = n > 0 ? "🎁 \(n) premi da riscattare ›" : "Strada dei trofei ›"
-        rl.fontSize = 10
-        rl.fontColor = n > 0 ? UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1) : UIColor(red: 0.97, green: 0.87, blue: 0.64, alpha: 1)
-        rl.horizontalAlignmentMode = .right
-        rl.position = CGPoint(x: W / 2 + 160, y: 362)
-        rl.name = "btnRoad"
-        content.addChild(rl)
-        if n > 0 { rl.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.1, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)]))) }
     }
 
     // MARK: Bauli
@@ -752,55 +645,55 @@ final class MenuScene: SKScene {
         let slots = Chests.slots
         for i in 0..<Chests.slotCount {
             let x = W / 2 - 123 + CGFloat(i) * 82
-            let box = SKShapeNode(rectOf: CGSize(width: 76, height: 66), cornerRadius: 12)
-            box.fillColor = UIColor(red: 0.05, green: 0.27, blue: 0.34, alpha: 0.9)
-            box.strokeColor = UIColor(white: 1, alpha: 0.35)
-            box.lineWidth = 1.5
-            box.position = CGPoint(x: x, y: 112)
+            let box = kit("ui_btn_blue")
+            box.size = CGSize(width: 76, height: 80)
+            box.position = CGPoint(x: x, y: 150)
             box.name = "btnChest\(i)"
             content.addChild(box)
             guard let s = slots[i] else {
-                let l = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-                l.text = "Posto libero"
-                l.fontSize = 9
-                l.fontColor = UIColor(white: 1, alpha: 0.45)
-                l.verticalAlignmentMode = .center
-                l.position = CGPoint(x: x, y: 112)
+                box.alpha = 0.45
+                let l = outlinedLabel("Vuoto", size: 10, fill: UIColor(white: 1, alpha: 0.85), thickness: 1)
+                l.position = CGPoint(x: x, y: 147)
                 content.addChild(l)
                 continue
             }
-            let ct = Chests.types[s.type]
-            let ic = SKLabelNode(text: ct.icon)
-            ic.fontSize = 30
-            ic.verticalAlignmentMode = .center
-            ic.position = CGPoint(x: x, y: 122)
+            let ic = kit("chest_\(min(3, s.type))", width: 52)
+            if ic.size.height > 50 { ic.size = CGSize(width: 50 * ic.size.width / ic.size.height, height: 50) }
+            ic.position = CGPoint(x: x, y: 162)
             ic.name = "btnChest\(i)"
             content.addChild(ic)
             let st = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-            st.fontSize = 9.5
+            st.fontSize = 10
             st.verticalAlignmentMode = .center
-            st.position = CGPoint(x: x, y: 92)
+            st.position = CGPoint(x: x, y: 124)
             st.name = "btnChest\(i)"
             content.addChild(st)
+            let ct = Chests.types[s.type]
             let update = { [weak st] in
                 guard let st = st else { return }
                 if Chests.isReady(i) {
                     st.text = "APRI!"
-                    st.fontColor = UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1)
+                    st.fontColor = UIColor(red: 0.6, green: 1, blue: 0.6, alpha: 1)
                 } else if Chests.unlocking == i {
-                    st.text = "⏳ " + Chests.remainingText(i)
-                    st.fontColor = UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1)
+                    st.text = Chests.remainingText(i)
+                    st.fontColor = UIColor(red: 1, green: 0.9, blue: 0.45, alpha: 1)
                 } else {
                     st.text = "\(Int(ct.hours))h · tocca"
-                    st.fontColor = UIColor(white: 1, alpha: 0.8)
+                    st.fontColor = .white
                 }
             }
             update()
             st.run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 1), SKAction.run(update)])))
             if Chests.isReady(i) {
-                ic.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.15, duration: 0.12), SKAction.rotate(toAngle: -0.15, duration: 0.12),
+                ic.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.12, duration: 0.12), SKAction.rotate(toAngle: -0.12, duration: 0.12),
                                                                  SKAction.rotate(toAngle: 0, duration: 0.12), SKAction.wait(forDuration: 0.8)])))
-                box.strokeColor = UIColor(red: 0.4, green: 1, blue: 0.5, alpha: 1)
+                let g = SKShapeNode(circleOfRadius: 30)
+                g.fillColor = UIColor(red: 1, green: 0.95, blue: 0.5, alpha: 0.3)
+                g.strokeColor = .clear
+                g.glowWidth = 10
+                g.position = CGPoint(x: x, y: 160)
+                g.zPosition = -0.5
+                content.addChild(g)
             }
         }
     }
@@ -859,7 +752,7 @@ final class MenuScene: SKScene {
         infoOverlay?.removeFromParent()
         Sfx.play("chest", on: self)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        coinLabel.text = "🐚 \(Missions.coins)"
+        coinLabel.text = "\(Missions.coins)"
         let o = SKNode()
         o.zPosition = 70
         let dim = SKSpriteNode(color: UIColor(red: 0.02, green: 0.08, blue: 0.14, alpha: 0.9), size: CGSize(width: W, height: H))
@@ -872,9 +765,8 @@ final class MenuScene: SKScene {
         o.addChild(rays)
         rays.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.15, duration: 0.6), SKAction.scale(to: 0.95, duration: 0.6)])))
         let ct = Chests.types[t]
-        let ic = SKLabelNode(text: ct.icon)
-        ic.fontSize = 80
-        ic.verticalAlignmentMode = .center
+        let ic = kit("chest_\(min(3, t))", width: 130)
+        if ic.size.height > 120 { ic.size = CGSize(width: 120 * ic.size.width / ic.size.height, height: 120) }
         ic.position = CGPoint(x: W / 2, y: H / 2 + 170)
         o.addChild(ic)
         ic.setScale(0.2)
@@ -1058,9 +950,8 @@ final class MenuScene: SKScene {
             box.position = CGPoint(x: x, y: 282)
             box.name = "btnBuyChest\(k)"
             content.addChild(box)
-            let ic = SKLabelNode(text: ct.icon)
-            ic.fontSize = 36
-            ic.verticalAlignmentMode = .center
+            let ic = kit("chest_\(min(3, t))", width: 62)
+            if ic.size.height > 56 { ic.size = CGSize(width: 56 * ic.size.width / ic.size.height, height: 56) }
             ic.position = CGPoint(x: x, y: 300)
             ic.name = "btnBuyChest\(k)"
             content.addChild(ic)
@@ -1955,7 +1846,7 @@ final class MenuScene: SKScene {
                     info.removeFromParent()
                     infoOverlay = nil
                     show(.deck, animated: false)
-                    coinLabel.text = "🐚 \(Missions.coins)"
+                    coinLabel.text = "\(Missions.coins)"
                     showInfo(id)
                     toast("⬆ \(Cards.byId(id)?.name ?? id) al livello \(Levels.level(id))!")
                 } else {
@@ -1990,7 +1881,7 @@ final class MenuScene: SKScene {
                         showRoad()
                     }
                 }
-                coinLabel.text = "🐚 \(Missions.coins)"
+                coinLabel.text = "\(Missions.coins)"
                 if tab == .battle { show(.battle, animated: false) }
                 return
             }
@@ -2041,6 +1932,9 @@ final class MenuScene: SKScene {
         }
         switch tapped {
         case "navShop": pendingCard = nil; show(.shop)
+        case "btnModeToggle":
+            GameScene.doubleMode.toggle()
+            show(.battle, animated: false)
         case "btnSkins": show(.missions)
         case "btnRoad": showRoad()
         case "btnGift":
