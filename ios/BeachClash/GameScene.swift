@@ -537,7 +537,8 @@ final class GameScene: SKScene {
         lastTime = 0
 
         let myDeck = Profile.deck.compactMap { Cards.byId($0) }.shuffled()
-        botLevel = Levels.deckLevel(Profile.deck)
+        // l'avversario ha il livello dell'arena: migliorare le carte ti dà un vantaggio vero, poi salendo di arena gli avversari crescono
+        botLevel = max(1, min(Levels.maxLevel, Profile.arenaIndex + 1))
         hands[0] = Array(myDeck.prefix(4))
         queues[0] = Array(myDeck.dropFirst(4))
         var botDeck = botDeckPick()
@@ -2371,13 +2372,14 @@ final class GameScene: SKScene {
         let coinsWin = winnerTeam == 0 ? 20 : 5
         Missions.coins += coinsWin
         var prizeText = ""
+        // copie a ogni partita (di più se vinci), più il baule se c'è un posto libero
+        let prize = Levels.reward(won: winnerTeam == 0, deck: Profile.deck)
+        prizeText = "\n\nCarte vinte: " + prize.map { "+\($0.n) \(Cards.byId($0.id)?.name ?? $0.id)" }.joined(separator: ", ")
         if winnerTeam == 0, let ct = Chests.award() {
-            prizeText = "\n\nHai vinto un baule: \(Chests.types[ct].icon) \(Chests.types[ct].name)! Aprilo dalla schermata Battaglia."
-        } else {
-            let prize = Levels.reward(won: winnerTeam == 0, deck: Profile.deck)
-            prizeText = (winnerTeam == 0 ? "\n\nPosti dei bauli pieni, carte vinte: " : "\n\nCarte vinte: ") + prize.map { "+\($0.n) \(Cards.byId($0.id)?.name ?? $0.id)" }.joined(separator: ", ")
+            prizeText += "\nE un baule: \(Chests.types[ct].icon) \(Chests.types[ct].name)!"
         }
-        prizeText += Profile.deck.contains(where: { Levels.canUpgrade($0) }) ? "\n⬆ Hai carte da migliorare nel mazzo!" : ""
+        let ups = Levels.autoUpgrade()
+        if !ups.isEmpty { prizeText += "\n⬆ Salite di livello: " + Levels.upgradeText(ups) }
         let changes = Balance.record(plays: matchPlays, dealt: matchDealt, winner: winnerTeam)
         if winnerTeam == 0 { Sfx.play("win", on: self) } else if winnerTeam == 1 { Sfx.play("lose", on: self) }
         if winnerTeam == 0 { UINotificationFeedbackGenerator().notificationOccurred(.success) }

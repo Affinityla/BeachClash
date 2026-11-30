@@ -12,10 +12,10 @@ struct ChestType {
 
 enum Chests {
     static let types: [ChestType] = [
-        ChestType(name: "Secchiello", hours: 3, copies: 5, coins: 12...25, icon: "🪣"),
-        ChestType(name: "Borsa da spiaggia", hours: 6, copies: 12, coins: 30...50, icon: "👜"),
-        ChestType(name: "Forziere del pirata", hours: 12, copies: 28, coins: 80...120, icon: "🧰"),
-        ChestType(name: "Scrigno di Nettuno", hours: 24, copies: 60, coins: 200...300, icon: "🔱")
+        ChestType(name: "Secchiello", hours: 0.25, copies: 5, coins: 12...25, icon: "🪣"),
+        ChestType(name: "Borsa da spiaggia", hours: 0.75, copies: 12, coins: 30...50, icon: "👜"),
+        ChestType(name: "Forziere del pirata", hours: 2, copies: 28, coins: 80...120, icon: "🧰"),
+        ChestType(name: "Scrigno di Nettuno", hours: 6, copies: 60, coins: 200...300, icon: "🔱")
     ]
     static let slotCount = 4
 
@@ -103,7 +103,7 @@ enum Chests {
         for p in 0..<packs {
             let n = p == packs - 1 ? left : max(1, left / (packs - p) + Int.random(in: -1...1))
             left -= n
-            let pool = Double.random(in: 0..<1) < 0.55 ? deck : all
+            let pool = (Double.random(in: 0..<1) < 0.75 && !deck.isEmpty) ? deck : all
             if let id = pool.randomElement() { got[id, default: 0] += max(1, n) }
             if left <= 0 { break }
         }

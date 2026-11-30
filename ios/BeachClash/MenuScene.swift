@@ -498,6 +498,12 @@ final class MenuScene: SKScene {
 
     func show(_ t: Tab, animated: Bool = true) {
         tab = t
+        // copie arrivate da negozio, regali o strada dei trofei: le carte salgono da sole
+        let ups = Levels.autoUpgrade()
+        if !ups.isEmpty {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            toast("⬆ " + Levels.upgradeText(ups))
+        }
         highlightNav()
         content.removeAllChildren()
         switch t {
@@ -780,6 +786,13 @@ final class MenuScene: SKScene {
         cl.fontSize = 20
         cl.position = CGPoint(x: W / 2, y: H / 2 + 58)
         o.addChild(cl)
+        let ups = Levels.autoUpgrade()
+        coinLabel.text = "\(Missions.coins)"
+        if !ups.isEmpty {
+            let ul = outlinedLabel("⬆ " + Levels.upgradeText(ups), size: 13, fill: UIColor(red: 0.45, green: 1, blue: 0.5, alpha: 1), thickness: 1.4)
+            ul.position = CGPoint(x: W / 2, y: H / 2 + 34)
+            o.addChild(ul)
+        }
         for (k, c) in cards.prefix(8).enumerated() {
             guard let d = Cards.byId(c.id) else { continue }
             let tile = cardTile(d)
@@ -1018,6 +1031,24 @@ final class MenuScene: SKScene {
         cost.position = CGPoint(x: -27, y: 35)
         n.addChild(cost)
         n.addChild(levelBadge(Levels.level(c.id), at: CGPoint(x: 22, y: 35)))
+        if let need = Levels.nextCost(c.id) {
+            // barra delle copie: quanto manca al prossimo livello
+            let have = Levels.copies(c.id)
+            let r = min(1, CGFloat(have) / CGFloat(need.copies))
+            let bg = SKShapeNode(rectOf: CGSize(width: 50, height: 7), cornerRadius: 3.5)
+            bg.fillColor = UIColor(white: 0, alpha: 0.55)
+            bg.strokeColor = UIColor(white: 1, alpha: 0.6)
+            bg.lineWidth = 1
+            bg.position = CGPoint(x: 0, y: -40)
+            bg.zPosition = 4
+            n.addChild(bg)
+            let fl = SKSpriteNode(color: r >= 1 ? UIColor(red: 0.35, green: 0.95, blue: 0.4, alpha: 1) : UIColor(red: 0.35, green: 0.7, blue: 1, alpha: 1),
+                                  size: CGSize(width: max(1, 48 * r), height: 5))
+            fl.anchorPoint = CGPoint(x: 0, y: 0.5)
+            fl.position = CGPoint(x: -24, y: -40)
+            fl.zPosition = 5
+            n.addChild(fl)
+        }
         if Levels.canUpgrade(c.id) {
             let up = SKLabelNode(fontNamed: "AvenirNext-Heavy")
             up.text = "⬆"

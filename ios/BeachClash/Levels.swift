@@ -5,9 +5,9 @@ import CoreGraphics
 enum Levels {
     static let maxLevel = 10
     /// copie necessarie per passare dal livello N al N+1 (indice N-1)
-    static let copiesNeeded = [2, 4, 6, 10, 15, 20, 30, 40, 50]
+    static let copiesNeeded = [2, 3, 5, 8, 12, 18, 25, 35, 50]
     /// conchiglie necessarie per passare dal livello N al N+1
-    static let coinsNeeded = [10, 25, 50, 100, 200, 350, 550, 800, 1200]
+    static let coinsNeeded = [5, 10, 20, 40, 80, 150, 250, 400, 600]
 
     static func level(_ id: String) -> Int {
         let d = UserDefaults.standard.dictionary(forKey: "card_levels") as? [String: Int] ?? [:]
@@ -60,6 +60,28 @@ enum Levels {
         return true
     }
 
+    /// Migliora da sola le carte che hanno copie e conchiglie sufficienti, prima quelle del mazzo.
+    /// Restituisce le carte salite di livello con il nuovo livello.
+    @discardableResult
+    static func autoUpgrade() -> [(id: String, level: Int)] {
+        var done: [String: Int] = [:]
+        let deck = Profile.deck
+        let order = deck + Cards.all.map { $0.id }.filter { !deck.contains($0) }
+        var again = true
+        var guardSteps = 0
+        while again && guardSteps < 200 {
+            again = false
+            guardSteps += 1
+            for id in order where canUpgrade(id) {
+                if upgrade(id) { done[id] = level(id); again = true; break }
+            }
+        }
+        return order.compactMap { id in done[id].map { (id: id, level: $0) } }
+    }
+    static func upgradeText(_ ups: [(id: String, level: Int)]) -> String {
+        return ups.prefix(4).map { "\(Cards.byId($0.id)?.name ?? $0.id) liv \($0.level)" }.joined(separator: " · ") + (ups.count > 4 ? " e altre \(ups.count - 4)" : "")
+    }
+
     /// Livello medio del mazzo (usato anche per l'avversario, così la sfida resta equa)
     static func deckLevel(_ deck: [String]) -> Int {
         guard !deck.isEmpty else { return 1 }
@@ -69,11 +91,11 @@ enum Levels {
 
     /// Carte vinte a fine partita: soprattutto quelle del tuo mazzo, a volte altre della collezione
     static func reward(won: Bool, deck: [String]) -> [(id: String, n: Int)] {
-        let total = won ? 6 : 2
+        let total = won ? 8 : 3
         var got: [String: Int] = [:]
         let all = Cards.all.map { $0.id }
         for _ in 0..<total {
-            let pool = (Double.random(in: 0..<1) < 0.7 && !deck.isEmpty) ? deck : all
+            let pool = (Double.random(in: 0..<1) < 0.85 && !deck.isEmpty) ? deck : all
             if let id = pool.randomElement() { got[id, default: 0] += 1 }
         }
         for (id, n) in got { addCopies(id, n) }
