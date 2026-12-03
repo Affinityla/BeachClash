@@ -290,12 +290,10 @@ final class Entity {
     var windup: CGFloat = 0
     var turnLoad: CGFloat = 0
     var tailBend: CGFloat = 0
-    var tailGridIndex = 8
     var recoilTime: CGFloat = 0
     var recoilVector = CGPoint.zero
     let gesture: AttackGesture
     var alternateHand = false
-    var usedGestureGrid = false
     var contactFrame = false
     var lungeDuration: CGFloat = 0.26
     var restBarY: CGFloat = 0

@@ -78,7 +78,10 @@ enum AttackGesture: Int, CaseIterable {
             let t = time / max(0.001, contact)
             let fire = Self.smooth((t - gather) / (1 - gather))
             let load = Self.smooth(t / gather) * (1 - fire)
-            return Pose(load: load, extensionAmount: fire, clip: 0.12 * load + fire)
+            // La tavola passa dalla posa neutra alla carica, poi al contatto.
+            // Anche i gesti brevi mostrano i fotogrammi della preparazione.
+            let gathered = 0.45 * Self.smooth(t / gather)
+            return Pose(load: load, extensionAmount: fire, clip: gathered + 0.55 * fire)
         }
         let t = min(1, (time - contact) / max(0.001, recovery))
         let release = Self.smooth((t - 0.08) / 0.92)
@@ -121,11 +124,23 @@ enum GestureRig {
                     dy += leading * max(0, 1 - abs(y - 0.24) * 5) * 0.10
                 case .bite, .charge, .dive:
                     dx += stroke.arm * leading * upper
+                case .cast:
+                    // La punta della canna chiude il lancio dopo la spalla.
+                    let tip = upper * upper * leading
+                    dx += handSide * stroke.arm * (0.55 * shoulders + 0.75 * tip)
+                    dy = -0.07 * shoulders * leading + 0.035 * tip
+                case .toss:
+                    dx += stroke.arm * leading * upper * handSide
+                    dy = 0.11 * leading * upper - 0.045 * shoulders
+                case .aim:
+                    // Rinculo corto sul torace, senza spostare i piedi.
+                    dx -= 0.09 * upper * (side ? 1 : handSide)
+                    dy = 0.025 * shoulders * leading
                 case .pulse:
                     dx = lateral * upper * 0.065
                 default:
                     dx += stroke.arm * shoulders * leading * handSide
-                    dy += shoulders * leading * (gesture == .cast || gesture == .toss ? -0.10 : 0.035)
+                    dy += shoulders * leading * 0.035
                 }
                 let anchored = AttackGesture.smooth((y - 0.09) / 0.15)
                 source.append(SIMD2(Float(x), Float(y)))

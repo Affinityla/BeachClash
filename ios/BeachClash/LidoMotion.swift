@@ -60,7 +60,7 @@ final class LidoClip {
     }
 }
 
-enum LidoGait {
+enum LidoGait: Int {
     case step, scuttle, swim, flight, glide, stationary
 
     init(_ card: CardDef) {
@@ -79,24 +79,6 @@ enum LidoGait {
         case .glide, .swim: return 3.8
         default: return 2.75
         }
-    }
-}
-
-// Il muso segue la curva subito; la coda segue con una flessione che svanisce in rettilineo.
-private enum TailBend {
-    static let grids: [SKWarpGeometryGrid] = (-8...8).map { level in
-        var source: [SIMD2<Float>] = []
-        var destination: [SIMD2<Float>] = []
-        let bend = Float(level) / 8 * 0.083
-        for row in 0...2 {
-            for column in 0...4 {
-                let x = Float(column) / 4
-                let y = Float(row) / 2
-                source.append(SIMD2(x, y))
-                destination.append(SIMD2(x, y + bend * (1 - x) * (1 - x)))
-            }
-        }
-        return SKWarpGeometryGrid(columns: 4, rows: 2, sourcePositions: source, destinationPositions: destination)
     }
 }
 
@@ -140,11 +122,7 @@ extension GameScene {
         let pivot: CGFloat = articulated ? 0 : 1 - abs(e.turnBlend)
         sprite.xScale = articulated ? 1 : (e.turnBlend < 0 ? -1 : 1) * (1 - 0.24 * pivot)
 
-        if e.usedGestureGrid && e.strikeTime < 0 {
-            sprite.warpGeometry = nil
-            e.usedGestureGrid = false
-            e.tailGridIndex = 8
-        }
+        var warp: SKWarpGeometryGrid?
         var lateral: CGFloat = 0
         var lift: CGFloat = 0
         var lean: CGFloat = 0
@@ -165,9 +143,8 @@ extension GameScene {
             }
             let articulation = pose.extensionAmount - 0.84 * pose.load
             if gait != .stationary && !articulated {
-                sprite.warpGeometry = GestureRig.grid(gesture: e.gesture, amount: articulation,
+                warp = GestureRig.grid(gesture: e.gesture, amount: articulation,
                     side: e.dir == "side", alternate: e.alternateHand)
-                e.usedGestureGrid = true
             }
             if !articulated {
                 lean = -e.gesture.stroke.spine * articulation * e.facing
@@ -221,6 +198,13 @@ extension GameScene {
                 }
             case .stationary: break
             }
+            if !articulated && gait != .stationary {
+                let continuous = gait == .flight || gait == .swim
+                let bend = gait == .swim && e.dir == "side" ? e.turnLoad * e.facing : 0
+                e.tailBend += (bend - e.tailBend) * (1 - exp(-dt * 6))
+                warp = StrideRig.grid(gait: gait, cycle: filmPhase, side: e.dir == "side",
+                                      weight: continuous ? 1 : e.strideWeight, turn: e.tailBend)
+            }
             frame = clip.walk[min(31, Int((filmPhase - floor(filmPhase)) * 32))]
         } else {
             // Un leggero trasferimento di peso anima l'attesa senza simulare una marcia sul posto.
@@ -235,19 +219,7 @@ extension GameScene {
         let bank: CGFloat = gait == .glide ? 0.16 : (gait == .swim ? 0.075 : 0.025)
         if !e.moving { e.turnLoad *= 1 - smoothing }
         lean -= bank * e.turnLoad
-        if !e.usedGestureGrid, gait == .swim, e.dir == "side" {
-            let goal = e.turnLoad * e.facing
-            e.tailBend += (goal - e.tailBend) * (1 - exp(-dt * 6))
-            let index = Int((e.tailBend * 8).rounded()) + 8
-            if index != e.tailGridIndex {
-                e.tailGridIndex = index
-                sprite.warpGeometry = index == 8 ? nil : TailBend.grids[index]
-            }
-        } else if !e.usedGestureGrid && e.tailGridIndex != 8 {
-            e.tailGridIndex = 8
-            e.tailBend = 0
-            sprite.warpGeometry = nil
-        }
+        if sprite.warpGeometry !== warp { sprite.warpGeometry = warp }
         lean += e.recoilVector.x * 0.016 * sin(.pi * min(1, e.recoilTime / 0.27))
         let ground: CGFloat = e.flying ? 0.5 : -0.70
         sprite.position.x = lateral

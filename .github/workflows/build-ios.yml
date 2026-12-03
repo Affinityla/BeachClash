@@ -56,7 +56,7 @@ jobs:
             python3 - <<'PYCODE'
           from pathlib import Path
           import shutil, struct
-          names = {270: "Prova-Bagnino.gif", 360: "Mischia-sul-ponte.gif", 400: "Gesti-in-battaglia.gif"}
+          names = {270: "Prova-Bagnino.gif", 360: "Mischia-sul-ponte.gif", 400: "Gesti-in-battaglia.gif", 520: "Famiglie-in-movimento.gif"}
           for path in Path("attachments").rglob("*"):
               if not path.is_file():
                   continue
@@ -109,3 +109,9 @@ jobs:
         with:
           name: Gesti-in-battaglia
           path: ios/Gesti-in-battaglia.gif
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Famiglie-in-movimento
+          path: ios/Famiglie-in-movimento.gif

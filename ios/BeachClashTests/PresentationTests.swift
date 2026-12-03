@@ -46,6 +46,20 @@ final class PresentationTests: XCTestCase {
                 XCTAssertEqual(unit.radius, card.radius, id)
                 XCTAssertEqual(unit.range, card.range, id)
                 XCTAssertGreaterThan(unit.barBg.position.y, unit.figureHeight - unit.radius, id)
+                if unit.sideClip != nil {
+                    let gait = try XCTUnwrap(unit.gait)
+                    sprite.removeAction(forKey: "spawn")
+                    unit.dir = "side"
+                    unit.facing = 1
+                    unit.moving = true
+                    unit.pos.x += 3
+                    game.updateLidoPose(unit, sprite: sprite, gait: gait, dt: 0.1)
+                    if id == "bagnino" { XCTAssertNil(sprite.warpGeometry, id) }
+                    else { XCTAssertNotNil(sprite.warpGeometry, id) }
+                    game.playAttackAnim(unit, unit, windup: unit.contactDelay)
+                    game.updateLidoPose(unit, sprite: sprite, gait: gait, dt: unit.contactDelay)
+                    XCTAssertTrue(sprite.texture === unit.sideClip?.strike.last, id)
+                }
             }
         }
     }
