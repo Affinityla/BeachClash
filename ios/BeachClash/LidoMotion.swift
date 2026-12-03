@@ -51,6 +51,42 @@ enum LidoGait: CaseIterable {
         return grid.replacingByDestinationPositions(positions: points)
     }
 
+    // Il bacino resta sopra i piedi mentre busto e mano seguono il bersaglio.
+    private static let strikePoses: [SKWarpGeometryGrid] = (0..<frames).map { frame in
+        let strength = 2 * Float(frame) / Float(frames - 1) - 1
+        let grid = SKWarpGeometryGrid(columns: 4, rows: 4)
+        var points: [SIMD2<Float>] = []
+        for j in 0...4 {
+            for i in 0...4 {
+                let x = Float(i) / 4, y = Float(j) / 4
+                let reach = y * (0.45 + 0.55 * x)
+                points.append(SIMD2(x + 0.125 * reach * strength, y - 0.035 * y * strength))
+            }
+        }
+        return grid.replacingByDestinationPositions(positions: points)
+    }
+
+    static func strike(_ sprite: SKSpriteNode, windup: CGFloat) {
+        let recovery: CGFloat = 0.20
+        let duration = windup + recovery
+        let action = SKAction.customAction(withDuration: TimeInterval(duration)) { node, time in
+            guard let body = node as? SKSpriteNode else { return }
+            let strength: CGFloat
+            if time < windup {
+                // Il lanciatore carica e raggiunge la massima estensione al rilascio.
+                let t = time / windup
+                strength = t < 0.55 ? -0.5 * sin(t / 0.55 * .pi / 2)
+                    : -0.5 + 1.5 * pow(sin((t - 0.55) / 0.45 * .pi / 2), 2)
+            } else {
+                let t = min(1, (time - windup) / recovery)
+                strength = 1 - t * t * (3 - 2 * t)
+            }
+            let index = Int(((strength + 1) * 0.5 * CGFloat(frames - 1)).rounded())
+            body.warpGeometry = strikePoses[index]
+        }
+        sprite.run(.sequence([action, .run { [weak sprite] in sprite?.warpGeometry = nil }]), withKey: "atk")
+    }
+
     func apply(to sprite: SKSpriteNode, amplitude: CGFloat) {
         let normalized = (1 + max(-1, min(1, amplitude))) * 0.5
         let index = Int((normalized * CGFloat(Self.frames - 1)).rounded())
@@ -71,16 +107,18 @@ extension GameScene {
         e.breathPhase += dt * (gait == .flight ? 5 : 2.5)
         guard sprite.action(forKey: "spawn") == nil else { return }
         // Un cambio di direzione di tre quarti non schiaccia il corpo fino a farlo sparire.
+        if e.backTexture != nil, e.animDir != e.dir {
+            sprite.texture = e.dir == "back" ? e.backTexture : e.baseTexture
+            e.animDir = e.dir
+        }
         let width = abs(sprite.xScale)
         sprite.xScale = (sprite.xScale * e.facing < 0 ? 0.84 : width + (1 - width) * blend) * e.facing
-        guard sprite.action(forKey: "atk") == nil else {
-            sprite.warpGeometry = nil
-            return
-        }
+        guard sprite.action(forKey: "atk") == nil else { return }
         let wave = sin(e.walk)
         // Riduce gradualmente l'ampiezza della posa mentre il piede si ferma.
         let amplitude = wave * e.strideWeight
-        gait.apply(to: sprite, amplitude: amplitude)
+        let hover = gait == .flight ? sin(e.breathPhase * 2) * (1 - e.strideWeight) * 0.65 : 0
+        gait.apply(to: sprite, amplitude: amplitude + hover)
         let lift = gait == .step ? amplitude * amplitude : abs(amplitude) * 0.55
         let breath = sin(e.breathPhase) * (1 - e.strideWeight)
         sprite.position.y = e.radius * (0.25 + 0.12 * lift + (gait == .flight ? 0.10 : 0.018) * breath)

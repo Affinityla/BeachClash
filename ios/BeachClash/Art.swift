@@ -569,14 +569,18 @@ enum Art {
             // ombra morbida a terra (alone chiaro + nucleo più scuro); per chi vola è più in basso e più tenue
             let sh = SKNode()
             sh.name = "shadow"
-            let soft = SKShapeNode(ellipseOf: CGSize(width: r * 2.6, height: r * 1.25))
-            soft.fillColor = UIColor(white: 0, alpha: d.flying ? 0.08 : 0.12)
-            soft.strokeColor = .clear
-            sh.addChild(soft)
-            let core = SKShapeNode(ellipseOf: CGSize(width: r * 1.8, height: r * 0.8))
-            core.fillColor = UIColor(white: 0, alpha: d.flying ? 0.1 : 0.2)
-            core.strokeColor = .clear
-            sh.addChild(core)
+            let shadow = Sprites.make("lido-contact-shadow", CGSize(width: 64, height: 64)) { g, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let colors = [UIColor(white: 0.06, alpha: 0.42), UIColor(white: 0.09, alpha: 0.19), .clear]
+                if let gradient = Sprites.gradient(colors, [0, 0.54, 1]) {
+                    g.drawRadialGradient(gradient, startCenter: center, startRadius: 0,
+                                         endCenter: center, endRadius: 32, options: [])
+                }
+            }
+            let contact = SKSpriteNode(texture: shadow)
+            contact.size = CGSize(width: r * 3, height: r * 1.3)
+            contact.alpha = d.flying ? 0.55 : 1
+            sh.addChild(contact)
             sh.position = CGPoint(x: 2, y: d.flying ? -r * 2.4 : -r * 0.75)
             sh.zPosition = -2
             n.addChild(sh)

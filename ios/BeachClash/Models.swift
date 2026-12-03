@@ -280,6 +280,7 @@ final class Entity {
     var slow: CGFloat = 0
     var buff: CGFloat = 0
     var tick: CGFloat = 0
+    var backTexture: SKTexture?
     var gait: LidoGait?
     var posePosition = CGPoint.zero
     var strideWeight: CGFloat = 0

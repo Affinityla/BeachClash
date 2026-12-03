@@ -662,7 +662,7 @@ final class GameScene: SKScene {
     }
 
     func attachBar(_ e: Entity, alwaysVisible: Bool) {
-        let y = e.radius + 8
+        let y = e.gait == nil ? e.radius + 8 : e.radius * 2.6 + 4
         e.barBg.position = CGPoint(x: 0, y: y)
         e.hpFill.anchorPoint = CGPoint(x: 0, y: 0.5)
         e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: y)
@@ -694,7 +694,11 @@ final class GameScene: SKScene {
             e.art = art
             e.posePosition = pos
             if Sprites.external("lido_" + c.id) != nil {
-                if !c.isBuilding { e.gait = LidoGait(c) }
+                if !c.isBuilding {
+                    e.gait = LidoGait(c)
+                    e.backTexture = Sprites.external("lido_back_" + c.id)
+                    e.dir = team == 0 ? "back" : "front"
+                }
             } else {
                 e.walkFrames = Sprites.walkFrames(c.id)
                 e.dirFrames = Sprites.dirFrames(c.id)
@@ -710,6 +714,7 @@ final class GameScene: SKScene {
                 sp.texture = e.dirFrames[e.dir]?.first
             }
             e.baseTexture = Art.sprite(of: art)?.texture
+            if e.dir == "back", let back = e.backTexture { Art.sprite(of: art)?.texture = back }
             e.facing = team == 0 ? 1 : -1
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa" && c.id != "riccio")
             // arrivo dall'alto con rimbalzo
@@ -1363,6 +1368,9 @@ final class GameScene: SKScene {
             e.pos = np
         }
         if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
+        if e.backTexture != nil, abs(dy) > abs(dx) * 0.28 {
+            e.dir = dy > 0 ? "back" : "front"
+        }
         if !e.dirFrames.isEmpty {
             // vista in base alla direzione, con un margine per non cambiare di continuo
             let ax = abs(dx), ay = abs(dy)
@@ -1443,8 +1451,8 @@ final class GameScene: SKScene {
                 return
             }
             // prima il gesto (carica il braccio), poi parte il colpo: così il lancio coincide con l'animazione
-            playAttackAnim(a, t)
             let windup: CGFloat = (kind == "water" || kind == "light" || kind == "flash") ? 0.1 : 0.17
+            playAttackAnim(a, t, windup: windup)
             later(windup) { [weak self, weak a, weak t] in
                 guard let self = self, let a = a, let t = t, !a.dead, !t.dead else { return }
                 self.fireRanged(a, t, kind: kind)
@@ -1504,12 +1512,19 @@ final class GameScene: SKScene {
         guard !a.isStructure else { return }
         let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
         if abs(dx) > 2 { a.facing = dx < 0 ? -1 : 1 }
+        if a.backTexture != nil, abs(dy) > abs(dx) * 0.28 {
+            a.dir = dy > 0 ? "back" : "front"
+        }
         if !a.dirFrames.isEmpty {
             if abs(dx) > abs(dy) * 1.2 { a.dir = "side" } else { a.dir = dy > 0 ? "back" : "front" }
         }
     }
 
-    func playAttackAnim(_ a: Entity, _ t: Entity) {
+    func playAttackAnim(_ a: Entity, _ t: Entity, windup: CGFloat = 0) {
+        if a.gait != nil, let sprite = Art.sprite(of: a.art) {
+            LidoGait.strike(sprite, windup: windup)
+            return
+        }
         if let atkF = a.dirFrames["atk"], let sp = Art.sprite(of: a.art) {
             sp.removeAction(forKey: "walk")
             a.animDir = ""
@@ -2170,7 +2185,8 @@ final class GameScene: SKScene {
                 if e.lungeT > 0 {
                     e.lungeT = max(0, e.lungeT - dt)
                     let k = 1 - e.lungeT / 0.26
-                    let prof = k < 0.3 ? k / 0.3 : max(0, 1 - (k - 0.3) / 0.7)
+                    let t = k < 0.3 ? k / 0.3 : max(0, 1 - (k - 0.3) / 0.7)
+                    let prof = t * t * (3 - 2 * t)
                     off = CGPoint(x: e.lungeDir.x * prof, y: e.lungeDir.y * prof)
                 }
                 e.node.position = CGPoint(x: e.pos.x + off.x, y: e.pos.y + off.y)
@@ -2980,6 +2996,7 @@ final class GameScene: SKScene {
             if let sp = Art.sprite(of: art) {
                 sp.removeAllActions()
                 sp.warpGeometry = nil
+                if e.gait != nil { sp.texture = e.baseTexture }
                 if let idle = e.dirFrames["front"]?.first { sp.texture = idle }
                 sp.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.12, duration: 0.15), SKAction.rotate(toAngle: -0.12, duration: 0.3), SKAction.rotate(toAngle: 0, duration: 0.15)])))
             }
