@@ -673,7 +673,7 @@ final class GameScene: SKScene {
 
     func attachBar(_ e: Entity, alwaysVisible: Bool) {
         let y = e.gait == nil ? e.radius + 8 : e.radius * 2.6 + 4
-        let barY = e.sideClip == nil ? y : e.radius * 3.45 + 4
+        let barY = e.figureHeight > 0 ? e.figureHeight + e.radius * (e.flying ? 0.5 : -0.70) + 4 : y
         e.barBg.position = CGPoint(x: 0, y: barY)
         e.hpFill.anchorPoint = CGPoint(x: 0, y: 0.5)
         e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: barY)
@@ -721,6 +721,15 @@ final class GameScene: SKScene {
             }
             if e.frontClip != nil {
                 e.gait = LidoGait(c)
+                if let figure = BattleFigure.all[animationId], let sprite = Art.sprite(of: art) {
+                    let scale = c.radius / max(1, Cards.byId(animationId)?.radius ?? c.radius)
+                    let size = figure.canvas * scale
+                    sprite.size = CGSize(width: size, height: size)
+                    sprite.anchorPoint = CGPoint(x: 0.5, y: 0.1)
+                    sprite.position.y = e.radius * (e.flying ? 0.5 : -0.70)
+                    e.figureHeight = figure.height * scale
+                    e.strideScale = min(1.45, max(0.75, abs(figure.measure) / 48))
+                }
                 if animationId == "bagnino" { e.sideClip = LidoClip.load(animationId, view: "side") }
                 if !c.isBuilding { e.backClip = LidoClip.load(animationId, back: true) }
                 e.dir = team == 0 && e.backClip != nil ? "back" : "front"
@@ -733,6 +742,7 @@ final class GameScene: SKScene {
             e.baseTexture = Art.sprite(of: art)?.texture
             if e.dir == "back", let back = e.backClip?.walk.first { Art.sprite(of: art)?.texture = back }
             e.facing = team == 0 ? 1 : -1
+            e.turnBlend = e.facing
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa" && c.id != "riccio")
             // arrivo dall'alto con rimbalzo
             art.position = CGPoint(x: 0, y: 46)
@@ -1316,7 +1326,7 @@ final class GameScene: SKScene {
         let gap = dist(e.pos, t.pos) - t.radius - e.radius
         if gap <= e.range {
             e.atkTimer -= dt * attackFactor(e)
-            let anticipation: CGFloat = e.sideClip == nil ? 0.18 : 0.30
+            let anticipation = min(0.33, max(0.16, e.rate * 0.24))
             if !e.isStructure && e.range <= 30 && e.atkTimer > 0 && e.atkTimer < anticipation {
                 faceTarget(e, t)
                 e.meleePreparation = 1 - e.atkTimer / anticipation
@@ -1326,7 +1336,7 @@ final class GameScene: SKScene {
                 attack(e, t)
             }
         } else if let speed = e.def?.speed, speed > 0 {
-            move(e, toward: t.pos, speed: speed * speedFactor(e), dt: dt)
+            move(e, toward: t.pos, speed: speed * speedFactor(e), dt: dt, stopRadius: e.range + t.radius + e.radius)
             e.moving = true
         }
     }
@@ -1371,7 +1381,7 @@ final class GameScene: SKScene {
         return abs(p.y - riverY) < riverHalf && bridgeXs.allSatisfy { abs(p.x - $0) > 17 }
     }
 
-    func move(_ e: Entity, toward t: CGPoint, speed: CGFloat, dt: CGFloat) {
+    func move(_ e: Entity, toward t: CGPoint, speed: CGFloat, dt: CGFloat, stopRadius: CGFloat = 0) {
         var dest = t
         if lifeguardTrial == nil && !e.ignoresWater {
             let eTop = e.pos.y > riverY
@@ -1391,23 +1401,25 @@ final class GameScene: SKScene {
         let d = hypot(dx, dy)
         if d < 0.01 { return }
         var pace = speed
-        if e.sideClip != nil {
+        if e.gait != nil {
             let desired = atan2(dy, dx)
-            let old = e.guardHeading ?? desired
+            let old = e.travelHeading ?? desired
             let turn = atan2(sin(desired - old), cos(desired - old))
-            let heading = old + min(10 * dt, max(-10 * dt, turn))
-            e.guardHeading = heading
-            let acceleration = max(1, speed * 5)
-            e.guardSpeed = min(speed, e.guardSpeed + acceleration * dt, sqrt(2 * acceleration * d))
-            pace = e.guardSpeed * max(0.10, cos(turn))
-            orientLifeguard(e, dx: cos(heading), dy: sin(heading))
+            let turnRate: CGFloat = e.gait == .glide || e.gait == .swim ? 7.5 : 10
+            let heading = old + min(turnRate * dt, max(-turnRate * dt, turn))
+            e.travelHeading = heading
+            let acceleration = max(1, speed * (e.gait == .glide ? 3.8 : 5.5))
+            let remaining = dest == t ? max(0.08, d - stopRadius) : d
+            e.travelSpeed = min(speed, e.travelSpeed + acceleration * dt, sqrt(2 * acceleration * remaining))
+            pace = e.travelSpeed * max(0.10, cos(turn))
+            orientFigure(e, dx: cos(heading), dy: sin(heading))
         }
         let step = min(pace * dt, d)
         let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
         if lifeguardTrial != nil || e.ignoresWater || !illegalRiver(np) || illegalRiver(e.pos) {
             e.pos = np
         }
-        if e.sideClip != nil { return }
+        if e.gait != nil { return }
         if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
         if e.backClip != nil, abs(dy) > abs(dx) * 0.28 {
             e.dir = dy > 0 ? "back" : "front"
@@ -1550,8 +1562,12 @@ final class GameScene: SKScene {
     }
 
     /// Si gira verso il bersaglio prima di colpire
-    private func orientLifeguard(_ e: Entity, dx: CGFloat, dy: CGFloat) {
+    private func orientFigure(_ e: Entity, dx: CGFloat, dy: CGFloat) {
         if abs(dx) > 0.24 { e.facing = dx >= 0 ? 1 : -1 }
+        guard e.sideClip != nil else {
+            if e.backClip != nil && abs(dy) > abs(dx) * 0.30 { e.dir = dy > 0 ? "back" : "front" }
+            return
+        }
         let threshold: CGFloat = e.dir == "side" ? 0.95 : 1.25
         e.dir = abs(dx) > abs(dy) * threshold ? "side" : (dy > 0 ? "back" : "front")
     }
@@ -1559,10 +1575,10 @@ final class GameScene: SKScene {
     func faceTarget(_ a: Entity, _ t: Entity) {
         guard !a.isStructure else { return }
         let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
-        if a.sideClip != nil {
+        if a.gait != nil {
             let d = max(0.001, hypot(dx, dy))
-            a.guardHeading = atan2(dy, dx)
-            orientLifeguard(a, dx: dx / d, dy: dy / d)
+            a.travelHeading = atan2(dy, dx)
+            orientFigure(a, dx: dx / d, dy: dy / d)
             return
         }
         if abs(dx) > 2 { a.facing = dx < 0 ? -1 : 1 }

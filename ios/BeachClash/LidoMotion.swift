@@ -1,7 +1,18 @@
 import SpriteKit
 
-/// Ogni foglio contiene un ciclo di 16 pose e 8 pose dal riposo all'impatto.
-/// Le entità contemporaneamente in campo condividono la stessa texture.
+/// Misure in punti arena; la tavola conserva i margini trasparenti di ogni figura.
+struct BattleFigure: Decodable {
+    let canvas: CGFloat
+    let height: CGFloat
+    let measure: CGFloat
+
+    static let all: [String: BattleFigure] = {
+        guard let url = Bundle.main.url(forResource: "BattleFigures", withExtension: "plist"),
+              let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? PropertyListDecoder().decode([String: BattleFigure].self, from: data)) ?? [:]
+    }()
+}
+
 final class LidoClip {
     let walk: [SKTexture]
     let strike: [SKTexture]
@@ -22,24 +33,23 @@ final class LidoClip {
         if let clip = cache.object(forKey: name as NSString) { return clip }
         guard let path = Bundle.main.path(forResource: name, ofType: "webp"),
               let image = UIImage(contentsOfFile: path) else { return nil }
-        let clip = LidoClip(texture: SKTexture(image: image), extended: id == "bagnino")
+        let clip = LidoClip(texture: SKTexture(image: image))
         cache.setObject(clip, forKey: name as NSString, cost: Int(image.size.width * image.size.height) * 4)
         return clip
     }
 
-    private init(texture: SKTexture, extended: Bool) {
-        let columns = extended ? 8 : 6
-        let frames: [SKTexture] = (0..<(columns * 4)).map { i in
-            let rect = CGRect(x: CGFloat(i % columns) / CGFloat(columns), y: CGFloat(3 - i / columns) / 4,
-                              width: 1 / CGFloat(columns), height: 0.25)
+    private init(texture: SKTexture) {
+        let frames: [SKTexture] = (0..<56).map { i in
+            let rect = CGRect(x: CGFloat(i % 8) / 8, y: CGFloat(6 - i / 8) / 7,
+                              width: 1.0 / 8, height: 1.0 / 7)
             let frame = SKTexture(rect: rect, in: texture)
             frame.filteringMode = .linear
             return frame
         }
-        walk = Array(frames[..<16])
-        strike = Array(frames[16..<24])
-        recovery = extended ? Array(frames[24..<31]) : []
-        rest = extended ? frames[31] : frames[0]
+        walk = Array(frames[..<32])
+        strike = Array(frames[32..<48])
+        recovery = Array(frames[48..<55])
+        rest = frames[55]
     }
 }
 
@@ -69,8 +79,7 @@ extension GameScene {
     func updateLidoPose(_ e: Entity, sprite: SKSpriteNode, gait: LidoGait, dt: CGFloat) {
         let directional = e.dir == "side" ? e.sideClip : (e.dir == "back" ? e.backClip : nil)
         guard let clip = directional ?? e.frontClip else { return }
-        let guardPose = !clip.recovery.isEmpty
-        if guardPose && !e.moving { e.guardSpeed = 0 }
+        if !e.moving { e.travelSpeed = 0 }
         let dx = e.pos.x - e.posePosition.x
         let distance = hypot(dx, e.pos.y - e.posePosition.y)
         e.posePosition = e.pos
@@ -80,17 +89,19 @@ extension GameScene {
         let lateralSpeed = e.moving && dt > 0 ? dx / dt : 0
         let targetLean = -0.07 * max(-1, min(1, lateralSpeed / 65))
         e.travelLean += (targetLean - e.travelLean) * smoothing
-        e.walk += travel * 2 * .pi / max(7, e.radius * (guardPose ? 3.15 : gait.stride))
+        e.walk += travel * 2 * .pi / max(7, e.radius * gait.stride * e.strideScale)
         if travel == 0 && (gait == .step || gait == .scuttle || gait == .glide) {
             // Completa l'appoggio quando la squadra si arresta davanti a un bersaglio.
-            let planted = (e.walk / (2 * .pi)).rounded() * 2 * .pi
+            let planted = (e.walk / .pi).rounded() * .pi
             e.walk += (planted - e.walk) * smoothing
         }
         e.breathPhase += dt * (gait == .flight ? 6.8 : 2.4)
         guard sprite.action(forKey: "spawn") == nil else { return }
 
-        let turnWidth = sprite.xScale * e.facing < 0 ? 0.87 : abs(sprite.xScale)
-        sprite.xScale = (turnWidth + (1 - turnWidth) * smoothing) * e.facing
+        // Il corpo si stringe e si riapre sul piede di perno.
+        e.turnBlend += (e.facing - e.turnBlend) * (1 - exp(-dt * 14))
+        let pivot = 1 - abs(e.turnBlend)
+        sprite.xScale = (e.turnBlend < 0 ? -1 : 1) * (1 - 0.24 * pivot)
 
         var lift: CGFloat = 0
         var lean: CGFloat = 0
@@ -105,35 +116,38 @@ extension GameScene {
                 progress = max(0, 1 - (e.strikeTime - e.windup) / recovery)
             }
             let eased = progress * progress * (3 - 2 * progress)
-            if guardPose && e.strikeTime > e.windup {
+            if e.strikeTime > e.windup {
                 let t = min(1, (e.strikeTime - e.windup) / recovery)
                 frame = clip.recovery[Int((6 * t).rounded())]
             } else {
-                frame = clip.strike[Int((7 * eased).rounded())]
+                frame = clip.strike[Int((15 * eased).rounded())]
             }
             lean = -0.035 * eased * e.facing
             if e.strikeTime >= e.windup + recovery { e.strikeTime = -1 }
-        } else if guardPose && e.meleePreparation > 0 {
-            frame = clip.strike[Int((7 * e.meleePreparation).rounded())]
+        } else if e.meleePreparation > 0 {
+            frame = clip.strike[Int((15 * e.meleePreparation).rounded())]
         } else if gait == .stationary || gait == .flight || gait == .swim || e.strideWeight > 0.08 {
             // Le ali battono e le pinne remano anche mentre l'unità si mantiene sul posto.
             let cruise = gait == .stationary ? 2.0 : (gait == .flight ? 8.0 : (gait == .swim ? 2.7 : 0))
             e.walk += dt * cruise * (1 - e.strideWeight)
             let phase = e.walk / (2 * .pi)
-            frame = clip.walk[min(15, Int((phase - floor(phase)) * 16))]
+            frame = clip.walk[min(31, Int((phase - floor(phase)) * 32))]
             if gait == .flight { lift = 0.13 * cos(e.walk) }
-            if gait == .step && !guardPose { lift = 0.09 * abs(sin(e.walk)) * e.strideWeight }
+            if gait == .step { lift = 0.055 * abs(sin(e.walk)) * e.strideWeight }
+            if gait == .scuttle { lean = 0.028 * sin(e.walk) * e.strideWeight }
+            if gait == .swim { lean = 0.052 * sin(e.walk); lift = 0.065 * cos(e.walk) }
             if gait == .glide { lean = 0.045 * sin(e.walk) * e.strideWeight }
         } else {
             // Un leggero trasferimento di peso anima l'attesa senza simulare una marcia sul posto.
             let idle = (1 - cos(e.breathPhase)) * 0.5
-            frame = guardPose ? clip.rest : clip.walk[Int((2 * idle).rounded())]
+            frame = clip.rest
             lift = 0.025 * idle
         }
         if sprite.texture !== frame { sprite.texture = frame }
         let brace = e.meleePreparation
-        sprite.position.y = e.radius * ((guardPose ? 1.15 : 0.25) + lift - 0.10 * brace)
+        let ground: CGFloat = e.flying ? 0.5 : -0.70
+        sprite.position.y = e.radius * (ground + lift + 0.065 * pivot - 0.10 * brace)
         sprite.zRotation += (lean + e.travelLean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing
-        sprite.yScale = 1 - 0.06 * brace
+        sprite.yScale = 1 - 0.045 * brace - 0.035 * pivot + 0.009 * sin(e.breathPhase) * (1 - e.strideWeight)
     }
 }

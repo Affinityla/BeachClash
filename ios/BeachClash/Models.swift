@@ -283,11 +283,14 @@ final class Entity {
     var frontClip: LidoClip?
     var backClip: LidoClip?
     var sideClip: LidoClip?
-    var guardSpeed: CGFloat = 0
-    var guardHeading: CGFloat?
+    var travelSpeed: CGFloat = 0
+    var travelHeading: CGFloat?
     var strikeTime: CGFloat = -1
     var windup: CGFloat = 0
     var meleePreparation: CGFloat = 0
+    var turnBlend: CGFloat = 1
+    var strideScale: CGFloat = 1
+    var figureHeight: CGFloat = 0
     var gait: LidoGait?
     var posePosition = CGPoint.zero
     var strideWeight: CGFloat = 0

@@ -17,10 +17,33 @@ final class PresentationTests: XCTestCase {
         for portrait in portraits {
             let id = String(portrait.dropFirst(5))
             let clip = try XCTUnwrap(LidoClip.load(id), id)
-            XCTAssertEqual(clip.walk.count, 16)
-            XCTAssertEqual(clip.strike.count, 8)
+            XCTAssertEqual(clip.walk.count, 32)
+            XCTAssertEqual(clip.strike.count, 16)
+            XCTAssertEqual(clip.recovery.count, 7)
+            XCTAssertNotNil(BattleFigure.all[id], id)
             if names.contains("lido_back_" + id) {
                 XCTAssertNotNil(LidoClip.load(id, back: true), id)
+            }
+        }
+    }
+
+    @MainActor func testRosterUsesMeasuredArtWithoutChangingGameplayRadius() throws {
+        XCTAssertEqual(BattleFigure.all.count, 85)
+        XCTAssertEqual(BattleFigure.all["bagnino"]?.measure, 55)
+        let base = try XCTUnwrap(Cards.byId("bagnino"))
+        for (id, figure) in BattleFigure.all {
+            try autoreleasepool {
+                var card = Cards.byId(id) ?? base
+                card.id = id
+                let game = GameScene(size: CGSize(width: W, height: H))
+                game.spawn(card, team: 0, at: CGPoint(x: 70, y: 310))
+                let unit = try XCTUnwrap(game.entities.last, id)
+                let sprite = try XCTUnwrap(Art.sprite(of: unit.art), id)
+                XCTAssertEqual(sprite.size.height, figure.canvas, accuracy: 0.1, id)
+                XCTAssertEqual(sprite.anchorPoint.y, 0.1, accuracy: 0.001, id)
+                XCTAssertEqual(unit.radius, card.radius, id)
+                XCTAssertEqual(unit.range, card.range, id)
+                XCTAssertGreaterThan(unit.barBg.position.y, unit.figureHeight - unit.radius, id)
             }
         }
     }
