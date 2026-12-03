@@ -17,19 +17,6 @@ extension GameScene {
         stage.addChild(tint)
         lightTint = tint
 
-        // ombrelloni decorativi ai bordi che ondeggiano al vento (bianco-giallo, diversi dalle torri)
-        let spots: [(CGFloat, CGFloat, Bool)] = [(6, 262, false), (W - 6, 300, true), (6, 590, false), (W - 6, 560, true), (6, 400, false), (W - 6, 480, true)]
-        for (i, s) in spots.enumerated() {
-            let u = decoUmbrella(radius: 11, colors: i % 2 == 0 ? [UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1), .white] : [UIColor(red: 0.3, green: 0.8, blue: 0.75, alpha: 1), .white])
-            u.position = CGPoint(x: s.0, y: s.1)
-            u.zPosition = 4
-            u.xScale = s.2 ? -1 : 1
-            arena.addChild(u)
-            let sway = SKAction.sequence([SKAction.rotate(toAngle: 0.08, duration: 1.6 + Double(i) * 0.15), SKAction.rotate(toAngle: -0.06, duration: 1.6 + Double(i) * 0.15)])
-            sway.timingMode = .easeInEaseOut
-            u.run(SKAction.repeatForever(sway))
-        }
-
         // risacca: la schiuma avanza sulla sabbia e si ritira
         run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 1.1, withRange: 0.8), SKAction.run { [weak self] in
             self?.shoreWave()
@@ -59,38 +46,6 @@ extension GameScene {
         run(SKAction.repeatForever(SKAction.sequence([SKAction.wait(forDuration: 11, withRange: 8), SKAction.run { [weak self] in
             self?.decoCrab()
         }])), withKey: "crabs")
-    }
-
-    func decoUmbrella(radius r: CGFloat, colors: [UIColor]) -> SKNode {
-        let n = SKNode()
-        let pole = SKShapeNode(rectOf: CGSize(width: 1.6, height: r * 1.6))
-        pole.fillColor = UIColor(white: 0.92, alpha: 1)
-        pole.strokeColor = .clear
-        pole.position = CGPoint(x: 0, y: r * 0.6)
-        n.addChild(pole)
-        let sh = SKShapeNode(ellipseOf: CGSize(width: r * 2.2, height: r * 0.8))
-        sh.fillColor = UIColor(white: 0, alpha: 0.16)
-        sh.strokeColor = .clear
-        sh.position = CGPoint(x: r * 0.5, y: -r * 0.2)
-        sh.zPosition = -1
-        n.addChild(sh)
-        let canopy = SKNode()
-        canopy.position = CGPoint(x: 0, y: r * 1.4)
-        for k in 0..<6 {
-            let p = CGMutablePath()
-            let a0 = CGFloat.pi * CGFloat(k) / 6, a1 = CGFloat.pi * CGFloat(k + 1) / 6
-            p.move(to: .zero)
-            p.addArc(center: .zero, radius: r, startAngle: a0, endAngle: a1, clockwise: false)
-            p.closeSubpath()
-            let s = SKShapeNode(path: p)
-            s.fillColor = colors[k % colors.count]
-            s.strokeColor = UIColor(red: 0.25, green: 0.18, blue: 0.12, alpha: 0.7)
-            s.lineWidth = 0.8
-            s.yScale = 0.62
-            canopy.addChild(s)
-        }
-        n.addChild(canopy)
-        return n
     }
 
     func shoreWave() {

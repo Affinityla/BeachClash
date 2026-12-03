@@ -80,6 +80,7 @@ final class GameScene: SKScene {
     let elixirFill = SKSpriteNode(color: UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1), size: CGSize(width: 270, height: 14))
     let elixirLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     let timeLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    let rivalScoreLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     let scoreLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     var selected: Int?
     var ghost: SKNode?
@@ -110,80 +111,16 @@ final class GameScene: SKScene {
         sand.position = CGPoint(x: W / 2, y: arenaBottom + (H - arenaBottom) / 2)
         arena.addChild(sand)
 
-        // acqua animata: due strisce che scorrono in senso opposto
-        let waterCrop = SKCropNode()
-        let waterMask = SKSpriteNode(color: .white, size: CGSize(width: W, height: 26))
-        waterMask.position = CGPoint(x: W / 2, y: riverY)
-        waterCrop.maskNode = waterMask
-        waterCrop.zPosition = 1
-        for (k, dir) in [(0, -1.0), (1, 1.0)] {
-            let strip = SKSpriteNode(texture: Sprites.waterStrip(), size: CGSize(width: W * 2, height: 28))
-            strip.anchorPoint = CGPoint(x: 0, y: 0.5)
-            strip.position = CGPoint(x: dir < 0 ? 0 : -W, y: riverY)
-            strip.alpha = k == 0 ? 1 : 0.45
-            strip.blendMode = k == 0 ? .alpha : .add
-            waterCrop.addChild(strip)
-            let move = SKAction.moveBy(x: CGFloat(dir) * W, y: 0, duration: k == 0 ? 9 : 6)
-            strip.run(SKAction.repeatForever(SKAction.sequence([move, SKAction.moveBy(x: -CGFloat(dir) * W, y: 0, duration: 0)])))
-        }
-        arena.addChild(waterCrop)
-
-        // schiuma animata sulla battigia
-        for (i, dy) in [-13.0, 13.0].enumerated() {
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: -20, y: 0))
-            var x: CGFloat = -20
-            while x < W + 20 {
-                p.addQuadCurve(to: CGPoint(x: x + 20, y: 0), control: CGPoint(x: x + 10, y: i == 0 ? -3 : 3))
-                x += 20
-            }
-            let foam = SKShapeNode(path: p)
-            foam.strokeColor = UIColor(white: 1, alpha: 0.85)
-            foam.lineWidth = 2.5
-            foam.position = CGPoint(x: 0, y: riverY + CGFloat(dy))
-            foam.zPosition = 2
-            arena.addChild(foam)
-            let shift: CGFloat = i == 0 ? 8 : -8
-            foam.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.moveBy(x: shift, y: 0, duration: 1.4),
-                SKAction.moveBy(x: -shift, y: 0, duration: 1.4)])))
-        }
-        // passerelle sopra la schiuma
-        for bx in bridgeXs {
-            let cover = SKSpriteNode(texture: SKTexture(rect: CGRect(x: (bx - 30) / W, y: (riverY - 36 - arenaBottom) / (H - arenaBottom),
-                                                                       width: 60 / W, height: 72 / (H - arenaBottom)),
-                                                        in: sand.texture!),
-                                     size: CGSize(width: 60, height: 72))
-            cover.position = CGPoint(x: bx, y: riverY)
-            cover.zPosition = 3
-            arena.addChild(cover)
-        }
-
-        // luce del sole calda dall'alto a sinistra
-        let sun = SKSpriteNode(texture: Sprites.make("sunlight", CGSize(width: 180, height: 320)) { g, sz in
-            if let gr = Sprites.gradient([UIColor(red: 1, green: 0.95, blue: 0.75, alpha: 0.55), UIColor(red: 1, green: 0.9, blue: 0.7, alpha: 0)], [0, 1]) {
-                g.drawRadialGradient(gr, startCenter: CGPoint(x: 0, y: 0), startRadius: 0, endCenter: CGPoint(x: 0, y: 0),
-                                     endRadius: sz.height, options: [])
-            }
-        }, size: CGSize(width: W, height: H - arenaBottom))
-        sun.position = CGPoint(x: W / 2, y: arenaBottom + (H - arenaBottom) / 2)
-        sun.blendMode = .add
-        sun.alpha = 0.35
-        sun.zPosition = 40
-        arena.addChild(sun)
-        sun.run(SKAction.repeatForever(SKAction.sequence([SKAction.fadeAlpha(to: 0.25, duration: 4), SKAction.fadeAlpha(to: 0.38, duration: 4)])))
-
-        // granelli di luce sospesi nell'aria
-        for _ in 0..<14 {
-            let mote = Art.circle(CGFloat.random(in: 1...2.2), fill: UIColor(white: 1, alpha: 0.5))
-            mote.position = CGPoint(x: CGFloat.random(in: 0...W), y: CGFloat.random(in: arenaBottom...H))
-            mote.zPosition = 41
-            arena.addChild(mote)
-            let dx = CGFloat.random(in: -30...30), dy = CGFloat.random(in: 20...50)
-            let dur = Double.random(in: 4...8)
-            mote.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.group([SKAction.moveBy(x: dx, y: dy, duration: dur), SKAction.sequence([SKAction.fadeAlpha(to: 0.8, duration: dur / 2), SKAction.fadeAlpha(to: 0.1, duration: dur / 2)])]),
-                SKAction.moveBy(x: -dx, y: -dy, duration: 0)])))
+        // Solo una velatura sull'acqua dipinta. I ponti mascherano le increspature.
+        for (x, width) in [(21,42),(180,128),(339,42)] {
+            let glimmer = SKSpriteNode(texture: Sprites.waterStrip(), size: CGSize(width: width, height: 23))
+            glimmer.position = CGPoint(x: CGFloat(x), y: riverY)
+            glimmer.blendMode = .screen
+            glimmer.alpha = 0.045
+            glimmer.zPosition = 1
+            arena.addChild(glimmer)
+            glimmer.run(.repeatForever(.sequence([.fadeAlpha(to: 0.12, duration: 1.6),
+                                                 .fadeAlpha(to: 0.045, duration: 1.9)])))
         }
 
         // riflessi sull'acqua
@@ -193,6 +130,7 @@ final class GameScene: SKScene {
             glint.fillColor = UIColor(white: 1, alpha: 0.9)
             glint.strokeColor = .clear
             glint.position = CGPoint(x: CGFloat.random(in: 0...W), y: riverY + CGFloat.random(in: -8...8))
+            guard !bridgeXs.contains(where: { abs($0 - glint.position.x) < 33 }) else { return }
             glint.zPosition = 2.5
             glint.alpha = 0
             self.arena.addChild(glint)
@@ -217,7 +155,7 @@ final class GameScene: SKScene {
             sh.run(SKAction.sequence([SKAction.move(to: CGPoint(x: W + 40, y: y + CGFloat.random(in: -80...80)), duration: 4), SKAction.removeFromParent()]))
         }])))
 
-        let panel = SKSpriteNode(texture: Sprites.deckPanel(), size: CGSize(width: W, height: arenaBottom))
+        let panel = SKSpriteNode(texture: Sprites.battleTray(), size: CGSize(width: W, height: arenaBottom))
         panel.position = CGPoint(x: W / 2, y: arenaBottom / 2)
         panel.zPosition = -2
         ui.addChild(panel)
@@ -230,34 +168,36 @@ final class GameScene: SKScene {
     func buildUI() {
         ui.zPosition = 80
 
-        let pill = SKShapeNode(rectOf: CGSize(width: W - 16, height: 26), cornerRadius: 13)
-        pill.fillColor = UIColor(white: 0, alpha: 0.4)
-        pill.strokeColor = .clear
-        pill.position = CGPoint(x: W / 2, y: H - 16)
-        ui.addChild(pill)
-
-        for team in 0..<2 {
-            for k in 0..<3 {
-                let c = SKSpriteNode(texture: Sprites.crown(team: team))
-                c.size = CGSize(width: 18, height: 14)
-                c.position = CGPoint(x: (team == 0 ? 150 : 222) + CGFloat(k) * 18, y: H - 16)
-                c.alpha = 0.25
-                c.name = "crown-\(team)-\(k)"
-                ui.addChild(c)
-            }
+        func plaque(x: CGFloat, width: CGFloat, accent: UIColor) -> SKShapeNode {
+            let shape = SKShapeNode(rectOf: CGSize(width: width, height: 30), cornerRadius: 9)
+            shape.position = CGPoint(x: x, y: H - 21)
+            shape.fillColor = UIColor(red: 0.045, green: 0.14, blue: 0.17, alpha: 0.95)
+            shape.strokeColor = accent
+            shape.lineWidth = 1.2
+            ui.addChild(shape)
+            return shape
         }
-        scoreLabel.fontSize = 15
-        scoreLabel.horizontalAlignmentMode = .left
-        scoreLabel.verticalAlignmentMode = .center
-        scoreLabel.position = CGPoint(x: 22, y: H - 16)
-        ui.addChild(scoreLabel)
-
-        timeLabel.fontSize = 15
-        timeLabel.horizontalAlignmentMode = .right
+        for team in 0..<2 {
+            let panel = plaque(x: team == 0 ? 32 : 85, width: 49, accent: teamColors[team])
+            let owner = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            owner.text = team == 0 ? "TU" : (GameScene.aehtraDeck == nil ? "BOT" : "AEHTRA")
+            owner.fontSize = 8.5
+            owner.fontColor = teamColors[team].mixed(with: .white, 0.56)
+            owner.position = CGPoint(x: -6, y: 2)
+            panel.addChild(owner)
+            let crest = SKSpriteNode(texture: Sprites.crown(team: team), size: CGSize(width: 14, height: 10))
+            crest.position = CGPoint(x: -7, y: -6)
+            panel.addChild(crest)
+            let score = team == 0 ? scoreLabel : rivalScoreLabel
+            score.fontSize = 18
+            score.verticalAlignmentMode = .center
+            score.position = CGPoint(x: 12, y: -1)
+            panel.addChild(score)
+        }
+        let clockPanel = plaque(x: W - 44, width: 72, accent: UIColor(red: 0.95, green: 0.78, blue: 0.44, alpha: 1))
+        timeLabel.fontSize = 19
         timeLabel.verticalAlignmentMode = .center
-        timeLabel.position = CGPoint(x: W - 22, y: H - 16)
-        ui.addChild(timeLabel)
-
+        clockPanel.addChild(timeLabel)
         let barBg = SKShapeNode(rectOf: CGSize(width: 276, height: 18), cornerRadius: 9)
         barBg.fillColor = UIColor(white: 0, alpha: 0.45)
         barBg.strokeColor = UIColor(white: 1, alpha: 0.25)
@@ -376,13 +316,20 @@ final class GameScene: SKScene {
         let bg = SKSpriteNode(texture: Sprites.cardBackground(rarity: c.rarity))
         bg.size = CGSize(width: 68, height: 86)
         n.addChild(bg)
-        let art = SKSpriteNode(texture: Sprites.unit(c))
-        art.size = CGSize(width: 58, height: 58)
-        art.position = CGPoint(x: 0, y: 10)
+        let portrait = Sprites.external("portrait_carte_" + c.id)
+        let art = SKSpriteNode(texture: portrait ?? Sprites.unit(c))
+        art.size = portrait != nil ? CGSize(width: 60, height: 53) : CGSize(width: 54, height: 53)
+        art.position = CGPoint(x: 0, y: 5)
         n.addChild(art)
+        let ribbon = SKShapeNode(rectOf: CGSize(width: 61, height: 16), cornerRadius: 4)
+        ribbon.fillColor = UIColor(red: 0.05, green: 0.14, blue: 0.18, alpha: 0.96)
+        ribbon.strokeColor = .clear
+        ribbon.position.y = -29
+        n.addChild(ribbon)
         let name = SKLabelNode(fontNamed: "AvenirNext-Bold")
         name.text = c.name
-        name.fontSize = c.name.count > 9 ? 8.5 : 10
+        name.fontSize = 10
+        name.setScale(min(1, 57 / max(1, name.frame.width)))
         name.verticalAlignmentMode = .center
         name.position = CGPoint(x: 0, y: -29.5)
         n.addChild(name)
@@ -647,11 +594,11 @@ final class GameScene: SKScene {
         let e = Entity(team: team, pos: CGPoint(x: x, y: y), hp: king ? 2200 : 1400, radius: king ? 23 : 19,
                        isTower: true, isKing: king, def: nil, dmg: king ? 60 : 50, rate: king ? 1.0 : 0.8, range: king ? 120 : 115)
         let col = team == 0 ? Missions.skinColor : teamColors[team]
-        let art = king ? Art.kiosk(color: col, team: team) : Art.umbrella(radius: 19, color: col, team: team)
+        let art = Art.battleDefense(king: king, team: team, color: col)
         e.node.addChild(art)
         e.art = art
         attachBar(e, alwaysVisible: true)
-        let barY: CGFloat = king ? 64 : 74
+        let barY: CGFloat = team == 1 && king ? -12 : (king ? 77 : 76)
         e.barBg.position = CGPoint(x: 0, y: barY)
         e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: barY)
         let hl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
@@ -2503,13 +2450,13 @@ final class GameScene: SKScene {
         c.position = p
         c.zPosition = 97
         addChild(c)
-        let target = CGPoint(x: team == 0 ? 40 : 130, y: H - 16)
+        let target = CGPoint(x: team == 0 ? 32 : 85, y: H - 21)
         let up = SKAction.group([SKAction.moveBy(x: 0, y: 40, duration: 0.35), SKAction.scale(to: 2.2, duration: 0.35)])
         up.timingMode = .easeOut
         let go = SKAction.group([SKAction.move(to: target, duration: 0.5), SKAction.scale(to: 0.8, duration: 0.5)])
         go.timingMode = .easeIn
         c.run(SKAction.sequence([up, SKAction.wait(forDuration: 0.25), go, SKAction.run { [weak self] in
-            self?.scoreLabel.run(SKAction.sequence([SKAction.scale(to: 1.3, duration: 0.1), SKAction.scale(to: 1, duration: 0.15)]))
+            (team == 0 ? self?.scoreLabel : self?.rivalScoreLabel)?.run(SKAction.sequence([SKAction.scale(to: 1.3, duration: 0.1), SKAction.scale(to: 1, duration: 0.15)]))
         }, SKAction.removeFromParent()]))
     }
 
@@ -2566,7 +2513,7 @@ final class GameScene: SKScene {
         if let crop = shimmerNode, let m = crop.maskNode as? SKSpriteNode { m.size = elixirFill.size }
         elixirLabel.text = "\(Int(elixir[0]))"
         let secs = max(0, Int(ceil(timeLeft)))
-        timeLabel.text = (overtime ? "SUPPL. " : "") + String(format: "%d:%02d", secs / 60, secs % 60)
+        timeLabel.text = (overtime ? "+" : "") + String(format: "%d:%02d", secs / 60, secs % 60)
         timeLabel.fontColor = (overtime || timeLeft < 60) ? UIColor(red: 1, green: 0.8, blue: 0.3, alpha: 1) : .white
         if timeLeft <= 10 && countdown <= 0 {
             timeLabel.fontColor = UIColor(red: 1, green: 0.35, blue: 0.3, alpha: 1)
@@ -2575,23 +2522,11 @@ final class GameScene: SKScene {
             timeLabel.setScale(1)
         }
         elixirFill.color = elixir[0] >= 10 ? UIColor(red: 1, green: 0.55, blue: 0.8, alpha: 1) : UIColor(red: 1, green: 0.35, blue: 0.65, alpha: 1)
-        scoreLabel.text = GameScene.aehtraDeck != nil ? "TU  vs  AEHTRA" : "TU  vs  BOT"
+        scoreLabel.text = String(crowns[0])
+        rivalScoreLabel.text = String(crowns[1])
         updateHeroButton()
-        for team in 0..<2 {
-            for k in 0..<3 {
-                let on = k < crowns[team]
-                if let c = ui.childNode(withName: "crown-\(team)-\(k)") {
-                    if on && c.alpha < 1 {
-                        c.alpha = 1
-                        c.run(SKAction.sequence([SKAction.scale(to: 1.6, duration: 0.12), SKAction.scale(to: 1.0, duration: 0.15)]))
-                    } else if !on {
-                        c.alpha = 0.25
-                    }
-                }
-            }
-        }
         for (i, slot) in cardSlots.enumerated() where i < hands[0].count {
-            slot.alpha = elixir[0] >= CGFloat(hands[0][i].cost) ? 1.0 : 0.8
+            slot.alpha = elixir[0] >= CGFloat(hands[0][i].cost) ? 1.0 : 0.62
         }
         updateElixirExtras()
     }

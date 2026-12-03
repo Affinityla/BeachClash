@@ -66,6 +66,10 @@ jobs:
                   width = struct.unpack_from("<H", header, 6)[0]
                   if width in names:
                       shutil.copyfile(path, names.pop(width))
+          screenshots = [p for p in Path("attachments").rglob("*")
+                         if p.is_file() and p.suffix.lower() == ".png"]
+          assert len(screenshots) == 1, screenshots
+          shutil.copyfile(screenshots[0],"Campo-intero.png")
           assert not names, names
           PYCODE
           fi
@@ -92,3 +96,9 @@ jobs:
         with:
           name: Mischia-sul-ponte
           path: ios/Mischia-sul-ponte.gif
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Campo-intero
+          path: ios/Campo-intero.png

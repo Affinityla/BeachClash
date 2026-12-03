@@ -1440,6 +1440,29 @@ enum Sprites {
         }
     }
 
+    static func battleTray() -> SKTexture {
+        make("battle-tray", CGSize(width: W, height: arenaBottom)) { g, size in
+            let body = CGRect(origin: .zero, size: size)
+            let deep = UIColor(red: 0.035, green: 0.12, blue: 0.17, alpha: 1)
+            g.setFillColor(deep.cgColor)
+            g.fill(body)
+            if let gloss = gradient([deep.mixed(with: .white, 0.24), deep, deep.darker(0.7)], [0, 0.30, 1]) {
+                g.drawLinearGradient(gloss, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            }
+            for i in 0..<4 {
+                let x = 98 + CGFloat(i) * 72
+                let well = CGRect(x: x - 35, y: 29, width: 70, height: 89)
+                g.addPath(roundRect(well, 10))
+                g.setFillColor(UIColor(white: 0, alpha: 0.33).cgColor)
+                g.fillPath()
+            }
+            let brass = UIColor(red: 0.82, green: 0.65, blue: 0.37, alpha: 1)
+            for x in [CGFloat(5), W - 5] {
+                for y in [CGFloat(6), arenaBottom - 6] { ball(g, CGPoint(x: x, y: y), 2.4, brass, outline: 0.5) }
+            }
+        }
+    }
+
     static func deckPanel() -> SKTexture {
         return make("deck-panel", CGSize(width: W, height: arenaBottom)) { g, s in
             for k in 0..<6 {

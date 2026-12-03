@@ -40,6 +40,10 @@ enum Art {
         // ogni arena può avere il suo sfondo (arena_bg_1, arena_bg_2… dal server)
         let idx = Profile.arenaIndex
         if let t = Sprites.cache["arena\(idx)"] { return t }
+        if let field = Sprites.external("campo_del_lido_" + String(idx)) {
+            Sprites.cache["arena\(idx)"] = field
+            return field
+        }
         if idx > 0, let ext = Sprites.external("arena_bg_\(idx)") {
             Sprites.cache["arena\(idx)"] = ext
             return ext
@@ -259,6 +263,29 @@ enum Art {
             SKAction.group([SKAction.scaleX(to: 1.0, duration: 0.3), SKAction.scaleY(to: 1.0, duration: 0.3)])])))
         n.addChild(flag)
         return n
+    }
+
+    static func battleDefense(king: Bool, team: Int, color: UIColor) -> SKNode {
+        let building = king ? "comando" : "posto"
+        let skin = team == 0 ? Missions.skin : 0
+        let variant = skin > 0 ? "skin\(skin)" : "team\(team)"
+        guard let texture = Sprites.external("difesa_\(building)_\(variant)") else {
+            return king ? kiosk(color: color, team: team) : umbrella(radius: 19, color: color, team: team)
+        }
+        let node = SKNode()
+        let shadow = SKShapeNode(ellipseOf: CGSize(width: king ? 77 : 54, height: king ? 19 : 14))
+        shadow.fillColor = UIColor(red: 0.19, green: 0.13, blue: 0.10, alpha: 0.30)
+        shadow.strokeColor = .clear
+        shadow.position = CGPoint(x: 4, y: -3)
+        node.addChild(shadow)
+        let model = SKSpriteNode(texture: texture)
+        let maximum = CGSize(width: king ? 84 : 66, height: king ? 77 : 78)
+        let scale = min(maximum.width / model.size.width, maximum.height / model.size.height)
+        model.size = CGSize(width: model.size.width * scale, height: model.size.height * scale)
+        model.anchorPoint = CGPoint(x: 0.5, y: 0.08)
+        model.name = "sprite"
+        node.addChild(model)
+        return node
     }
 
     /// Icona dell'ombrellone visto dall'alto (menu e interfaccia)
