@@ -1108,11 +1108,7 @@ final class GameScene: SKScene {
                     let dx = v.pos.x - e.pos.x, dy = v.pos.y - e.pos.y
                     let d = max(hypot(dx, dy), 0.01)
                     let step = min(d, 70 * dt)
-                    var np = CGPoint(x: e.pos.x + direction.x * step, y: e.pos.y + direction.y * step)
-        if lifeguardTrial == nil {
-            np.x = min(W - 8, max(8, np.x))
-            np.y = min(H - 10, max(arenaBottom + 10, np.y))
-        }
+                    let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
                     if e.ignoresWater || !illegalRiver(np) { e.pos = np }
                 }
                 e.hp -= v.dps * dt * (e.isTower ? 0.35 : 1)
@@ -1433,7 +1429,11 @@ final class GameScene: SKScene {
             orientFigure(e, dx: cos(heading), dy: sin(heading))
         }
         let step = min(pace * dt, d)
-        let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
+        var np = CGPoint(x: e.pos.x + direction.x * step, y: e.pos.y + direction.y * step)
+        if lifeguardTrial == nil {
+            np.x = min(W - 8, max(8, np.x))
+            np.y = min(H - 10, max(arenaBottom + 10, np.y))
+        }
         if lifeguardTrial != nil || e.ignoresWater || !illegalRiver(np) || illegalRiver(e.pos) {
             e.pos = np
         }
