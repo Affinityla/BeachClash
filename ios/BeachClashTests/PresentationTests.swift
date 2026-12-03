@@ -1,0 +1,62 @@
+import XCTest
+import SpriteKit
+@testable import BeachClash
+
+final class PresentationTests: XCTestCase {
+    @MainActor func testEveryBundledPortraitHasAnimationInTheSameViews() throws {
+        let bundle = Bundle(for: GameScene.self)
+        let names = try XCTUnwrap(bundle.urls(forResourcesWithExtension: "webp", subdirectory: nil))
+            .map { $0.deletingPathExtension().lastPathComponent }
+        let portraits = names.filter { $0.hasPrefix("lido_") && !$0.hasPrefix("lido_back_") }
+        XCTAssertEqual(portraits.count, 72)
+        for portrait in portraits {
+            let id = String(portrait.dropFirst(5))
+            let clip = try XCTUnwrap(LidoClip.load(id), id)
+            XCTAssertEqual(clip.walk.count, 16)
+            XCTAssertEqual(clip.strike.count, 8)
+            if names.contains("lido_back_" + id) {
+                XCTAssertNotNil(LidoClip.load(id, back: true), id)
+            }
+        }
+    }
+
+    @MainActor func testBattleSelectsWalkDirectionAndImpactPoses() throws {
+        let scene = GameScene(size: CGSize(width: W, height: H))
+        for id in ["bagnino", "granchi", "gabbiani", "delfino", "surfista", "dj"] {
+            let card = try XCTUnwrap(Cards.byId(id))
+            scene.spawn(card, team: 0, at: CGPoint(x: 80, y: 310))
+            let unit = try XCTUnwrap(scene.entities.last)
+            let sprite = try XCTUnwrap(Art.sprite(of: unit.art))
+            let gait = try XCTUnwrap(unit.gait)
+            sprite.removeAction(forKey: "spawn")
+            let clip = try XCTUnwrap(unit.backClip ?? unit.frontClip)
+            var seen = Set<ObjectIdentifier>()
+            for _ in 0..<90 {
+                unit.moving = !unit.isStructure
+                if unit.moving { unit.pos.y += 0.75 }
+                scene.updateLidoPose(unit, sprite: sprite, gait: gait, dt: 1 / 60)
+                let texture = try XCTUnwrap(sprite.texture)
+                XCTAssertTrue(clip.walk.contains { $0 === texture }, id)
+                seen.insert(ObjectIdentifier(texture))
+            }
+            XCTAssertGreaterThan(seen.count, 3, id)
+            unit.dir = "front"
+            scene.playAttackAnim(unit, unit, windup: 0.1)
+            scene.updateLidoPose(unit, sprite: sprite, gait: gait, dt: 0.1)
+            XCTAssertTrue(sprite.texture === unit.frontClip?.strike.last, id)
+        }
+    }
+
+    @MainActor func testHomeRetainsBattleDeckChestsAndActivities() throws {
+        let menu = MenuScene(size: CGSize(width: W, height: H))
+        menu.addChild(menu.content)
+        menu.buildBattle()
+        for route in ["btnBattle", "btnModeToggle", "btnRoad", "btnAehtra", "navDeck", "btnActivities", "btnChest0"] {
+            XCTAssertNotNil(menu.content.childNode(withName: route), route)
+        }
+        menu.showHomeActivities()
+        for action in ["btnLidi", "btnNemesi", "btnGiallo", "btnAlbum", "btnMeteo", "btnMercante", "btnBet"] {
+            XCTAssertNotNil(menu.infoOverlay?.childNode(withName: "homeRoute-" + action), action)
+        }
+    }
+}

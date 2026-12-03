@@ -693,20 +693,25 @@ final class GameScene: SKScene {
             e.node.addChild(art)
             e.art = art
             e.posePosition = pos
-            if Sprites.external("lido_" + c.id) != nil {
-                if !c.isBuilding {
-                    e.gait = LidoGait(c)
-                    e.backTexture = Sprites.external("lido_back_" + c.id)
-                    e.dir = team == 0 ? "back" : "front"
-                }
-            } else {
+            e.frontClip = LidoClip.load(c.id)
+            var animationId = c.id
+            if e.frontClip == nil {
                 e.walkFrames = Sprites.walkFrames(c.id)
                 e.dirFrames = Sprites.dirFrames(c.id)
+                if e.walkFrames.isEmpty && e.dirFrames.isEmpty && !c.base.isEmpty &&
+                    Sprites.external("unit_" + c.id) == nil {
+                    animationId = c.base
+                    e.frontClip = LidoClip.load(animationId)
+                    if e.frontClip == nil {
+                        e.walkFrames = Sprites.walkFrames(animationId)
+                        e.dirFrames = Sprites.dirFrames(animationId)
+                    }
+                }
             }
-            if e.gait == nil && e.walkFrames.isEmpty && e.dirFrames.isEmpty && !c.base.isEmpty && Sprites.external("unit_" + c.id) == nil {
-                // carta nuova senza disegno: usa le animazioni della carta di base
-                e.walkFrames = Sprites.walkFrames(c.base)
-                e.dirFrames = Sprites.dirFrames(c.base)
+            if e.frontClip != nil {
+                e.gait = LidoGait(c)
+                if !c.isBuilding { e.backClip = LidoClip.load(animationId, back: true) }
+                e.dir = team == 0 && e.backClip != nil ? "back" : "front"
             }
             if !e.dirFrames.isEmpty, let sp = Art.sprite(of: art) {
                 // le tue truppe salgono (di schiena), quelle nemiche scendono (di fronte)
@@ -714,7 +719,7 @@ final class GameScene: SKScene {
                 sp.texture = e.dirFrames[e.dir]?.first
             }
             e.baseTexture = Art.sprite(of: art)?.texture
-            if e.dir == "back", let back = e.backTexture { Art.sprite(of: art)?.texture = back }
+            if e.dir == "back", let back = e.backClip?.walk.first { Art.sprite(of: art)?.texture = back }
             e.facing = team == 0 ? 1 : -1
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa" && c.id != "riccio")
             // arrivo dall'alto con rimbalzo
@@ -1208,6 +1213,7 @@ final class GameScene: SKScene {
 
     func updateEntity(_ e: Entity, dt: CGFloat) {
         e.moving = false
+        e.meleePreparation = 0
         if e.isKing && !e.active { return }
         if e.slow > 0 { e.slow -= dt }
         if e.buff > 0 { e.buff -= dt }
@@ -1293,6 +1299,10 @@ final class GameScene: SKScene {
         let gap = dist(e.pos, t.pos) - t.radius - e.radius
         if gap <= e.range {
             e.atkTimer -= dt * attackFactor(e)
+            if !e.isStructure && e.range <= 30 && e.atkTimer > 0 && e.atkTimer < 0.18 {
+                faceTarget(e, t)
+                e.meleePreparation = 1 - e.atkTimer / 0.18
+            }
             if e.atkTimer <= 0 && e.rate > 0 {
                 e.atkTimer = e.rate
                 attack(e, t)
@@ -1368,7 +1378,7 @@ final class GameScene: SKScene {
             e.pos = np
         }
         if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
-        if e.backTexture != nil, abs(dy) > abs(dx) * 0.28 {
+        if e.backClip != nil, abs(dy) > abs(dx) * 0.28 {
             e.dir = dy > 0 ? "back" : "front"
         }
         if !e.dirFrames.isEmpty {
@@ -1432,6 +1442,7 @@ final class GameScene: SKScene {
 
     func attack(_ a: Entity, _ t: Entity) {
         if a.beh == "barbecue" {
+            playAttackAnim(a, t)
             splashDamage(center: a.pos, radius: a.range + a.radius, amount: a.dmg, team: a.team, hitsAir: false, except: nil, source: a.sourceId)
             for _ in 0..<8 {
                 let fl = Art.circle(CGFloat.random(in: 3...6), fill: UIColor(red: 1, green: CGFloat.random(in: 0.4...0.8), blue: 0.1, alpha: 0.9))
@@ -1512,7 +1523,7 @@ final class GameScene: SKScene {
         guard !a.isStructure else { return }
         let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
         if abs(dx) > 2 { a.facing = dx < 0 ? -1 : 1 }
-        if a.backTexture != nil, abs(dy) > abs(dx) * 0.28 {
+        if a.backClip != nil, abs(dy) > abs(dx) * 0.28 {
             a.dir = dy > 0 ? "back" : "front"
         }
         if !a.dirFrames.isEmpty {
@@ -1521,8 +1532,9 @@ final class GameScene: SKScene {
     }
 
     func playAttackAnim(_ a: Entity, _ t: Entity, windup: CGFloat = 0) {
-        if a.gait != nil, let sprite = Art.sprite(of: a.art) {
-            LidoGait.strike(sprite, windup: windup)
+        if a.frontClip != nil {
+            a.windup = windup
+            a.strikeTime = 0
             return
         }
         if let atkF = a.dirFrames["atk"], let sp = Art.sprite(of: a.art) {

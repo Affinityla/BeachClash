@@ -1,11 +1,44 @@
 import SpriteKit
 
-/// Deforma la sagoma in coordinate locali. Tutte le unità della stessa famiglia
-/// condividono le pose, anche quando avanzano a velocità diverse.
-enum LidoGait: CaseIterable {
-    case step, scuttle, swim, flight, glide
+/// Ogni foglio contiene un ciclo di 16 pose e 8 pose dal riposo all'impatto.
+/// Le entità contemporaneamente in campo condividono la stessa texture.
+final class LidoClip {
+    let walk: [SKTexture]
+    let strike: [SKTexture]
+    private static let cache: NSCache<NSString, LidoClip> = {
+        let c = NSCache<NSString, LidoClip>()
+        c.totalCostLimit = 32 * 1024 * 1024
+        return c
+    }()
+
+    static func load(_ id: String, back: Bool = false) -> LidoClip? {
+        let name = "motion_" + (back ? "back_" : "front_") + id
+        if let clip = cache.object(forKey: name as NSString) { return clip }
+        guard let path = Bundle.main.path(forResource: name, ofType: "webp"),
+              let image = UIImage(contentsOfFile: path) else { return nil }
+        let clip = LidoClip(texture: SKTexture(image: image))
+        cache.setObject(clip, forKey: name as NSString, cost: 768 * 512 * 4)
+        return clip
+    }
+
+    private init(texture: SKTexture) {
+        let frames: [SKTexture] = (0..<24).map { i in
+            let rect = CGRect(x: CGFloat(i % 6) / 6, y: CGFloat(3 - i / 6) / 4,
+                              width: 1.0 / 6.0, height: 0.25)
+            let frame = SKTexture(rect: rect, in: texture)
+            frame.filteringMode = .linear
+            return frame
+        }
+        walk = Array(frames[..<16])
+        strike = Array(frames[16...])
+    }
+}
+
+enum LidoGait {
+    case step, scuttle, swim, flight, glide, stationary
 
     init(_ card: CardDef) {
+        if card.isBuilding { self = .stationary; return }
         switch card.id {
         case "moto", "pedalo", "ciclista", "surfista", "kitesurf", "windsurf", "maestra_surf", "aquilone": self = .glide
         case "polpo", "paguro", "vongole", "granchi", "granchi_veloci", "aragosta", "granchione", "stelle", "tartaruga": self = .scuttle
@@ -13,116 +46,66 @@ enum LidoGait: CaseIterable {
         }
     }
 
-    private static let frames = 49
-    private static let poses: [Self: [SKWarpGeometryGrid]] = {
-        var result: [Self: [SKWarpGeometryGrid]] = [:]
-        for gait in allCases {
-            result[gait] = (0..<frames).map { gait.pose(2 * Float($0) / Float(frames - 1) - 1) }
+    var stride: CGFloat {
+        switch self {
+        case .scuttle: return 1.65
+        case .flight: return 2.9
+        case .glide, .swim: return 3.8
+        default: return 2.75
         }
-        return result
-    }()
-
-    private func pose(_ wave: Float) -> SKWarpGeometryGrid {
-        let grid = SKWarpGeometryGrid(columns: 4, rows: 4)
-        var points: [SIMD2<Float>] = []
-        for j in 0...4 {
-            for i in 0...4 {
-                let x = Float(i) / 4, y = Float(j) / 4
-                let side = 2 * x - 1
-                let feet = max(0, 1 - 2 * y)
-                var dx: Float = 0, dy: Float = 0
-                switch self {
-                case .step:
-                    dx = wave * (feet * side * 0.095 - y * 0.022)
-                    dy = max(0, wave * side) * feet * 0.105
-                case .scuttle:
-                    dx = wave * feet * side * 0.09
-                    dy = max(0, wave * side) * feet * 0.09
-                case .swim:
-                    dy = wave * (1 - x) * (1 - x) * 0.16
-                case .flight:
-                    dy = wave * side * side * 0.19
-                case .glide:
-                    dx = wave * y * y * 0.035
-                }
-                points.append(SIMD2(x + dx, y + dy))
-            }
-        }
-        return grid.replacingByDestinationPositions(positions: points)
-    }
-
-    // Il bacino resta sopra i piedi mentre busto e mano seguono il bersaglio.
-    private static let strikePoses: [SKWarpGeometryGrid] = (0..<frames).map { frame in
-        let strength = 2 * Float(frame) / Float(frames - 1) - 1
-        let grid = SKWarpGeometryGrid(columns: 4, rows: 4)
-        var points: [SIMD2<Float>] = []
-        for j in 0...4 {
-            for i in 0...4 {
-                let x = Float(i) / 4, y = Float(j) / 4
-                let reach = y * (0.45 + 0.55 * x)
-                points.append(SIMD2(x + 0.125 * reach * strength, y - 0.035 * y * strength))
-            }
-        }
-        return grid.replacingByDestinationPositions(positions: points)
-    }
-
-    static func strike(_ sprite: SKSpriteNode, windup: CGFloat) {
-        let recovery: CGFloat = 0.20
-        let duration = windup + recovery
-        let action = SKAction.customAction(withDuration: TimeInterval(duration)) { node, time in
-            guard let body = node as? SKSpriteNode else { return }
-            let strength: CGFloat
-            if time < windup {
-                // Il lanciatore carica e raggiunge la massima estensione al rilascio.
-                let t = time / windup
-                strength = t < 0.55 ? -0.5 * sin(t / 0.55 * .pi / 2)
-                    : -0.5 + 1.5 * pow(sin((t - 0.55) / 0.45 * .pi / 2), 2)
-            } else {
-                let t = min(1, (time - windup) / recovery)
-                strength = 1 - t * t * (3 - 2 * t)
-            }
-            let index = Int(((strength + 1) * 0.5 * CGFloat(frames - 1)).rounded())
-            body.warpGeometry = strikePoses[index]
-        }
-        sprite.run(.sequence([action, .run { [weak sprite] in sprite?.warpGeometry = nil }]), withKey: "atk")
-    }
-
-    func apply(to sprite: SKSpriteNode, amplitude: CGFloat) {
-        let normalized = (1 + max(-1, min(1, amplitude))) * 0.5
-        let index = Int((normalized * CGFloat(Self.frames - 1)).rounded())
-        sprite.warpGeometry = Self.poses[self]?[index]
     }
 }
 
 extension GameScene {
     func updateLidoPose(_ e: Entity, sprite: SKSpriteNode, gait: LidoGait, dt: CGFloat) {
+        guard let clip = (e.dir == "back" ? e.backClip : nil) ?? e.frontClip else { return }
         let distance = hypot(e.pos.x - e.posePosition.x, e.pos.y - e.posePosition.y)
         e.posePosition = e.pos
         let travel = e.moving ? min(distance, dt * 160) : 0
-        let blend = 1 - exp(-dt * 14)
-        let target: CGFloat = travel > 0.001 ? 1 : 0
-        e.strideWeight += (target - e.strideWeight) * blend
-        let stride = max(7, e.radius * (gait == .scuttle ? 1.3 : 2.2))
-        e.walk += travel * 2 * .pi / stride
-        e.breathPhase += dt * (gait == .flight ? 5 : 2.5)
+        let smoothing = 1 - exp(-dt * 16)
+        e.strideWeight += ((travel > 0.001 ? 1 : 0) - e.strideWeight) * smoothing
+        e.walk += travel * 2 * .pi / max(7, e.radius * gait.stride)
+        e.breathPhase += dt * (gait == .flight ? 6.8 : 2.4)
         guard sprite.action(forKey: "spawn") == nil else { return }
-        // Un cambio di direzione di tre quarti non schiaccia il corpo fino a farlo sparire.
-        if e.backTexture != nil, e.animDir != e.dir {
-            sprite.texture = e.dir == "back" ? e.backTexture : e.baseTexture
-            e.animDir = e.dir
+
+        let turnWidth = sprite.xScale * e.facing < 0 ? 0.87 : abs(sprite.xScale)
+        sprite.xScale = (turnWidth + (1 - turnWidth) * smoothing) * e.facing
+
+        var lift: CGFloat = 0
+        var lean: CGFloat = 0
+        let frame: SKTexture
+        if e.strikeTime >= 0 {
+            e.strikeTime += dt
+            let recovery = min(0.38, max(0.18, e.rate * 0.22))
+            let progress: CGFloat
+            if e.strikeTime < e.windup {
+                progress = e.strikeTime / e.windup
+            } else {
+                progress = max(0, 1 - (e.strikeTime - e.windup) / recovery)
+            }
+            let eased = progress * progress * (3 - 2 * progress)
+            frame = clip.strike[Int((7 * eased).rounded())]
+            lean = -0.035 * eased * e.facing
+            if e.strikeTime >= e.windup + recovery { e.strikeTime = -1 }
+        } else if gait == .stationary || gait == .flight || gait == .swim || e.strideWeight > 0.08 {
+            // Le ali battono e le pinne remano anche mentre l'unità si mantiene sul posto.
+            let cruise = gait == .stationary ? 2.0 : (gait == .flight ? 8.0 : (gait == .swim ? 2.7 : 0))
+            e.walk += dt * cruise * (1 - e.strideWeight)
+            let phase = e.walk / (2 * .pi)
+            frame = clip.walk[min(15, Int((phase - floor(phase)) * 16))]
+            if gait == .flight { lift = 0.13 * cos(e.walk) }
+            if gait == .step { lift = 0.09 * abs(sin(e.walk)) * e.strideWeight }
+            if gait == .glide { lean = 0.045 * sin(e.walk) * e.strideWeight }
+        } else {
+            // Un leggero trasferimento di peso anima l'attesa senza simulare una marcia sul posto.
+            let idle = (1 - cos(e.breathPhase)) * 0.5
+            frame = clip.walk[Int((2 * idle).rounded())]
+            lift = 0.025 * idle
         }
-        let width = abs(sprite.xScale)
-        sprite.xScale = (sprite.xScale * e.facing < 0 ? 0.84 : width + (1 - width) * blend) * e.facing
-        guard sprite.action(forKey: "atk") == nil else { return }
-        let wave = sin(e.walk)
-        // Riduce gradualmente l'ampiezza della posa mentre il piede si ferma.
-        let amplitude = wave * e.strideWeight
-        let hover = gait == .flight ? sin(e.breathPhase * 2) * (1 - e.strideWeight) * 0.65 : 0
-        gait.apply(to: sprite, amplitude: amplitude + hover)
-        let lift = gait == .step ? amplitude * amplitude : abs(amplitude) * 0.55
-        let breath = sin(e.breathPhase) * (1 - e.strideWeight)
-        sprite.position.y = e.radius * (0.25 + 0.12 * lift + (gait == .flight ? 0.10 : 0.018) * breath)
-        sprite.zRotation = amplitude * (gait == .glide ? 0.065 : 0.025)
-        sprite.yScale = 1 + 0.014 * breath
+        if sprite.texture !== frame { sprite.texture = frame }
+        let brace = e.meleePreparation
+        sprite.position.y = e.radius * (0.25 + lift - 0.10 * brace)
+        sprite.zRotation += (lean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing
+        sprite.yScale = 1 - 0.06 * brace
     }
 }

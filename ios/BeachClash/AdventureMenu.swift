@@ -4,61 +4,6 @@ import UIKit
 /// Pannelli delle avventure nel menu (schermata Battaglia)
 extension MenuScene {
 
-    // MARK: - Pulsanti nella schermata Battaglia
-
-    func buildAdventureButtons() {
-        func pillBtn(_ text: String, _ name: String, _ p: CGPoint, _ w: CGFloat, _ color: UIColor, badge: Bool = false) {
-            let b = SKShapeNode(rectOf: CGSize(width: w, height: 26), cornerRadius: 13)
-            b.fillColor = color.withAlphaComponent(0.92)
-            b.strokeColor = UIColor(red: 0.13, green: 0.10, blue: 0.12, alpha: 1)
-            b.lineWidth = 2
-            b.position = p
-            b.name = name
-            b.zPosition = 8
-            content.addChild(b)
-            let l = outlinedLabel(text, size: 11, fill: .white, thickness: 1.1)
-            l.position = CGPoint(x: 0, y: -1)
-            l.name = name
-            b.addChild(l)
-            if badge {
-                let dot = Art.circle(5, fill: UIColor(red: 1, green: 0.25, blue: 0.25, alpha: 1), stroke: .white, width: 1.2)
-                dot.position = CGPoint(x: w / 2 - 3, y: 10)
-                dot.name = name
-                b.addChild(dot)
-                dot.run(SKAction.repeatForever(SKAction.sequence([SKAction.scale(to: 1.3, duration: 0.4), SKAction.scale(to: 1, duration: 0.4)])))
-            }
-        }
-        let g = Giallo.current
-        let merc = Mercante.today
-        pillBtn("🗺 Lidi \(Campaign.progress)/\(Campaign.lidi.count)", "btnLidi", CGPoint(x: 44, y: 500), 82, UIColor(red: 0.15, green: 0.6, blue: 0.75, alpha: 1))
-        pillBtn("😈 Nemesi", "btnNemesi", CGPoint(x: 44, y: 468), 82, UIColor(red: 0.7, green: 0.2, blue: 0.3, alpha: 1))
-        pillBtn("🔍 Giallo", "btnGiallo", CGPoint(x: W - 44, y: 500), 82, UIColor(red: 0.35, green: 0.3, blue: 0.6, alpha: 1),
-                badge: !g.solved && !g.failed && g.unlocked > 1)
-        pillBtn("📒 Album \(Album.stickers.count)", "btnAlbum", CGPoint(x: W - 44, y: 468), 82, UIColor(red: 0.85, green: 0.55, blue: 0.15, alpha: 1))
-        let w = Meteo.today
-        pillBtn("\(Meteo.emoji(w)) \(Meteo.name(w))", "btnMeteo", CGPoint(x: 52, y: 566), 96, UIColor(red: 0.25, green: 0.5, blue: 0.85, alpha: 1))
-        pillBtn("🧔 Mercante", "btnMercante", CGPoint(x: W - 52, y: 566), 96, UIColor(red: 0.45, green: 0.32, blue: 0.2, alpha: 1),
-                badge: !merc.sold && !merc.offended)
-        // pronostico sopra il tasto Battaglia
-        let bet = Pronostico.accepted
-        let pl = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        pl.text = String(Pronostico.phrase.prefix(64))
-        pl.fontSize = 10.5
-        pl.fontColor = UIColor(red: 0.85, green: 0.8, blue: 1, alpha: 1)
-        pl.position = CGPoint(x: W / 2, y: 316)
-        pl.name = "btnBet"
-        pl.zPosition = 8
-        content.addChild(pl)
-        let pb = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-        pb.text = bet ? "✓ Hai puntato \(Pronostico.stake) 🐚 che si sbaglia" : "Tocca per puntare \(Pronostico.stake) 🐚 che si sbaglia (vinci il doppio)"
-        pb.fontSize = 9.5
-        pb.fontColor = bet ? UIColor(red: 0.5, green: 1, blue: 0.6, alpha: 1) : UIColor(red: 1, green: 0.85, blue: 0.4, alpha: 1)
-        pb.position = CGPoint(x: W / 2, y: 302)
-        pb.name = "btnBet"
-        pb.zPosition = 8
-        content.addChild(pb)
-    }
-
     /// Prepara i testi di Aehtra (una volta, in background)
     func refreshAdventures() {
         Meteo.refresh()
@@ -363,6 +308,11 @@ extension MenuScene {
     /// Tocchi dentro i pannelli delle avventure. Ritorna true se gestito.
     func handleAdventureOverlay(_ all: [String]) -> Bool {
         func close() { infoOverlay?.removeFromParent(); infoOverlay = nil }
+        if let route = all.first(where: { $0.hasPrefix("homeRoute-") }) {
+            close()
+            return handleAdventureNav(String(route.dropFirst("homeRoute-".count)))
+        }
+        if all.contains("homeClose") { close(); return true }
         if let n = all.first(where: { $0.hasPrefix("advLidoGo") }), let i = Int(n.dropFirst(9)) {
             close(); startMatch(.lido(i)); return true
         }
