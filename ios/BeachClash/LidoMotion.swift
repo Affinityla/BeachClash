@@ -59,12 +59,21 @@ enum LidoGait {
 extension GameScene {
     func updateLidoPose(_ e: Entity, sprite: SKSpriteNode, gait: LidoGait, dt: CGFloat) {
         guard let clip = (e.dir == "back" ? e.backClip : nil) ?? e.frontClip else { return }
-        let distance = hypot(e.pos.x - e.posePosition.x, e.pos.y - e.posePosition.y)
+        let dx = e.pos.x - e.posePosition.x
+        let distance = hypot(dx, e.pos.y - e.posePosition.y)
         e.posePosition = e.pos
         let travel = e.moving ? min(distance, dt * 160) : 0
         let smoothing = 1 - exp(-dt * 16)
         e.strideWeight += ((travel > 0.001 ? 1 : 0) - e.strideWeight) * smoothing
+        let lateralSpeed = e.moving && dt > 0 ? dx / dt : 0
+        let targetLean = -0.07 * max(-1, min(1, lateralSpeed / 65))
+        e.travelLean += (targetLean - e.travelLean) * smoothing
         e.walk += travel * 2 * .pi / max(7, e.radius * gait.stride)
+        if travel == 0 && (gait == .step || gait == .scuttle || gait == .glide) {
+            // Completa l'appoggio quando la squadra si arresta davanti a un bersaglio.
+            let planted = (e.walk / (2 * .pi)).rounded() * 2 * .pi
+            e.walk += (planted - e.walk) * smoothing
+        }
         e.breathPhase += dt * (gait == .flight ? 6.8 : 2.4)
         guard sprite.action(forKey: "spawn") == nil else { return }
 
@@ -105,7 +114,7 @@ extension GameScene {
         if sprite.texture !== frame { sprite.texture = frame }
         let brace = e.meleePreparation
         sprite.position.y = e.radius * (0.25 + lift - 0.10 * brace)
-        sprite.zRotation += (lean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing
+        sprite.zRotation += (lean + e.travelLean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing
         sprite.yScale = 1 - 0.06 * brace
     }
 }

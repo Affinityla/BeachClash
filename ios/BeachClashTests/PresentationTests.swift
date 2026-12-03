@@ -8,7 +8,8 @@ final class PresentationTests: XCTestCase {
         let names = try XCTUnwrap(bundle.urls(forResourcesWithExtension: "webp", subdirectory: nil))
             .map { $0.deletingPathExtension().lastPathComponent }
         let portraits = names.filter { $0.hasPrefix("lido_") && !$0.hasPrefix("lido_back_") }
-        XCTAssertGreaterThanOrEqual(portraits.count, 83)
+        XCTAssertEqual(portraits.count, 85)
+        XCTAssertEqual(names.filter { $0.hasPrefix("motion_back_") }.count, 71)
         for card in Cards.builtin where !card.isSpell && !card.isBuilding {
             XCTAssertTrue(names.contains("motion_front_" + card.id), card.id)
             XCTAssertTrue(names.contains("motion_back_" + card.id), card.id)
@@ -49,6 +50,37 @@ final class PresentationTests: XCTestCase {
             scene.updateLidoPose(unit, sprite: sprite, gait: gait, dt: 0.1)
             XCTAssertTrue(sprite.texture === unit.frontClip?.strike.last, id)
         }
+    }
+
+    @MainActor func testTroopsAdvanceInRenderedMatch() throws {
+        let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }.first { $0.isKeyWindow })
+        let surface = SKView(frame: window.bounds)
+        window.addSubview(surface)
+        defer { surface.presentScene(nil); surface.removeFromSuperview() }
+        let game = GameScene(size: CGSize(width: W, height: H))
+        game.scaleMode = .aspectFit
+        surface.presentScene(game)
+        game.countdown = 0
+        game.botTimer = 60
+        let card = try XCTUnwrap(Cards.byId("bagnino"))
+        game.spawn(card, team: 0, at: CGPoint(x: 80, y: 330), deployDelay: 0.1)
+        let walker = try XCTUnwrap(game.entities.last)
+        let initialPosition = walker.pos
+        for (id, x, y, team) in [("nonna", 280, 330, 0), ("gabbiani", 100, 515, 1),
+                                  ("granchi", 255, 510, 1), ("surfista", 210, 360, 0)] {
+            game.spawn(try XCTUnwrap(Cards.byId(id)), team: team, at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
+        }
+        let sprite = try XCTUnwrap(Art.sprite(of: walker.art))
+        var seen = Set<ObjectIdentifier>()
+        let deadline = Date().addingTimeInterval(12)
+        while Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.06))
+            if let texture = sprite.texture { seen.insert(ObjectIdentifier(texture)) }
+            if seen.count >= 5 && dist(walker.pos, initialPosition) > 15 { break }
+        }
+        XCTAssertGreaterThan(dist(walker.pos, initialPosition), 15)
+        XCTAssertGreaterThanOrEqual(seen.count, 5)
     }
 
     @MainActor func testHomeRetainsBattleDeckChestsAndActivities() throws {

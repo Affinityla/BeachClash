@@ -36,6 +36,7 @@ final class GameScene: SKScene {
     var botTimer: CGFloat = 2
     var lastTime: TimeInterval = 0
     var countdown: CGFloat = 0
+    var openingTextures: [(id: String, back: Bool)] = []
     var doubleAnnounced = false
     var matchPlays: [[String: Int]] = [[:], [:]]
     var matchDealt: [[String: CGFloat]] = [[:], [:]]
@@ -578,6 +579,13 @@ final class GameScene: SKScene {
         }
         hands[1] = Array(botDeck.prefix(4))
         queues[1] = Array(botDeck.dropFirst(4))
+        // Carica i fogli della prima mano durante il conto alla rovescia.
+        openingTextures.removeAll(keepingCapacity: true)
+        for (team, hand) in hands.enumerated() {
+            for card in hand where !card.isSpell {
+                openingTextures.append((id: card.id, back: team == 0 && !card.isBuilding))
+            }
+        }
         coconutVendor = nil
         setupSpice()
 
@@ -1152,6 +1160,10 @@ final class GameScene: SKScene {
         dt = slowMoDt(dt)
         updateLighting(dt: dt)
         if countdown > 0 {
+            if let next = openingTextures.popLast(), let clip = LidoClip.load(next.id, back: next.back),
+               let texture = clip.walk.first {
+                SKTexture.preload([texture]) {}
+            }
             countdown -= dt
             updateUI()
             return

@@ -288,6 +288,7 @@ final class Entity {
     var gait: LidoGait?
     var posePosition = CGPoint.zero
     var strideWeight: CGFloat = 0
+    var travelLean: CGFloat = 0
     var breathPhase = CGFloat.random(in: 0...(2 * .pi))
     var walk = CGFloat.random(in: 0...(2 * .pi))
     var moving = false
