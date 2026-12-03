@@ -38,6 +38,43 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(hits, 1)
     }
 
+    @MainActor func testCyclistArcsAndSharkTailFollowsTheTurn() throws {
+        for id in ["ciclista", "squalo"] {
+            let game = GameScene(size: CGSize(width: W, height: H))
+            let card = try XCTUnwrap(Cards.byId(id))
+            let start = CGPoint(x: 125, y: 310)
+            game.spawn(card, team: 0, at: start, deployDelay: 0)
+            let unit = try XCTUnwrap(game.entities.last)
+            let sprite = try XCTUnwrap(Art.sprite(of: unit.art))
+            sprite.removeAction(forKey: "spawn")
+            unit.travelHeading = 0
+            unit.travelSpeed = 40
+            unit.moving = true
+            for _ in 0..<3 {
+                game.move(unit, toward: CGPoint(x: start.x, y: start.y + 80), speed: 40, dt: 1 / 60)
+                game.updateLidoPose(unit, sprite: sprite, gait: try XCTUnwrap(unit.gait), dt: 1 / 60)
+            }
+            XCTAssertGreaterThan(unit.pos.x, start.x, id)
+            XCTAssertGreaterThan(unit.pos.y, start.y, id)
+            XCTAssertEqual(unit.dir, "side", id)
+            if id == "squalo" { XCTAssertNotNil(sprite.warpGeometry) }
+        }
+    }
+
+    @MainActor func testTargetEscapingWindupAvoidsMeleeContact() throws {
+        let game = GameScene(size: CGSize(width: W, height: H))
+        for team in 0..<2 {
+            game.spawn(try XCTUnwrap(Cards.byId("bagnino")), team: team,
+                       at: CGPoint(x: 85 + team * 15, y: 400), deployDelay: 0)
+        }
+        let a = game.entities[0], b = game.entities[1]
+        game.attack(a, b)
+        b.pos.y += 95
+        game.updatePending(dt: a.contactDelay + 0.01)
+        XCTAssertEqual(b.hp, b.maxHp)
+        XCTAssertTrue(a.firstHit)
+    }
+
     @MainActor func testBridgeMeleeAtBattleScale() throws {
         let surface = SKView(frame: CGRect(x: 0, y: 0, width: W, height: H))
         let renderer = SKRenderer(device: try XCTUnwrap(MTLCreateSystemDefaultDevice()))
