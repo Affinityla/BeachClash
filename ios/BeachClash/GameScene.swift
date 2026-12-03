@@ -694,6 +694,7 @@ final class GameScene: SKScene {
                     e.figureHeight = figure.height * scale
                     e.strideScale = min(1.45, max(0.75, abs(figure.measure) / 48))
                 }
+                if animationId == "bagnino" { e.leftSideClip = LidoClip.load(animationId, view: "sideLeft") }
                 if !c.isBuilding { e.sideClip = LidoClip.load(animationId, view: "side") }
                 if !c.isBuilding { e.backClip = LidoClip.load(animationId, back: true) }
                 e.dir = team == 0 && e.backClip != nil ? "back" : "front"
@@ -704,7 +705,9 @@ final class GameScene: SKScene {
                 sp.texture = e.dirFrames[e.dir]?.first
             }
             e.baseTexture = Art.sprite(of: art)?.texture
-            if e.dir == "back", let back = e.backClip?.walk.first { Art.sprite(of: art)?.texture = back }
+            if e.leftSideClip != nil, let sprite = Art.sprite(of: art) {
+                sprite.texture = (e.dir == "back" ? e.backClip : e.frontClip)?.rest
+            } else if e.dir == "back", let back = e.backClip?.walk.first { Art.sprite(of: art)?.texture = back }
             e.facing = team == 0 ? 1 : -1
             e.turnBlend = e.facing
             attachBar(e, alwaysVisible: c.isBuilding && c.id != "medusa" && c.id != "riccio")

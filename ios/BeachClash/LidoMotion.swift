@@ -112,7 +112,9 @@ private enum SunProjection {
 
 extension GameScene {
     func updateLidoPose(_ e: Entity, sprite: SKSpriteNode, gait: LidoGait, dt: CGFloat) {
-        let directional = e.dir == "side" ? e.sideClip : (e.dir == "back" ? e.backClip : nil)
+        let articulated = e.leftSideClip != nil
+        let sideClip = e.facing < 0 ? (e.leftSideClip ?? e.sideClip) : e.sideClip
+        let directional = e.dir == "side" ? sideClip : (e.dir == "back" ? e.backClip : nil)
         guard let clip = directional ?? e.frontClip else { return }
         if !e.moving { e.travelSpeed = 0 }
         let dx = e.pos.x - e.posePosition.x
@@ -135,8 +137,8 @@ extension GameScene {
 
         // Il corpo si stringe e si riapre sul piede di perno.
         e.turnBlend += (e.facing - e.turnBlend) * (1 - exp(-dt * 14))
-        let pivot = 1 - abs(e.turnBlend)
-        sprite.xScale = (e.turnBlend < 0 ? -1 : 1) * (1 - 0.24 * pivot)
+        let pivot: CGFloat = articulated ? 0 : 1 - abs(e.turnBlend)
+        sprite.xScale = articulated ? 1 : (e.turnBlend < 0 ? -1 : 1) * (1 - 0.24 * pivot)
 
         if e.usedGestureGrid && e.strikeTime < 0 {
             sprite.warpGeometry = nil
@@ -155,18 +157,20 @@ extension GameScene {
                 frame = clip.strike[15]
                 e.contactFrame = false
             } else if e.strikeTime > e.windup {
-                frame = clip.recovery[Int((6 * pose.returnFrame).rounded())]
+                frame = clip.recovery[Int((6 * (articulated ? min(1, (e.strikeTime - e.windup) / recovery) : pose.returnFrame)).rounded())]
             } else {
-                frame = clip.strike[Int((15 * pose.clip).rounded())]
+                frame = clip.strike[Int((15 * (articulated ? min(1, e.strikeTime / max(0.001, e.windup)) : pose.clip)).rounded())]
             }
             let articulation = pose.extensionAmount - 0.84 * pose.load
-            if gait != .stationary {
+            if gait != .stationary && !articulated {
                 sprite.warpGeometry = GestureRig.grid(gesture: e.gesture, amount: articulation,
                     side: e.dir == "side", alternate: e.alternateHand)
                 e.usedGestureGrid = true
             }
-            lean = -e.gesture.stroke.spine * articulation * e.facing
-            lift = e.gesture.stroke.height * pose.extensionAmount - 0.10 * pose.load
+            if !articulated {
+                lean = -e.gesture.stroke.spine * articulation * e.facing
+                lift = e.gesture.stroke.height * pose.extensionAmount - 0.10 * pose.load
+            }
             if e.strikeTime >= e.windup + recovery { e.strikeTime = -1 }
         } else if gait == .stationary || gait == .flight || gait == .swim || e.strideWeight > 0.08 {
             // Le ali battono e le pinne remano anche mentre l'unità si mantiene sul posto.
@@ -178,6 +182,7 @@ extension GameScene {
             let doubleStep = sin(2 * e.walk)
             var filmPhase = cycle
             switch gait {
+            case .step where articulated: break // Appoggi, bacino e spalle sono già animati nella tavola 3D.
             case .step:
                 // Piede piantato, passaggio del bacino e trasferimento sull'altra gamba.
                 let weight = e.strideWeight
@@ -224,7 +229,7 @@ extension GameScene {
         if sprite.texture !== frame { sprite.texture = frame }
         let charging = e.strikeTime >= 0 && e.strikeTime < e.windup
         let loading = charging ? sin(.pi * min(1, e.strikeTime / max(0.001, e.windup))) : 0
-        let brace = loading * (e.beh == "bodybuilder" ? 1.55 : 0.74)
+        let brace = (articulated ? 0 : loading) * (e.beh == "bodybuilder" ? 1.55 : 0.74)
         let bank: CGFloat = gait == .glide ? 0.16 : (gait == .swim ? 0.075 : 0.025)
         if !e.moving { e.turnLoad *= 1 - smoothing }
         lean -= bank * e.turnLoad

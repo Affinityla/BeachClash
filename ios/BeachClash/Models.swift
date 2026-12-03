@@ -280,6 +280,7 @@ final class Entity {
     var slow: CGFloat = 0
     var buff: CGFloat = 0
     var tick: CGFloat = 0
+    var leftSideClip: LidoClip?
     var frontClip: LidoClip?
     var backClip: LidoClip?
     var sideClip: LidoClip?
@@ -357,10 +358,10 @@ final class Entity {
         min(1, max(0, (radius - 6) / 14 * 0.55 + maxHp / 3200 * 0.45))
     }
     var contactDelay: CGFloat {
-        min(max(0.08, rate * 0.65), gesture.stroke.delay * (0.90 + 0.22 * visualMass))
+        min(max(0.08, rate * 0.65), (leftSideClip == nil ? gesture.stroke.delay : 0.39) * (0.90 + 0.22 * visualMass))
     }
     var recoveryDuration: CGFloat {
-        min(max(0.12, rate * 0.62), gesture.stroke.settle * (0.92 + 0.18 * visualMass))
+        min(max(0.12, rate * 0.62), (leftSideClip == nil ? gesture.stroke.settle : 0.48) * (0.92 + 0.18 * visualMass))
     }
     var dead: Bool { return hp <= 0 }
     var flying: Bool { return def?.flying ?? false }

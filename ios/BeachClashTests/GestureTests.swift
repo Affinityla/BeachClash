@@ -52,13 +52,22 @@ final class GestureTests: XCTestCase {
         let size = CGSize(width: 400, height: 666)
         let capture = UIGraphicsImageRenderer(size: size, format: format)
         let crop = CGRect(x: 51, y: 207, width: 224, height: 373)
+        let guardSprite = try XCTUnwrap(Art.sprite(of: fighters[0].art))
+        XCTAssertNotNil(fighters[0].leftSideClip)
+        var verifiedPunch = false
         var sawFishingLine = false
         for tick in 1...(frames * 3) {
             let dt: CGFloat = 1 / 60
+            let previousHP = targets[0].hp
             for fighter in fighters { game.updateEntity(fighter, dt: dt) }
             game.updatePending(dt: dt)
             game.updateProjectiles(dt: dt)
             game.cleanup(dt: dt)
+            if !verifiedPunch && targets[0].hp < previousHP {
+                XCTAssertEqual(fighters[0].dir, "side")
+                XCTAssertTrue(guardSprite.texture === fighters[0].sideClip?.strike.last)
+                verifiedPunch = true
+            }
             renderer.update(atTime: Double(tick) / 60)
             sawFishingLine = sawFishingLine || game.projectiles.contains { $0.fishingLine?.path != nil }
             if tick.isMultiple(of: 3) {
@@ -77,6 +86,7 @@ final class GestureTests: XCTestCase {
                 }
             }
         }
+        XCTAssertTrue(verifiedPunch)
         XCTAssertTrue(sawFishingLine)
         XCTAssertTrue(targets.allSatisfy { $0.hp < $0.maxHp })
         XCTAssertTrue(CGImageDestinationFinalize(gif))
