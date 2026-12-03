@@ -589,7 +589,7 @@ enum Art {
             n.addChild(ring)
         }
         let size = Sprites.canvas(for: d)
-        if d.id == "gabbiani" {
+        if d.id == "gabbiani", Sprites.external("lido_gabbiani") == nil {
             let gshadow = SKShapeNode(ellipseOf: CGSize(width: r * 2.4, height: r * 1.0))
             gshadow.fillColor = UIColor(white: 0, alpha: 0.15)
             gshadow.strokeColor = .clear

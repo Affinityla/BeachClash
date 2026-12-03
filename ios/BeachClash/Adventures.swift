@@ -264,7 +264,9 @@ enum Giallo {
 
     /// Caso risolvibile: gli indizi sono tutti veri per il colpevole ed escludono gli altri uno alla volta
     static func generateLocal() -> GialloCase {
-        let troops = Cards.all.filter { !$0.isSpell && !$0.isBuilding && Cards.builtin.contains(where: { b in b.id == $0.id }) }
+        let troops = Cards.all.filter { card in
+            !card.isSpell && !card.isBuilding && Cards.builtin.contains { $0.id == card.id }
+        }
         var rng = SeededRandom(seed: UInt64(Day.seed(Day.week)))
         var pool = troops
         var suspects: [CardDef] = []

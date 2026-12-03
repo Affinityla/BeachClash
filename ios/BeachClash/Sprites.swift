@@ -191,6 +191,7 @@ enum Sprites {
     }
 
     static func unit(_ d: CardDef) -> SKTexture {
+        if let texture = external("lido_" + d.id) { return texture }
         if let ext = external("unit_" + d.id) { return ext }
         if !d.base.isEmpty, let b = Cards.byId(d.base) { return unit(b) }   // disegno provvisorio: quello della carta di base
         let size = canvas(for: d)

@@ -60,8 +60,7 @@ extension GameScene {
         case .marea:
             // acqua che invade la sabbia ai lati del fiume (non sui ponti)
             for side in [-1.0, 1.0] as [CGFloat] {
-                var x: CGFloat = 0
-                let edges = [0] + bridgeXs.flatMap { [$0 - 30, $0 + 30] } + [W]
+                let edges: [CGFloat] = [0] + bridgeXs.flatMap { [$0 - 30, $0 + 30] } + [W]
                 var k = 0
                 while k + 1 < edges.count {
                     let x0 = edges[k], x1 = edges[k + 1]
@@ -76,9 +75,7 @@ extension GameScene {
                         band.run(SKAction.repeatForever(SKAction.sequence([SKAction.fadeAlpha(to: 0.75, duration: 1.3), SKAction.fadeAlpha(to: 1, duration: 1.3)])))
                     }
                     k += 2
-                    x = x1
                 }
-                _ = x
             }
         case .nebbia:
             // banchi di nebbia sulla metà avversaria

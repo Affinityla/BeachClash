@@ -280,7 +280,11 @@ final class Entity {
     var slow: CGFloat = 0
     var buff: CGFloat = 0
     var tick: CGFloat = 0
-    var walk: CGFloat = 0
+    var gait: LidoGait?
+    var posePosition = CGPoint.zero
+    var strideWeight: CGFloat = 0
+    var breathPhase = CGFloat.random(in: 0...(2 * .pi))
+    var walk = CGFloat.random(in: 0...(2 * .pi))
     var moving = false
     var facing: CGFloat = 1
     var walkFrames: [SKTexture] = []

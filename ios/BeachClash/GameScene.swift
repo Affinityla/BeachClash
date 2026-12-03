@@ -692,9 +692,14 @@ final class GameScene: SKScene {
             if (c.behavior == "medusa" || c.behavior == "riccio") && team == 1 { art.alpha = 0.12 }   // la medusa nemica è quasi invisibile
             e.node.addChild(art)
             e.art = art
-            e.walkFrames = Sprites.walkFrames(c.id)
-            e.dirFrames = Sprites.dirFrames(c.id)
-            if e.walkFrames.isEmpty && e.dirFrames.isEmpty && !c.base.isEmpty && Sprites.external("unit_" + c.id) == nil {
+            e.posePosition = pos
+            if Sprites.external("lido_" + c.id) != nil {
+                if !c.isBuilding { e.gait = LidoGait(c) }
+            } else {
+                e.walkFrames = Sprites.walkFrames(c.id)
+                e.dirFrames = Sprites.dirFrames(c.id)
+            }
+            if e.gait == nil && e.walkFrames.isEmpty && e.dirFrames.isEmpty && !c.base.isEmpty && Sprites.external("unit_" + c.id) == nil {
                 // carta nuova senza disegno: usa le animazioni della carta di base
                 e.walkFrames = Sprites.walkFrames(c.base)
                 e.dirFrames = Sprites.dirFrames(c.base)
@@ -727,8 +732,8 @@ final class GameScene: SKScene {
                     SKAction.scaleY(to: 0.75, duration: 0.06),
                     SKAction.scaleY(to: 1.1, duration: 0.08),
                     SKAction.scaleY(to: 1.0, duration: 0.08),
-                    SKAction.run { sp.run(SKAction.repeatForever(SKAction.sequence([
-                        SKAction.scaleY(to: 1.05, duration: 0.55), SKAction.scaleY(to: 1.0, duration: 0.55)])), withKey: "breath") }]))
+                    SKAction.run { if e.gait == nil { sp.run(SKAction.repeatForever(SKAction.sequence([
+                        SKAction.scaleY(to: 1.05, duration: 0.55), SKAction.scaleY(to: 1.0, duration: 0.55)])), withKey: "breath") } }]), withKey: "spawn")
             }
             if !c.isBuilding || c.behavior == "cabina" || c.behavior == "faro" || c.behavior == "dj" {
                 let ring = SKShapeNode(circleOfRadius: c.radius + 6)
@@ -1513,7 +1518,7 @@ final class GameScene: SKScene {
             let atkStep = max(0.03, min(0.09, 0.5 / Double(atkF.count)))
             sp.run(SKAction.sequence([SKAction.animate(with: atkF, timePerFrame: atkStep, resize: false, restore: false),
                                       SKAction.run { if let i = idle { sp.texture = i } }]), withKey: "atk")
-        } else if let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
+        } else if a.gait == nil, let atk = Sprites.attackFrame(a.id), let sp = Art.sprite(of: a.art) {
             sp.removeAction(forKey: "walk")
             let base = a.baseTexture
             sp.run(SKAction.sequence([SKAction.setTexture(atk), SKAction.wait(forDuration: 0.22),
@@ -2182,7 +2187,9 @@ final class GameScene: SKScene {
                     e.hpFill.color = ratio > 0.5 ? teamColors[e.team] : (ratio > 0.25 ? UIColor(red: 1, green: 0.8, blue: 0.2, alpha: 1) : UIColor(red: 1, green: 0.3, blue: 0.25, alpha: 1))
                 }
                 // camminata: leggero dondolio
-                if let art = e.art, !e.isStructure {
+                if let gait = e.gait, let sp = Art.sprite(of: e.art) {
+                    updateLidoPose(e, sprite: sp, gait: gait, dt: dt)
+                } else if let art = e.art, !e.isStructure {
                     let sp = Art.sprite(of: art)
                     // gira il personaggio verso dove cammina, con una transizione morbida
                     if let sp = sp, sp.action(forKey: "spawn") == nil {
@@ -2972,6 +2979,7 @@ final class GameScene: SKScene {
             art.run(SKAction.repeatForever(hop))
             if let sp = Art.sprite(of: art) {
                 sp.removeAllActions()
+                sp.warpGeometry = nil
                 if let idle = e.dirFrames["front"]?.first { sp.texture = idle }
                 sp.run(SKAction.repeatForever(SKAction.sequence([SKAction.rotate(toAngle: 0.12, duration: 0.15), SKAction.rotate(toAngle: -0.12, duration: 0.3), SKAction.rotate(toAngle: 0, duration: 0.15)])))
             }
