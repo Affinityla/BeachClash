@@ -157,9 +157,11 @@ extension GameScene {
                 frame = clip.strike[15]
                 e.contactFrame = false
             } else if e.strikeTime > e.windup {
-                frame = clip.recovery[Int((6 * (articulated ? min(1, (e.strikeTime - e.windup) / recovery) : pose.returnFrame)).rounded())]
+                let progress = articulated ? min(1, (e.strikeTime - e.windup) / recovery) : pose.returnFrame
+                frame = clip.recovery[Int((6 * progress).rounded())]
             } else {
-                frame = clip.strike[Int((15 * (articulated ? min(1, e.strikeTime / max(0.001, e.windup)) : pose.clip)).rounded())]
+                let progress = articulated ? min(1, e.strikeTime / max(0.001, e.windup)) : pose.clip
+                frame = clip.strike[Int((15 * progress).rounded())]
             }
             let articulation = pose.extensionAmount - 0.84 * pose.load
             if gait != .stationary && !articulated {
