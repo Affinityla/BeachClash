@@ -7,7 +7,7 @@
 		<key>canvas</key>
 		<integer>58</integer>
 		<key>height</key>
-		<real>np.float64(48.86)</real>
+		<real>48.86</real>
 		<key>measure</key>
 		<integer>47</integer>
 	</dict>
@@ -16,7 +16,7 @@
 		<key>canvas</key>
 		<integer>63</integer>
 		<key>height</key>
-		<real>np.float64(52.79)</real>
+		<real>52.79</real>
 		<key>measure</key>
 		<integer>51</integer>
 	</dict>
@@ -25,7 +25,7 @@
 		<key>canvas</key>
 		<integer>69</integer>
 		<key>height</key>
-		<real>np.float64(58.0)</real>
+		<real>58.0</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -34,7 +34,7 @@
 		<key>canvas</key>
 		<integer>81</integer>
 		<key>height</key>
-		<real>np.float64(66.65)</real>
+		<real>66.65</real>
 		<key>measure</key>
 		<integer>-61</integer>
 	</dict>
@@ -43,7 +43,7 @@
 		<key>canvas</key>
 		<integer>44</integer>
 		<key>height</key>
-		<real>np.float64(36.98)</real>
+		<real>36.98</real>
 		<key>measure</key>
 		<integer>34</integer>
 	</dict>
@@ -52,7 +52,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(57.64)</real>
+		<real>57.64</real>
 		<key>measure</key>
 		<integer>53</integer>
 	</dict>
@@ -61,7 +61,7 @@
 		<key>canvas</key>
 		<integer>74</integer>
 		<key>height</key>
-		<real>np.float64(56.74)</real>
+		<real>56.74</real>
 		<key>measure</key>
 		<integer>55</integer>
 	</dict>
@@ -70,7 +70,7 @@
 		<key>canvas</key>
 		<integer>77</integer>
 		<key>height</key>
-		<real>np.float64(65.18)</real>
+		<real>65.18</real>
 		<key>measure</key>
 		<integer>58</integer>
 	</dict>
@@ -79,7 +79,7 @@
 		<key>canvas</key>
 		<integer>107</integer>
 		<key>height</key>
-		<real>np.float64(90.77)</real>
+		<real>90.77</real>
 		<key>measure</key>
 		<integer>-90</integer>
 	</dict>
@@ -88,7 +88,7 @@
 		<key>canvas</key>
 		<integer>87</integer>
 		<key>height</key>
-		<real>np.float64(64.41)</real>
+		<real>64.41</real>
 		<key>measure</key>
 		<integer>-76</integer>
 	</dict>
@@ -97,7 +97,7 @@
 		<key>canvas</key>
 		<integer>55</integer>
 		<key>height</key>
-		<real>np.float64(46.4)</real>
+		<real>46.4</real>
 		<key>measure</key>
 		<integer>46</integer>
 	</dict>
@@ -106,7 +106,7 @@
 		<key>canvas</key>
 		<integer>112</integer>
 		<key>height</key>
-		<real>np.float64(94.8)</real>
+		<real>94.8</real>
 		<key>measure</key>
 		<integer>-82</integer>
 	</dict>
@@ -115,7 +115,7 @@
 		<key>canvas</key>
 		<integer>62</integer>
 		<key>height</key>
-		<real>np.float64(52.33)</real>
+		<real>52.33</real>
 		<key>measure</key>
 		<integer>49</integer>
 	</dict>
@@ -124,7 +124,7 @@
 		<key>canvas</key>
 		<integer>63</integer>
 		<key>height</key>
-		<real>np.float64(53.26)</real>
+		<real>53.26</real>
 		<key>measure</key>
 		<integer>51</integer>
 	</dict>
@@ -133,7 +133,7 @@
 		<key>canvas</key>
 		<integer>81</integer>
 		<key>height</key>
-		<real>np.float64(68.34)</real>
+		<real>68.34</real>
 		<key>measure</key>
 		<integer>64</integer>
 	</dict>
@@ -142,7 +142,7 @@
 		<key>canvas</key>
 		<integer>76</integer>
 		<key>height</key>
-		<real>np.float64(64.0)</real>
+		<real>64.0</real>
 		<key>measure</key>
 		<integer>64</integer>
 	</dict>
@@ -151,7 +151,7 @@
 		<key>canvas</key>
 		<integer>81</integer>
 		<key>height</key>
-		<real>np.float64(68.29)</real>
+		<real>68.29</real>
 		<key>measure</key>
 		<integer>68</integer>
 	</dict>
@@ -160,7 +160,7 @@
 		<key>canvas</key>
 		<integer>74</integer>
 		<key>height</key>
-		<real>np.float64(62.16)</real>
+		<real>62.16</real>
 		<key>measure</key>
 		<integer>59</integer>
 	</dict>
@@ -169,7 +169,7 @@
 		<key>canvas</key>
 		<integer>66</integer>
 		<key>height</key>
-		<real>np.float64(55.48)</real>
+		<real>55.48</real>
 		<key>measure</key>
 		<integer>55</integer>
 	</dict>
@@ -178,7 +178,7 @@
 		<key>canvas</key>
 		<integer>74</integer>
 		<key>height</key>
-		<real>np.float64(62.54)</real>
+		<real>62.54</real>
 		<key>measure</key>
 		<integer>62</integer>
 	</dict>
@@ -187,7 +187,7 @@
 		<key>canvas</key>
 		<integer>57</integer>
 		<key>height</key>
-		<real>np.float64(47.9)</real>
+		<real>47.9</real>
 		<key>measure</key>
 		<integer>41</integer>
 	</dict>
@@ -196,7 +196,7 @@
 		<key>canvas</key>
 		<integer>71</integer>
 		<key>height</key>
-		<real>np.float64(60.0)</real>
+		<real>60.0</real>
 		<key>measure</key>
 		<integer>60</integer>
 	</dict>
@@ -205,7 +205,7 @@
 		<key>canvas</key>
 		<integer>67</integer>
 		<key>height</key>
-		<real>np.float64(56.6)</real>
+		<real>56.6</real>
 		<key>measure</key>
 		<integer>53</integer>
 	</dict>
@@ -214,7 +214,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(57.62)</real>
+		<real>57.62</real>
 		<key>measure</key>
 		<integer>52</integer>
 	</dict>
@@ -223,7 +223,7 @@
 		<key>canvas</key>
 		<integer>46</integer>
 		<key>height</key>
-		<real>np.float64(38.82)</real>
+		<real>38.82</real>
 		<key>measure</key>
 		<integer>38</integer>
 	</dict>
@@ -232,7 +232,7 @@
 		<key>canvas</key>
 		<integer>62</integer>
 		<key>height</key>
-		<real>np.float64(52.09)</real>
+		<real>52.09</real>
 		<key>measure</key>
 		<integer>51</integer>
 	</dict>
@@ -241,7 +241,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(57.41)</real>
+		<real>57.41</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -250,7 +250,7 @@
 		<key>canvas</key>
 		<integer>84</integer>
 		<key>height</key>
-		<real>np.float64(70.91)</real>
+		<real>70.91</real>
 		<key>measure</key>
 		<integer>-64</integer>
 	</dict>
@@ -259,7 +259,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(56.97)</real>
+		<real>56.97</real>
 		<key>measure</key>
 		<integer>56</integer>
 	</dict>
@@ -268,7 +268,7 @@
 		<key>canvas</key>
 		<integer>65</integer>
 		<key>height</key>
-		<real>np.float64(54.76)</real>
+		<real>54.76</real>
 		<key>measure</key>
 		<integer>50</integer>
 	</dict>
@@ -277,7 +277,7 @@
 		<key>canvas</key>
 		<integer>91</integer>
 		<key>height</key>
-		<real>np.float64(76.67)</real>
+		<real>76.67</real>
 		<key>measure</key>
 		<integer>76</integer>
 	</dict>
@@ -286,7 +286,7 @@
 		<key>canvas</key>
 		<integer>95</integer>
 		<key>height</key>
-		<real>np.float64(80.35)</real>
+		<real>80.35</real>
 		<key>measure</key>
 		<integer>80</integer>
 	</dict>
@@ -295,7 +295,7 @@
 		<key>canvas</key>
 		<integer>69</integer>
 		<key>height</key>
-		<real>np.float64(55.7)</real>
+		<real>55.7</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -304,7 +304,7 @@
 		<key>canvas</key>
 		<integer>59</integer>
 		<key>height</key>
-		<real>np.float64(47.97)</real>
+		<real>47.97</real>
 		<key>measure</key>
 		<integer>-51</integer>
 	</dict>
@@ -313,7 +313,7 @@
 		<key>canvas</key>
 		<integer>87</integer>
 		<key>height</key>
-		<real>np.float64(71.33)</real>
+		<real>71.33</real>
 		<key>measure</key>
 		<integer>70</integer>
 	</dict>
@@ -322,7 +322,7 @@
 		<key>canvas</key>
 		<integer>62</integer>
 		<key>height</key>
-		<real>np.float64(52.68)</real>
+		<real>52.68</real>
 		<key>measure</key>
 		<integer>50</integer>
 	</dict>
@@ -331,7 +331,7 @@
 		<key>canvas</key>
 		<integer>43</integer>
 		<key>height</key>
-		<real>np.float64(34.16)</real>
+		<real>34.16</real>
 		<key>measure</key>
 		<integer>-34</integer>
 	</dict>
@@ -340,7 +340,7 @@
 		<key>canvas</key>
 		<integer>59</integer>
 		<key>height</key>
-		<real>np.float64(49.79)</real>
+		<real>49.79</real>
 		<key>measure</key>
 		<integer>-47</integer>
 	</dict>
@@ -349,7 +349,7 @@
 		<key>canvas</key>
 		<integer>62</integer>
 		<key>height</key>
-		<real>np.float64(52.33)</real>
+		<real>52.33</real>
 		<key>measure</key>
 		<integer>51</integer>
 	</dict>
@@ -358,7 +358,7 @@
 		<key>canvas</key>
 		<integer>71</integer>
 		<key>height</key>
-		<real>np.float64(59.53)</real>
+		<real>59.53</real>
 		<key>measure</key>
 		<integer>56</integer>
 	</dict>
@@ -367,7 +367,7 @@
 		<key>canvas</key>
 		<integer>31</integer>
 		<key>height</key>
-		<real>np.float64(23.11)</real>
+		<real>23.11</real>
 		<key>measure</key>
 		<integer>-27</integer>
 	</dict>
@@ -376,7 +376,7 @@
 		<key>canvas</key>
 		<integer>29</integer>
 		<key>height</key>
-		<real>np.float64(21.89)</real>
+		<real>21.89</real>
 		<key>measure</key>
 		<integer>-25</integer>
 	</dict>
@@ -385,7 +385,7 @@
 		<key>canvas</key>
 		<integer>85</integer>
 		<key>height</key>
-		<real>np.float64(72.0)</real>
+		<real>72.0</real>
 		<key>measure</key>
 		<integer>-72</integer>
 	</dict>
@@ -394,7 +394,7 @@
 		<key>canvas</key>
 		<integer>78</integer>
 		<key>height</key>
-		<real>np.float64(65.61)</real>
+		<real>65.61</real>
 		<key>measure</key>
 		<integer>62</integer>
 	</dict>
@@ -403,7 +403,7 @@
 		<key>canvas</key>
 		<integer>69</integer>
 		<key>height</key>
-		<real>np.float64(55.5)</real>
+		<real>55.5</real>
 		<key>measure</key>
 		<integer>-58</integer>
 	</dict>
@@ -412,7 +412,7 @@
 		<key>canvas</key>
 		<integer>74</integer>
 		<key>height</key>
-		<real>np.float64(62.7)</real>
+		<real>62.7</real>
 		<key>measure</key>
 		<integer>59</integer>
 	</dict>
@@ -421,7 +421,7 @@
 		<key>canvas</key>
 		<integer>63</integer>
 		<key>height</key>
-		<real>np.float64(53.26)</real>
+		<real>53.26</real>
 		<key>measure</key>
 		<integer>51</integer>
 	</dict>
@@ -430,7 +430,7 @@
 		<key>canvas</key>
 		<integer>66</integer>
 		<key>height</key>
-		<real>np.float64(55.61)</real>
+		<real>55.61</real>
 		<key>measure</key>
 		<integer>53</integer>
 	</dict>
@@ -439,7 +439,7 @@
 		<key>canvas</key>
 		<integer>63</integer>
 		<key>height</key>
-		<real>np.float64(53.34)</real>
+		<real>53.34</real>
 		<key>measure</key>
 		<integer>52</integer>
 	</dict>
@@ -448,7 +448,7 @@
 		<key>canvas</key>
 		<integer>67</integer>
 		<key>height</key>
-		<real>np.float64(56.89)</real>
+		<real>56.89</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -457,7 +457,7 @@
 		<key>canvas</key>
 		<integer>46</integer>
 		<key>height</key>
-		<real>np.float64(38.33)</real>
+		<real>38.33</real>
 		<key>measure</key>
 		<integer>35</integer>
 	</dict>
@@ -466,7 +466,7 @@
 		<key>canvas</key>
 		<integer>71</integer>
 		<key>height</key>
-		<real>np.float64(60.26)</real>
+		<real>60.26</real>
 		<key>measure</key>
 		<integer>-60</integer>
 	</dict>
@@ -475,7 +475,7 @@
 		<key>canvas</key>
 		<integer>84</integer>
 		<key>height</key>
-		<real>np.float64(71.23)</real>
+		<real>71.23</real>
 		<key>measure</key>
 		<integer>-66</integer>
 	</dict>
@@ -484,7 +484,7 @@
 		<key>canvas</key>
 		<integer>74</integer>
 		<key>height</key>
-		<real>np.float64(62.79)</real>
+		<real>62.79</real>
 		<key>measure</key>
 		<integer>58</integer>
 	</dict>
@@ -493,7 +493,7 @@
 		<key>canvas</key>
 		<integer>104</integer>
 		<key>height</key>
-		<real>np.float64(87.93)</real>
+		<real>87.93</real>
 		<key>measure</key>
 		<integer>-83</integer>
 	</dict>
@@ -502,7 +502,7 @@
 		<key>canvas</key>
 		<integer>102</integer>
 		<key>height</key>
-		<real>np.float64(81.45)</real>
+		<real>81.45</real>
 		<key>measure</key>
 		<integer>-87</integer>
 	</dict>
@@ -511,7 +511,7 @@
 		<key>canvas</key>
 		<integer>39</integer>
 		<key>height</key>
-		<real>np.float64(32.7)</real>
+		<real>32.7</real>
 		<key>measure</key>
 		<integer>-34</integer>
 	</dict>
@@ -520,7 +520,7 @@
 		<key>canvas</key>
 		<integer>70</integer>
 		<key>height</key>
-		<real>np.float64(58.73)</real>
+		<real>58.73</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -529,7 +529,7 @@
 		<key>canvas</key>
 		<integer>78</integer>
 		<key>height</key>
-		<real>np.float64(65.71)</real>
+		<real>65.71</real>
 		<key>measure</key>
 		<integer>-66</integer>
 	</dict>
@@ -538,7 +538,7 @@
 		<key>canvas</key>
 		<integer>87</integer>
 		<key>height</key>
-		<real>np.float64(72.41)</real>
+		<real>72.41</real>
 		<key>measure</key>
 		<integer>-75</integer>
 	</dict>
@@ -547,7 +547,7 @@
 		<key>canvas</key>
 		<integer>89</integer>
 		<key>height</key>
-		<real>np.float64(75.43)</real>
+		<real>75.43</real>
 		<key>measure</key>
 		<integer>-61</integer>
 	</dict>
@@ -556,7 +556,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(57.41)</real>
+		<real>57.41</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -565,7 +565,7 @@
 		<key>canvas</key>
 		<integer>67</integer>
 		<key>height</key>
-		<real>np.float64(56.19)</real>
+		<real>56.19</real>
 		<key>measure</key>
 		<integer>55</integer>
 	</dict>
@@ -574,7 +574,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(57.41)</real>
+		<real>57.41</real>
 		<key>measure</key>
 		<integer>54</integer>
 	</dict>
@@ -583,7 +583,7 @@
 		<key>canvas</key>
 		<integer>58</integer>
 		<key>height</key>
-		<real>np.float64(48.94)</real>
+		<real>48.94</real>
 		<key>measure</key>
 		<integer>45</integer>
 	</dict>
@@ -592,7 +592,7 @@
 		<key>canvas</key>
 		<integer>77</integer>
 		<key>height</key>
-		<real>np.float64(65.14)</real>
+		<real>65.14</real>
 		<key>measure</key>
 		<integer>-61</integer>
 	</dict>
@@ -601,7 +601,7 @@
 		<key>canvas</key>
 		<integer>93</integer>
 		<key>height</key>
-		<real>np.float64(70.81)</real>
+		<real>70.81</real>
 		<key>measure</key>
 		<integer>-80</integer>
 	</dict>
@@ -610,7 +610,7 @@
 		<key>canvas</key>
 		<integer>75</integer>
 		<key>height</key>
-		<real>np.float64(63.08)</real>
+		<real>63.08</real>
 		<key>measure</key>
 		<integer>58</integer>
 	</dict>
@@ -619,7 +619,7 @@
 		<key>canvas</key>
 		<integer>54</integer>
 		<key>height</key>
-		<real>np.float64(45.26)</real>
+		<real>45.26</real>
 		<key>measure</key>
 		<integer>42</integer>
 	</dict>
@@ -628,7 +628,7 @@
 		<key>canvas</key>
 		<integer>83</integer>
 		<key>height</key>
-		<real>np.float64(70.18)</real>
+		<real>70.18</real>
 		<key>measure</key>
 		<integer>69</integer>
 	</dict>
@@ -637,7 +637,7 @@
 		<key>canvas</key>
 		<integer>34</integer>
 		<key>height</key>
-		<real>np.float64(28.5)</real>
+		<real>28.5</real>
 		<key>measure</key>
 		<integer>27</integer>
 	</dict>
@@ -646,7 +646,7 @@
 		<key>canvas</key>
 		<integer>44</integer>
 		<key>height</key>
-		<real>np.float64(37.04)</real>
+		<real>37.04</real>
 		<key>measure</key>
 		<integer>35</integer>
 	</dict>
@@ -655,7 +655,7 @@
 		<key>canvas</key>
 		<integer>67</integer>
 		<key>height</key>
-		<real>np.float64(56.81)</real>
+		<real>56.81</real>
 		<key>measure</key>
 		<integer>52</integer>
 	</dict>
@@ -664,7 +664,7 @@
 		<key>canvas</key>
 		<integer>86</integer>
 		<key>height</key>
-		<real>np.float64(68.29)</real>
+		<real>68.29</real>
 		<key>measure</key>
 		<integer>-71</integer>
 	</dict>
@@ -673,7 +673,7 @@
 		<key>canvas</key>
 		<integer>89</integer>
 		<key>height</key>
-		<real>np.float64(67.83)</real>
+		<real>67.83</real>
 		<key>measure</key>
 		<integer>-75</integer>
 	</dict>
@@ -682,7 +682,7 @@
 		<key>canvas</key>
 		<integer>31</integer>
 		<key>height</key>
-		<real>np.float64(26.22)</real>
+		<real>26.22</real>
 		<key>measure</key>
 		<integer>-24</integer>
 	</dict>
@@ -691,7 +691,7 @@
 		<key>canvas</key>
 		<integer>61</integer>
 		<key>height</key>
-		<real>np.float64(51.26)</real>
+		<real>51.26</real>
 		<key>measure</key>
 		<integer>48</integer>
 	</dict>
@@ -700,7 +700,7 @@
 		<key>canvas</key>
 		<integer>64</integer>
 		<key>height</key>
-		<real>np.float64(54.32)</real>
+		<real>54.32</real>
 		<key>measure</key>
 		<integer>52</integer>
 	</dict>
@@ -709,7 +709,7 @@
 		<key>canvas</key>
 		<integer>58</integer>
 		<key>height</key>
-		<real>np.float64(49.04)</real>
+		<real>49.04</real>
 		<key>measure</key>
 		<integer>-48</integer>
 	</dict>
@@ -718,7 +718,7 @@
 		<key>canvas</key>
 		<integer>68</integer>
 		<key>height</key>
-		<real>np.float64(54.8)</real>
+		<real>54.8</real>
 		<key>measure</key>
 		<integer>-57</integer>
 	</dict>
@@ -727,7 +727,7 @@
 		<key>canvas</key>
 		<integer>88</integer>
 		<key>height</key>
-		<real>np.float64(74.18)</real>
+		<real>74.18</real>
 		<key>measure</key>
 		<integer>72</integer>
 	</dict>
@@ -736,7 +736,7 @@
 		<key>canvas</key>
 		<integer>70</integer>
 		<key>height</key>
-		<real>np.float64(59.29)</real>
+		<real>59.29</real>
 		<key>measure</key>
 		<integer>56</integer>
 	</dict>
@@ -745,7 +745,7 @@
 		<key>canvas</key>
 		<integer>22</integer>
 		<key>height</key>
-		<real>np.float64(18.16)</real>
+		<real>18.16</real>
 		<key>measure</key>
 		<integer>-18</integer>
 	</dict>
@@ -754,7 +754,7 @@
 		<key>canvas</key>
 		<integer>77</integer>
 		<key>height</key>
-		<real>np.float64(65.18)</real>
+		<real>65.18</real>
 		<key>measure</key>
 		<integer>61</integer>
 	</dict>
@@ -763,7 +763,7 @@
 		<key>canvas</key>
 		<integer>25</integer>
 		<key>height</key>
-		<real>np.float64(20.96)</real>
+		<real>20.96</real>
 		<key>measure</key>
 		<integer>-20</integer>
 	</dict>
