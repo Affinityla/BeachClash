@@ -292,6 +292,9 @@ final class Entity {
     var tailGridIndex = 8
     var recoilTime: CGFloat = 0
     var recoilVector = CGPoint.zero
+    let gesture: AttackGesture
+    var alternateHand = false
+    var usedGestureGrid = false
     var contactFrame = false
     var lungeDuration: CGFloat = 0.26
     var restBarY: CGFloat = 0
@@ -338,6 +341,7 @@ final class Entity {
         self.isTower = isTower
         self.isKing = isKing
         self.def = def
+        self.gesture = AttackGesture(card: def)
         self.dmg = dmg
         self.rate = rate
         self.range = range
@@ -352,14 +356,10 @@ final class Entity {
         min(1, max(0, (radius - 6) / 14 * 0.55 + maxHp / 3200 * 0.45))
     }
     var contactDelay: CGFloat {
-        switch beh {
-        case "bodybuilder": return 0.32
-        case "bagnino": return 0.23
-        default: return 0.10 + 0.16 * visualMass
-        }
+        min(max(0.08, rate * 0.65), gesture.stroke.delay * (0.90 + 0.22 * visualMass))
     }
     var recoveryDuration: CGFloat {
-        beh == "bodybuilder" ? 0.46 : min(0.38, max(0.18, rate * 0.22))
+        min(max(0.12, rate * 0.62), gesture.stroke.settle * (0.92 + 0.18 * visualMass))
     }
     var dead: Bool { return hp <= 0 }
     var flying: Bool { return def?.flying ?? false }
@@ -393,6 +393,9 @@ final class Projectile {
     var faceDir = false
     var wobble = false
     var shadow: SKNode?
+    var fishingLine: SKShapeNode?
+    weak var angler: Entity?
+    var rodOffset = CGPoint.zero
     var aim: CGPoint
 
     init(from: CGPoint, target: Entity, dmg: CGFloat, source: String, team: Int, node: SKNode) {

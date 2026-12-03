@@ -1279,7 +1279,7 @@ final class GameScene: SKScene {
             if e.beh == "dj" { return }
         }
 
-        if e.strikeTime >= 0 && e.strikeTime < e.windup && e.range <= 30 {
+        if e.strikeTime >= 0 && e.strikeTime < e.windup {
             e.atkTimer -= dt * attackFactor(e)
             return
         }
@@ -1362,14 +1362,25 @@ final class GameScene: SKScene {
             let desired = atan2(dy, dx)
             let old = e.travelHeading ?? desired
             let turn = atan2(sin(desired - old), cos(desired - old))
-            let turnRate: CGFloat = e.beh == "bodybuilder" ? 6.4 : (e.gait == .glide || e.gait == .swim ? 7.5 : 10)
+            let turnRate: CGFloat
+            switch e.gait {
+            case .glide, .swim: turnRate = 8.6 - 2.5 * e.visualMass
+            case .scuttle: turnRate = 13 - 3 * e.visualMass
+            default: turnRate = 11 - 5 * e.visualMass
+            }
             let heading = old + min(turnRate * dt, max(-turnRate * dt, turn))
             e.turnLoad = min(1, max(-1, turn / 1.3))
             if e.gait == .glide || e.gait == .swim {
                 direction = CGPoint(x: cos(heading), y: sin(heading))
             }
             e.travelHeading = heading
-            let acceleration = max(1, speed * (e.gait == .glide ? 3.8 : 5.5))
+            let drive: CGFloat
+            switch e.gait {
+            case .glide, .swim: drive = 4.0
+            case .scuttle: drive = 8.0
+            default: drive = 6.2
+            }
+            let acceleration = max(1, speed * drive / (0.85 + 0.8 * e.visualMass))
             let remaining = dest == t ? max(0.08, d - stopRadius) : d
             e.travelSpeed = min(speed, e.travelSpeed + acceleration * dt, sqrt(2 * acceleration * remaining))
             pace = e.travelSpeed * max(0.10, cos(turn))
@@ -1470,10 +1481,11 @@ final class GameScene: SKScene {
                 return
             }
             // prima il gesto (carica il braccio), poi parte il colpo: così il lancio coincide con l'animazione
-            let windup: CGFloat = (kind == "water" || kind == "light" || kind == "flash") ? 0.1 : 0.17
+            let windup = a.contactDelay
             playAttackAnim(a, t, windup: windup)
             later(windup) { [weak self, weak a, weak t] in
-                guard let self = self, let a = a, let t = t, !a.dead, !t.dead else { return }
+                guard let self = self, let a = a, let t = t, !a.dead, !t.dead, a.stun <= 0 else { return }
+                a.contactFrame = true
                 self.fireRanged(a, t, kind: kind)
             }
         } else {
@@ -1481,7 +1493,7 @@ final class GameScene: SKScene {
             playAttackAnim(a, t, windup: windup)
             let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
             let distance = max(0.01, hypot(dx, dy))
-            let reach = min(10, 4 + 0.22 * a.radius)
+            let reach = min(14, a.gesture.stroke.reach * a.radius)
             a.lungeDir = CGPoint(x: dx / distance * reach, y: dy / distance * reach)
             a.lungeDuration = windup + a.recoveryDuration
             a.lungeT = a.lungeDuration
@@ -1568,6 +1580,8 @@ final class GameScene: SKScene {
         if a.frontClip != nil {
             a.windup = windup
             a.strikeTime = 0
+            a.contactFrame = false
+            a.alternateHand.toggle()
             return
         }
         if let atkF = a.dirFrames["atk"], let sp = Art.sprite(of: a.art) {
@@ -1599,8 +1613,12 @@ final class GameScene: SKScene {
         let stun: CGFloat = a.beh == "fotografo" ? 0.5 : (a.beh == "gelataio" ? 0.25 : 0)
         let slow: CGFloat = a.beh == "bagnina" ? 2.5 : 0
         // il colpo parte dalla mano, dal lato verso cui guarda
-        let hand: CGFloat = a.isStructure ? 0 : a.facing * a.radius * 0.6
-        let from = CGPoint(x: a.pos.x + hand, y: a.pos.y + (a.isTower ? 26 : a.radius + 4))
+        let delta = CGPoint(x: t.pos.x - a.pos.x, y: t.pos.y - a.pos.y)
+        let d = max(0.001, hypot(delta.x, delta.y))
+        let reach = a.isStructure ? 0 : a.figureHeight * (a.gesture == .cast ? 0.43 : 0.20)
+        let height = a.isStructure ? (a.isTower ? 26 : a.radius + 4) :
+            a.figureHeight * (a.gesture == .kick ? 0.12 : 0.56) - a.radius * 0.70
+        let from = CGPoint(x: a.pos.x + delta.x / d * reach, y: a.pos.y + height + delta.y / d * reach * 0.5)
         if kind == "water" || kind == "flash" || kind == "light" {
             beamFX(kind: kind, from: from, to: t.pos, team: a.team)
             let delay: CGFloat = kind == "water" ? 0.1 : 0
@@ -1613,6 +1631,16 @@ final class GameScene: SKScene {
             let node = Art.projectileNode(kind: kind, team: a.team)
             let p = Projectile(from: from, target: t, dmg: a.dmg, source: a.sourceId, team: a.team, node: node)
             p.kind = kind
+            if kind == "hook" {
+                let line = SKShapeNode()
+                line.strokeColor = UIColor(white: 1, alpha: 0.82)
+                line.lineWidth = 0.8
+                line.zPosition = 59
+                fx.addChild(line)
+                p.fishingLine = line
+                p.angler = a
+                p.rodOffset = CGPoint(x: from.x - a.pos.x, y: from.y - a.pos.y)
+            }
             p.splash = a.def?.splash ?? 0
             p.stunOnHit = stun
             p.slowOnHit = slow
@@ -1859,6 +1887,7 @@ final class GameScene: SKScene {
                 }
                 p.node.removeFromParent()
                 p.shadow?.removeFromParent()
+                p.fishingLine?.removeFromParent()
                 continue
             }
             p.pos = CGPoint(x: p.pos.x + dx / d * step + windX * dt * 0.7, y: p.pos.y + dy / d * step)
@@ -1869,6 +1898,17 @@ final class GameScene: SKScene {
             if p.arc > 0 { h = sin(prog * .pi) * p.arc * min(1, p.total / 110); off.y = h }
             if p.wobble { off.x = sin(prog * 14) * 4; off.y = cos(prog * 11) * 3 }
             p.node.position = CGPoint(x: p.pos.x + off.x, y: p.pos.y + off.y)
+            if let line = p.fishingLine {
+                if let angler = p.angler, !angler.dead {
+                    let tip = CGPoint(x: angler.pos.x + p.rodOffset.x, y: angler.pos.y + p.rodOffset.y)
+                    let end = p.node.position
+                    let path = CGMutablePath()
+                    path.move(to: tip)
+                    path.addQuadCurve(to: end, control: CGPoint(x: (tip.x + end.x) / 2,
+                        y: (tip.y + end.y) / 2 - 7 * sin(.pi * prog)))
+                    line.path = path
+                } else { line.removeFromParent() }
+            }
             // in alto il proiettile sembra più vicino (più grande), l'ombra si stringe
             if p.arc > 12 { p.node.setScale(1 + h / 110) }
             if let sh = p.shadow {
@@ -2237,8 +2277,8 @@ final class GameScene: SKScene {
                 if e.lungeT > 0 {
                     e.lungeT = max(0, e.lungeT - dt)
                     let elapsed = e.lungeDuration - e.lungeT
-                    let t = elapsed <= e.windup ? elapsed / max(0.001, e.windup) : e.lungeT / e.recoveryDuration
-                    let prof = t * t * (3 - 2 * t)
+                    let pose = e.gesture.pose(time: elapsed, contact: e.windup, recovery: e.recoveryDuration)
+                    let prof = pose.extensionAmount - 0.38 * pose.load
                     off = CGPoint(x: e.lungeDir.x * prof, y: e.lungeDir.y * prof)
                 }
                 if e.recoilTime > 0 {
@@ -2534,14 +2574,14 @@ final class GameScene: SKScene {
     func flash(_ text: String) {
         // messaggio su più righe dentro un riquadro scuro che lo contiene tutto: leggibile anche sulla sabbia chiara
         let n = SKNode()
-        n.position = CGPoint(x: W / 2, y: riverY + 52)
+        n.position = CGPoint(x: W / 2, y: H - 164)
         n.zPosition = 90
         let l = SKLabelNode(fontNamed: "AvenirNext-Bold")
         l.text = text
         l.fontSize = 13
         l.fontColor = .white
         l.numberOfLines = 0
-        l.preferredMaxLayoutWidth = 290
+        l.preferredMaxLayoutWidth = 230
         l.horizontalAlignmentMode = .center
         l.verticalAlignmentMode = .center
         let size = CGSize(width: min(330, l.frame.width + 28), height: l.frame.height + 18)

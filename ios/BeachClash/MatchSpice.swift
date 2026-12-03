@@ -65,10 +65,20 @@ extension GameScene {
                 while k + 1 < edges.count {
                     let x0 = edges[k], x1 = edges[k + 1]
                     if x1 - x0 > 4 {
-                        let band = SKShapeNode(rect: CGRect(x: x0, y: riverY + (side > 0 ? 12 : -24), width: x1 - x0, height: 12), cornerRadius: 4)
-                        band.fillColor = UIColor(red: 0.25, green: 0.65, blue: 0.9, alpha: 0.55)
-                        band.strokeColor = UIColor(white: 1, alpha: 0.7)
-                        band.lineWidth = 1.5
+                        let water = CGMutablePath()
+                        let near = riverY + side * 13
+                        let far = riverY + side * 22
+                        water.move(to: CGPoint(x: x0, y: near))
+                        water.addLine(to: CGPoint(x: x0, y: far))
+                        for x in stride(from: x0, to: x1, by: 3) {
+                            water.addLine(to: CGPoint(x: x, y: far + side * (1.3 * sin(x * 0.12) + 0.7 * cos(x * 0.23))))
+                        }
+                        water.addLine(to: CGPoint(x: x1, y: far))
+                        water.addLine(to: CGPoint(x: x1, y: near))
+                        water.closeSubpath()
+                        let band = SKShapeNode(path: water)
+                        band.fillColor = UIColor(red: 0.19, green: 0.72, blue: 0.75, alpha: 0.29)
+                        band.strokeColor = .clear
                         band.zPosition = 2.2
                         arena.addChild(band)
                         weatherNodes.append(band)

@@ -121,41 +121,83 @@ extension GameScene {
         let pivot = 1 - abs(e.turnBlend)
         sprite.xScale = (e.turnBlend < 0 ? -1 : 1) * (1 - 0.24 * pivot)
 
+        if e.usedGestureGrid && e.strikeTime < 0 {
+            sprite.warpGeometry = nil
+            e.usedGestureGrid = false
+            e.tailGridIndex = 8
+        }
+        var lateral: CGFloat = 0
         var lift: CGFloat = 0
         var lean: CGFloat = 0
         let frame: SKTexture
         if e.strikeTime >= 0 {
             e.strikeTime += dt
             let recovery = e.recoveryDuration
-            let progress: CGFloat
-            if e.strikeTime < e.windup {
-                progress = e.strikeTime / e.windup
-            } else {
-                progress = max(0, 1 - (e.strikeTime - e.windup) / recovery)
-            }
-            let eased = progress * progress * (3 - 2 * progress)
+            let pose = e.gesture.pose(time: e.strikeTime, contact: e.windup, recovery: recovery)
             if e.contactFrame {
                 frame = clip.strike[15]
                 e.contactFrame = false
             } else if e.strikeTime > e.windup {
-                let t = min(1, (e.strikeTime - e.windup) / recovery)
-                frame = clip.recovery[Int((6 * t).rounded())]
+                frame = clip.recovery[Int((6 * pose.returnFrame).rounded())]
             } else {
-                frame = clip.strike[Int((15 * eased).rounded())]
+                frame = clip.strike[Int((15 * pose.clip).rounded())]
             }
-            lean = -0.035 * eased * e.facing
+            let articulation = pose.extensionAmount - 0.84 * pose.load
+            if gait != .stationary {
+                sprite.warpGeometry = GestureRig.grid(gesture: e.gesture, amount: articulation,
+                    side: e.dir == "side", alternate: e.alternateHand)
+                e.usedGestureGrid = true
+            }
+            lean = -e.gesture.stroke.spine * articulation * e.facing
+            lift = e.gesture.stroke.height * pose.extensionAmount - 0.10 * pose.load
             if e.strikeTime >= e.windup + recovery { e.strikeTime = -1 }
         } else if gait == .stationary || gait == .flight || gait == .swim || e.strideWeight > 0.08 {
             // Le ali battono e le pinne remano anche mentre l'unità si mantiene sul posto.
             let cruise = gait == .stationary ? 2.0 : (gait == .flight ? 8.0 : (gait == .swim ? 2.7 : 0))
             e.walk += dt * cruise * (1 - e.strideWeight)
             let phase = e.walk / (2 * .pi)
-            frame = clip.walk[min(31, Int((phase - floor(phase)) * 32))]
-            if gait == .flight { lift = 0.13 * cos(e.walk) }
-            if gait == .step { lift = 0.055 * abs(sin(e.walk)) * e.strideWeight }
-            if gait == .scuttle { lean = 0.028 * sin(e.walk) * e.strideWeight }
-            if gait == .swim { lean = 0.052 * sin(e.walk); lift = 0.065 * cos(e.walk) }
-            if gait == .glide { lean = 0.045 * sin(e.walk) * e.strideWeight }
+            let cycle = phase - floor(phase)
+            let stride = sin(e.walk)
+            let doubleStep = sin(2 * e.walk)
+            var filmPhase = cycle
+            switch gait {
+            case .step:
+                // Piede piantato, passaggio del bacino e trasferimento sull'altra gamba.
+                let weight = e.strideWeight
+                let mass = e.visualMass
+                filmPhase -= (0.035 + mass * 0.025) * doubleStep
+                lateral = stride * e.radius * (0.055 + mass * 0.08) * weight
+                lift = (1 - cos(2 * e.walk)) * (0.055 + 0.07 * (1 - mass)) * weight
+                lean = -stride * (0.027 + 0.035 * mass) * weight
+            case .scuttle:
+                filmPhase -= 0.055 * doubleStep
+                lateral = e.radius * 0.13 * stride * e.strideWeight
+                lean = doubleStep * 0.046 * e.strideWeight
+                lift = 0.038 * abs(stride) * e.strideWeight
+            case .flight:
+                filmPhase -= 0.075 * stride
+                lift = 0.21 * cos(e.walk - 0.42)
+                lean = 0.055 * stride
+            case .swim:
+                let breaching = e.beh == "delfino" || e.beh == "orca"
+                lean = (breaching ? 0.12 : 0.065) * stride
+                lift = (breaching ? 0.19 : 0.05) * cos(e.walk - 0.5)
+            case .glide:
+                switch e.beh {
+                case "ciclista", "pedalo":
+                    lateral = e.radius * 0.055 * stride * e.strideWeight
+                    lean = -0.07 * stride * e.strideWeight
+                    lift = 0.045 * abs(stride) * e.strideWeight
+                case "surfista", "kitesurf", "windsurf":
+                    lean = 0.10 * stride * e.strideWeight
+                    lift = 0.09 * cos(e.walk - 0.4) * e.strideWeight
+                default:
+                    lean = 0.035 * stride * e.strideWeight
+                    lift = 0.025 * doubleStep * e.strideWeight
+                }
+            case .stationary: break
+            }
+            frame = clip.walk[min(31, Int((filmPhase - floor(filmPhase)) * 32))]
         } else {
             // Un leggero trasferimento di peso anima l'attesa senza simulare una marcia sul posto.
             let idle = (1 - cos(e.breathPhase)) * 0.5
@@ -169,7 +211,7 @@ extension GameScene {
         let bank: CGFloat = gait == .glide ? 0.16 : (gait == .swim ? 0.075 : 0.025)
         if !e.moving { e.turnLoad *= 1 - smoothing }
         lean -= bank * e.turnLoad
-        if gait == .swim, e.dir == "side" {
+        if !e.usedGestureGrid, gait == .swim, e.dir == "side" {
             let goal = e.turnLoad * e.facing
             e.tailBend += (goal - e.tailBend) * (1 - exp(-dt * 6))
             let index = Int((e.tailBend * 8).rounded()) + 8
@@ -177,13 +219,14 @@ extension GameScene {
                 e.tailGridIndex = index
                 sprite.warpGeometry = index == 8 ? nil : TailBend.grids[index]
             }
-        } else if e.tailGridIndex != 8 {
+        } else if !e.usedGestureGrid && e.tailGridIndex != 8 {
             e.tailGridIndex = 8
             e.tailBend = 0
             sprite.warpGeometry = nil
         }
         lean += e.recoilVector.x * 0.016 * sin(.pi * min(1, e.recoilTime / 0.27))
         let ground: CGFloat = e.flying ? 0.5 : -0.70
+        sprite.position.x = lateral
         sprite.position.y = e.radius * (ground + lift + 0.065 * pivot - 0.10 * brace)
         sprite.zRotation += (lean + e.travelLean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing
         sprite.yScale = 1 - 0.045 * brace - 0.035 * pivot + 0.009 * sin(e.breathPhase) * (1 - e.strideWeight)
