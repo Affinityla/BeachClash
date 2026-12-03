@@ -1996,10 +1996,11 @@ final class MenuScene: SKScene {
         }
         if handleAdventureNav(tapped) { return }
         switch tapped {
-        case "btnTrial":
+        case "btnTrial", "btnBridgeTrial":
             let game = GameScene(size: size)
             game.scaleMode = scaleMode
-            game.lifeguardTrial = LifeguardTrial()
+            if tapped == "btnBridgeTrial" { game.bridgeTrial = BridgeTrial() }
+            else { game.lifeguardTrial = LifeguardTrial() }
             view?.presentScene(game, transition: .fade(withDuration: 0.3))
         case "btnActivities": showHomeActivities()
         case "navShop": pendingCard = nil; show(.shop)

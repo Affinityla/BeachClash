@@ -53,7 +53,21 @@ jobs:
             -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO
           if [[ -d validation.xcresult ]]; then
             xcrun xcresulttool export attachments --path validation.xcresult --output-path attachments
-            python3 -c 'from pathlib import Path; import shutil; p=next(p for p in Path("attachments").rglob("*") if p.is_file() and p.open("rb").read(6) in (b"GIF87a", b"GIF89a")); shutil.copyfile(p,"Prova-Bagnino.gif")'
+            python3 - <<'PYCODE'
+          from pathlib import Path
+          import shutil, struct
+          names = {270: "Prova-Bagnino.gif", 360: "Mischia-sul-ponte.gif"}
+          for path in Path("attachments").rglob("*"):
+              if not path.is_file():
+                  continue
+              with path.open("rb") as source:
+                  header = source.read(10)
+              if header[:6] in (b"GIF87a", b"GIF89a"):
+                  width = struct.unpack_from("<H", header, 6)[0]
+                  if width in names:
+                      shutil.copyfile(path, names.pop(width))
+          assert not names, names
+          PYCODE
           fi
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" sim-build/Build/Products/Debug-iphonesimulator/BeachClash.app
@@ -72,3 +86,9 @@ jobs:
         with:
           name: Prova-Bagnino
           path: ios/Prova-Bagnino.gif
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Mischia-sul-ponte
+          path: ios/Mischia-sul-ponte.gif

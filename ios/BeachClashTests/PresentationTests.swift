@@ -10,6 +10,7 @@ final class PresentationTests: XCTestCase {
         let portraits = names.filter { $0.hasPrefix("lido_") && !$0.hasPrefix("lido_back_") }
         XCTAssertEqual(portraits.count, 85)
         XCTAssertEqual(names.filter { $0.hasPrefix("motion_back_") }.count, 71)
+        XCTAssertEqual(names.filter { $0.hasPrefix("motion_side_") }.count, 71)
         for card in Cards.builtin where !card.isSpell && !card.isBuilding {
             XCTAssertTrue(names.contains("motion_front_" + card.id), card.id)
             XCTAssertTrue(names.contains("motion_back_" + card.id), card.id)
@@ -23,6 +24,7 @@ final class PresentationTests: XCTestCase {
             XCTAssertNotNil(BattleFigure.all[id], id)
             if names.contains("lido_back_" + id) {
                 XCTAssertNotNil(LidoClip.load(id, back: true), id)
+                XCTAssertEqual(LidoClip.load(id, view: "side")?.walk.count, 32, id)
             }
         }
     }
@@ -110,7 +112,7 @@ final class PresentationTests: XCTestCase {
         let menu = MenuScene(size: CGSize(width: W, height: H))
         menu.addChild(menu.content)
         menu.buildBattle()
-        for route in ["btnBattle", "btnModeToggle", "btnRoad", "btnAehtra", "navDeck", "btnActivities", "btnChest0"] {
+        for route in ["btnBattle", "btnBridgeTrial", "btnModeToggle", "btnRoad", "btnAehtra", "navDeck", "btnActivities", "btnChest0"] {
             XCTAssertNotNil(menu.content.childNode(withName: route), route)
         }
         menu.showHomeActivities()

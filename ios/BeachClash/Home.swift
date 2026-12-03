@@ -86,6 +86,7 @@ extension MenuScene {
         shade.position = CGPoint(x: W / 2, y: 470)
         content.addChild(shade)
         homeButton("Prova Bagnino  ›", action: "btnTrial", x: 83, y: 609, width: 136, height: 42, in: content)
+        homeButton("Prova ponte  ›", action: "btnBridgeTrial", x: 279, y: 609, width: 130, height: 42, in: content)
         let arena = Profile.arenas[Profile.arenaIndex]
         let index = homeLabel("ARENA \(Profile.arenaIndex + 1)", 12, foam, bold: true)
         index.position = CGPoint(x: 18, y: 468)

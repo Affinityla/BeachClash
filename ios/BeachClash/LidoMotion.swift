@@ -75,6 +75,24 @@ enum LidoGait {
     }
 }
 
+// Il muso segue la curva subito; la coda segue con una flessione che svanisce in rettilineo.
+private enum TailBend {
+    static let grids: [SKWarpGeometryGrid] = (-8...8).map { level in
+        var source: [SIMD2<Float>] = []
+        var destination: [SIMD2<Float>] = []
+        let bend = Float(level) / 8 * 0.083
+        for row in 0...2 {
+            for column in 0...4 {
+                let x = Float(column) / 4
+                let y = Float(row) / 2
+                source.append(SIMD2(x, y))
+                destination.append(SIMD2(x, y + bend * (1 - x) * (1 - x)))
+            }
+        }
+        return SKWarpGeometryGrid(columns: 4, rows: 2, sourcePositions: source, destinationPositions: destination)
+    }
+}
+
 extension GameScene {
     func updateLidoPose(_ e: Entity, sprite: SKSpriteNode, gait: LidoGait, dt: CGFloat) {
         let directional = e.dir == "side" ? e.sideClip : (e.dir == "back" ? e.backClip : nil)
@@ -108,7 +126,7 @@ extension GameScene {
         let frame: SKTexture
         if e.strikeTime >= 0 {
             e.strikeTime += dt
-            let recovery = min(0.38, max(0.18, e.rate * 0.22))
+            let recovery = e.recoveryDuration
             let progress: CGFloat
             if e.strikeTime < e.windup {
                 progress = e.strikeTime / e.windup
@@ -116,7 +134,10 @@ extension GameScene {
                 progress = max(0, 1 - (e.strikeTime - e.windup) / recovery)
             }
             let eased = progress * progress * (3 - 2 * progress)
-            if e.strikeTime > e.windup {
+            if e.contactFrame {
+                frame = clip.strike[15]
+                e.contactFrame = false
+            } else if e.strikeTime > e.windup {
                 let t = min(1, (e.strikeTime - e.windup) / recovery)
                 frame = clip.recovery[Int((6 * t).rounded())]
             } else {
@@ -124,8 +145,6 @@ extension GameScene {
             }
             lean = -0.035 * eased * e.facing
             if e.strikeTime >= e.windup + recovery { e.strikeTime = -1 }
-        } else if e.meleePreparation > 0 {
-            frame = clip.strike[Int((15 * e.meleePreparation).rounded())]
         } else if gait == .stationary || gait == .flight || gait == .swim || e.strideWeight > 0.08 {
             // Le ali battono e le pinne remano anche mentre l'unità si mantiene sul posto.
             let cruise = gait == .stationary ? 2.0 : (gait == .flight ? 8.0 : (gait == .swim ? 2.7 : 0))
@@ -144,7 +163,26 @@ extension GameScene {
             lift = 0.025 * idle
         }
         if sprite.texture !== frame { sprite.texture = frame }
-        let brace = e.meleePreparation
+        let charging = e.strikeTime >= 0 && e.strikeTime < e.windup
+        let loading = charging ? sin(.pi * min(1, e.strikeTime / max(0.001, e.windup))) : 0
+        let brace = loading * (e.beh == "bodybuilder" ? 1.55 : 0.74)
+        let bank: CGFloat = gait == .glide ? 0.16 : (gait == .swim ? 0.075 : 0.025)
+        if !e.moving { e.turnLoad *= 1 - smoothing }
+        lean -= bank * e.turnLoad
+        if gait == .swim, e.dir == "side" {
+            let goal = e.turnLoad * e.facing
+            e.tailBend += (goal - e.tailBend) * (1 - exp(-dt * 6))
+            let index = Int((e.tailBend * 8).rounded()) + 8
+            if index != e.tailGridIndex {
+                e.tailGridIndex = index
+                sprite.warpGeometry = index == 8 ? nil : TailBend.grids[index]
+            }
+        } else if e.tailGridIndex != 8 {
+            e.tailGridIndex = 8
+            e.tailBend = 0
+            sprite.warpGeometry = nil
+        }
+        lean += e.recoilVector.x * 0.016 * sin(.pi * min(1, e.recoilTime / 0.27))
         let ground: CGFloat = e.flying ? 0.5 : -0.70
         sprite.position.y = e.radius * (ground + lift + 0.065 * pivot - 0.10 * brace)
         sprite.zRotation += (lean + e.travelLean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing

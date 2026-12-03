@@ -18,6 +18,7 @@ final class GameScene: SKScene {
     var overlayBody: SKLabelNode?
 
     var lifeguardTrial: LifeguardTrial?
+    var bridgeTrial: BridgeTrial?
     var phase: Phase = .menu
     var entities: [Entity] = []
     var projectiles: [Projectile] = []
@@ -97,6 +98,7 @@ final class GameScene: SKScene {
         addChild(ui)
         if let trial = lifeguardTrial { trial.start(in: self); return }
         buildArena()
+        if let trial = bridgeTrial { trial.start(in: self); return }
         buildAmbience()
         buildUI()
         buildElixirExtras()
@@ -674,6 +676,10 @@ final class GameScene: SKScene {
     func attachBar(_ e: Entity, alwaysVisible: Bool) {
         let y = e.gait == nil ? e.radius + 8 : e.radius * 2.6 + 4
         let barY = e.figureHeight > 0 ? e.figureHeight + e.radius * (e.flying ? 0.5 : -0.70) + 4 : y
+        e.restBarY = barY
+        e.barBg.zPosition = 53
+        e.hpFill.zPosition = 54
+        e.barBg.color = UIColor(white: 0.08, alpha: 0.94)
         e.barBg.position = CGPoint(x: 0, y: barY)
         e.hpFill.anchorPoint = CGPoint(x: 0, y: 0.5)
         e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: barY)
@@ -730,7 +736,7 @@ final class GameScene: SKScene {
                     e.figureHeight = figure.height * scale
                     e.strideScale = min(1.45, max(0.75, abs(figure.measure) / 48))
                 }
-                if animationId == "bagnino" { e.sideClip = LidoClip.load(animationId, view: "side") }
+                if !c.isBuilding { e.sideClip = LidoClip.load(animationId, view: "side") }
                 if !c.isBuilding { e.backClip = LidoClip.load(animationId, back: true) }
                 e.dir = team == 0 && e.backClip != nil ? "back" : "front"
             }
@@ -1102,7 +1108,11 @@ final class GameScene: SKScene {
                     let dx = v.pos.x - e.pos.x, dy = v.pos.y - e.pos.y
                     let d = max(hypot(dx, dy), 0.01)
                     let step = min(d, 70 * dt)
-                    let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
+                    var np = CGPoint(x: e.pos.x + direction.x * step, y: e.pos.y + direction.y * step)
+        if lifeguardTrial == nil {
+            np.x = min(W - 8, max(8, np.x))
+            np.y = min(H - 10, max(arenaBottom + 10, np.y))
+        }
                     if e.ignoresWater || !illegalRiver(np) { e.pos = np }
                 }
                 e.hp -= v.dps * dt * (e.isTower ? 0.35 : 1)
@@ -1172,6 +1182,7 @@ final class GameScene: SKScene {
         dt = min(max(dt, 0), 1.0 / 20.0)
         guard phase == .playing else { return }
         if let trial = lifeguardTrial { trial.update(in: self, dt: trial.halfSpeed ? dt * 0.5 : dt); return }
+        if let trial = bridgeTrial { trial.update(in: self, dt: dt); return }
         dt = slowMoDt(dt)
         updateLighting(dt: dt)
         if countdown > 0 {
@@ -1214,15 +1225,7 @@ final class GameScene: SKScene {
             botTimer = CGFloat.random(in: (0.65 - skill)...(1.35 - skill * 1.5))
         }
 
-        for e in entities where !e.dead {
-            updateEntity(e, dt: dt)
-        }
-        updatePending(dt: dt)
-        updateSpice(dt: dt)
-        updateProjectiles(dt: dt)
-        updateVortices(dt: dt)
-        separate()
-        cleanup(dt: dt)
+        updateCombat(dt: dt)
         if pendingEnd && !endingStarted {
             endingStarted = true
             phase = .over
@@ -1238,9 +1241,20 @@ final class GameScene: SKScene {
         updateUI()
     }
 
+    func updateCombat(dt: CGFloat) {
+        for e in entities where !e.dead {
+            updateEntity(e, dt: dt)
+        }
+        updatePending(dt: dt)
+        if bridgeTrial == nil { updateSpice(dt: dt) }
+        updateProjectiles(dt: dt)
+        updateVortices(dt: dt)
+        separate()
+        cleanup(dt: dt)
+    }
+
     func updateEntity(_ e: Entity, dt: CGFloat) {
         e.moving = false
-        e.meleePreparation = 0
         if e.isKing && !e.active { return }
         if e.slow > 0 { e.slow -= dt }
         if e.buff > 0 { e.buff -= dt }
@@ -1322,15 +1336,14 @@ final class GameScene: SKScene {
             if e.beh == "dj" { return }
         }
 
+        if e.strikeTime >= 0 && e.strikeTime < e.windup && e.range <= 30 {
+            e.atkTimer -= dt * attackFactor(e)
+            return
+        }
         guard let t = findTarget(e) else { return }
         let gap = dist(e.pos, t.pos) - t.radius - e.radius
         if gap <= e.range {
             e.atkTimer -= dt * attackFactor(e)
-            let anticipation = min(0.33, max(0.16, e.rate * 0.24))
-            if !e.isStructure && e.range <= 30 && e.atkTimer > 0 && e.atkTimer < anticipation {
-                faceTarget(e, t)
-                e.meleePreparation = 1 - e.atkTimer / anticipation
-            }
             if e.atkTimer <= 0 && e.rate > 0 {
                 e.atkTimer = e.rate
                 attack(e, t)
@@ -1401,12 +1414,17 @@ final class GameScene: SKScene {
         let d = hypot(dx, dy)
         if d < 0.01 { return }
         var pace = speed
+        var direction = CGPoint(x: dx / d, y: dy / d)
         if e.gait != nil {
             let desired = atan2(dy, dx)
             let old = e.travelHeading ?? desired
             let turn = atan2(sin(desired - old), cos(desired - old))
-            let turnRate: CGFloat = e.gait == .glide || e.gait == .swim ? 7.5 : 10
+            let turnRate: CGFloat = e.beh == "bodybuilder" ? 6.4 : (e.gait == .glide || e.gait == .swim ? 7.5 : 10)
             let heading = old + min(turnRate * dt, max(-turnRate * dt, turn))
+            e.turnLoad = min(1, max(-1, turn / 1.3))
+            if e.gait == .glide || e.gait == .swim {
+                direction = CGPoint(x: cos(heading), y: sin(heading))
+            }
             e.travelHeading = heading
             let acceleration = max(1, speed * (e.gait == .glide ? 3.8 : 5.5))
             let remaining = dest == t ? max(0.08, d - stopRadius) : d
@@ -1470,7 +1488,7 @@ final class GameScene: SKScene {
     func splashDamage(center: CGPoint, radius: CGFloat, amount: CGFloat, team: Int, hitsAir: Bool, except: Entity?, source: String) {
         for o in entities where o.team != team && !o.dead && o !== except && dist(o.pos, center) < radius + o.radius {
             if o.flying && !hitsAir { continue }
-            applyDamage(o, amount, source: source)
+            applyDamage(o, amount, source: source, from: center)
         }
         let ring = SKShapeNode(circleOfRadius: radius)
         ring.strokeColor = UIColor(white: 1, alpha: 0.7)
@@ -1483,7 +1501,7 @@ final class GameScene: SKScene {
         ring.run(SKAction.sequence([SKAction.group([SKAction.scale(to: 1, duration: 0.15), SKAction.fadeOut(withDuration: 0.25)]), SKAction.removeFromParent()]))
     }
 
-    func attack(_ a: Entity, _ t: Entity) {
+    func attack(_ a: Entity, _ t: Entity, onMeleeContact: (() -> Void)? = nil) {
         if a.beh == "barbecue" {
             playAttackAnim(a, t)
             splashDamage(center: a.pos, radius: a.range + a.radius, amount: a.dmg, team: a.team, hitsAir: false, except: nil, source: a.sourceId)
@@ -1512,36 +1530,45 @@ final class GameScene: SKScene {
                 self.fireRanged(a, t, kind: kind)
             }
         } else {
-            var dmg = a.dmg
-            if a.firstHit {
-                if a.beh == "surfista" { dmg *= 2 }
-                if a.beh == "bagnino" && !t.isStructure {
-                    t.stun = max(t.stun, 0.8)
-                    floatText("Fiii!", at: CGPoint(x: a.pos.x, y: a.pos.y + 18), color: .white)
-                    whistleFX(at: a.pos)
-                }
-                a.firstHit = false
-            }
-            playAttackAnim(a, t)
-            let mk = Art.meleeKind(a.sourceId)
-            let heavy = ["smash", "bite", "ram"].contains(mk) && a.maxHp >= 900
-            applyDamage(t, dmg, source: a.sourceId)
-            meleeFX(kind: mk, from: a, to: t)
-            if heavy { squash(t, amount: 0.22) } else { squash(t, amount: 0.1) }
-            if let sp = a.def?.splash, sp > 0 {
-                splashDamage(center: t.pos, radius: sp, amount: dmg * 0.8, team: a.team, hitsAir: a.canHitAir, except: t, source: a.sourceId)
-            }
-            if a.beh == "polpo" {
-                for o in entities where o.team != a.team && !o.dead && o !== t && !o.flying && dist(o.pos, a.pos) < a.radius + o.radius + 26 {
-                    applyDamage(o, dmg * 0.8, source: a.sourceId)
-                }
-            }
-            // affondo verso il bersaglio: più lungo per i pesi massimi
+            let windup = a.contactDelay
+            playAttackAnim(a, t, windup: windup)
             let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
-            let d = max(hypot(dx, dy), 0.01)
-            let lunge: CGFloat = heavy ? 9 : (mk == "ram" ? 8 : 5)
-            a.lungeDir = CGPoint(x: dx / d * lunge, y: dy / d * lunge)
-            a.lungeT = 0.26
+            let distance = max(0.01, hypot(dx, dy))
+            let reach = min(10, 4 + 0.22 * a.radius)
+            a.lungeDir = CGPoint(x: dx / distance * reach, y: dy / distance * reach)
+            a.lungeDuration = windup + a.recoveryDuration
+            a.lungeT = a.lungeDuration
+            later(windup) { [weak self, weak a, weak t] in
+                guard let self = self, let a = a, let t = t, !a.dead, !t.dead, a.stun <= 0,
+                      dist(a.pos, t.pos) <= a.range + a.radius + t.radius + 3 else { return }
+                a.contactFrame = true
+                self.resolveMelee(a, t)
+                onMeleeContact?()
+            }
+        }
+    }
+
+    private func resolveMelee(_ a: Entity, _ t: Entity) {
+        var dmg = a.dmg
+        if a.firstHit {
+            if a.beh == "surfista" { dmg *= 2 }
+            if a.beh == "bagnino" && !t.isStructure {
+                t.stun = max(t.stun, 0.8)
+                floatText("Fiii!", at: CGPoint(x: a.pos.x, y: a.pos.y + 18), color: .white)
+                whistleFX(at: a.pos)
+            }
+            a.firstHit = false
+        }
+        let mk = Art.meleeKind(a.sourceId)
+        applyDamage(t, dmg, source: a.sourceId, from: a.pos)
+        meleeFX(kind: mk, from: a, to: t)
+        if let sp = a.def?.splash, sp > 0 {
+            splashDamage(center: t.pos, radius: sp, amount: dmg * 0.8, team: a.team, hitsAir: a.canHitAir, except: t, source: a.sourceId)
+        }
+        if a.beh == "polpo" {
+            for o in entities where o.team != a.team && !o.dead && o !== t && !o.flying && dist(o.pos, a.pos) < a.radius + o.radius + 26 {
+                applyDamage(o, dmg * 0.8, source: a.sourceId, from: a.pos)
+            }
         }
     }
 
@@ -1633,7 +1660,7 @@ final class GameScene: SKScene {
             let dmg = a.dmg, src = a.sourceId, team = a.team, spl = a.def?.splash ?? 0, air = a.canHitAir
             later(delay) { [weak self, weak t] in
                 guard let self = self, let t = t, !t.dead else { return }
-                self.landHit(t, dmg: dmg, source: src, team: team, splash: spl, hitsAir: air, stun: stun, slow: slow, kind: kind)
+                self.landHit(t, dmg: dmg, source: src, team: team, splash: spl, hitsAir: air, stun: stun, slow: slow, kind: kind, from: from)
             }
         } else {
             let node = Art.projectileNode(kind: kind, team: a.team)
@@ -1827,9 +1854,17 @@ final class GameScene: SKScene {
                                   SKAction.removeFromParent()]))
     }
 
-    func applyDamage(_ t: Entity, _ amount: CGFloat, source: String) {
+    func applyDamage(_ t: Entity, _ amount: CGFloat, source: String, from origin: CGPoint? = nil) {
         guard !t.dead else { return }
         t.hp -= amount
+        if !t.isStructure && amount > 0 {
+            let from = origin ?? CGPoint(x: t.pos.x, y: t.pos.y + (t.team == 0 ? 1 : -1))
+            let dx = t.pos.x - from.x, dy = t.pos.y - from.y
+            let d = max(0.01, hypot(dx, dy))
+            let impulse = (1.1 + 6.4 * pow(1 - t.visualMass, 2)) * min(1, 0.55 + amount / 160)
+            t.recoilVector = CGPoint(x: dx / d * impulse, y: dy / d * impulse)
+            t.recoilTime = 0.27
+        }
         if amount >= 20 { Sfx.play("hit", on: self, minGap: 0.08) }
         if source != "torre" { matchDealt[1 - t.team][source, default: 0] += amount }
         if let tid = t.def?.id, !t.isTower { matchTaken[t.team][tid, default: 0] += min(amount, max(0, t.hp + amount)) }
@@ -1868,7 +1903,7 @@ final class GameScene: SKScene {
             let step: CGFloat = p.speed * dt
             if d <= max(step, 6) {
                 if let t = p.target {
-                    landHit(t, dmg: p.dmg, source: p.source, team: p.team, splash: p.splash, hitsAir: p.hitsAir, stun: p.stunOnHit, slow: p.slowOnHit, kind: p.kind)
+                    landHit(t, dmg: p.dmg, source: p.source, team: p.team, splash: p.splash, hitsAir: p.hitsAir, stun: p.stunOnHit, slow: p.slowOnHit, kind: p.kind, from: p.pos)
                 } else {
                     impactFX(kind: p.kind, at: p.aim)
                     if p.splash > 0 {
@@ -1922,10 +1957,9 @@ final class GameScene: SKScene {
     }
 
     /// Colpo arrivato: danno, effetti speciali e l'impatto del tipo giusto (schizzo, cocco che si rompe, esplosione…)
-    func landHit(_ t: Entity, dmg: CGFloat, source: String, team: Int, splash: CGFloat, hitsAir: Bool, stun: CGFloat, slow: CGFloat, kind: String) {
-        applyDamage(t, dmg, source: source)
+    func landHit(_ t: Entity, dmg: CGFloat, source: String, team: Int, splash: CGFloat, hitsAir: Bool, stun: CGFloat, slow: CGFloat, kind: String, from origin: CGPoint) {
+        applyDamage(t, dmg, source: source, from: origin)
         impactFX(kind: kind, at: t.pos)
-        squash(t, amount: ["cannon", "coconut", "melon", "slipper", "buoy"].contains(kind) ? 0.2 : 0.08)
         if kind == "water" || kind == "drop" || kind == "bubble" { puddle(at: t.pos, size: kind == "water" ? 1 : 0.6) }
         if slow > 0 && !t.isStructure { t.slow = max(t.slow, slow) }
         if stun > 0 && !t.isTower {
@@ -2255,10 +2289,17 @@ final class GameScene: SKScene {
                 var off = CGPoint.zero
                 if e.lungeT > 0 {
                     e.lungeT = max(0, e.lungeT - dt)
-                    let k = 1 - e.lungeT / 0.26
-                    let t = k < 0.3 ? k / 0.3 : max(0, 1 - (k - 0.3) / 0.7)
+                    let elapsed = e.lungeDuration - e.lungeT
+                    let t = elapsed <= e.windup ? elapsed / max(0.001, e.windup) : e.lungeT / e.recoveryDuration
                     let prof = t * t * (3 - 2 * t)
                     off = CGPoint(x: e.lungeDir.x * prof, y: e.lungeDir.y * prof)
+                }
+                if e.recoilTime > 0 {
+                    e.recoilTime = max(0, e.recoilTime - dt)
+                    let phase = (0.27 - e.recoilTime) / 0.27
+                    let recoil = min(1, phase / 0.20) * pow(1 - phase, 1.6)
+                    off.x += e.recoilVector.x * recoil
+                    off.y += e.recoilVector.y * recoil
                 }
                 e.node.position = CGPoint(x: e.pos.x + off.x, y: e.pos.y + off.y)
                 if e.isTower { updateTowerDamage(e) } else { groundShadow(e); updateTrail(e) }
@@ -2334,6 +2375,22 @@ final class GameScene: SKScene {
             }
         }
         entities.removeAll { $0.dead }
+        layOutUnitBars()
+    }
+
+    private func layOutUnitBars() {
+        var occupied: [CGRect] = []
+        for e in entities where !e.isTower && !e.barBg.isHidden {
+            let pos = e.node.position
+            let w = e.barWidth + 4
+            var rect = CGRect(x: pos.x - w / 2, y: pos.y + e.restBarY - 3, width: w, height: 7)
+            while let other = occupied.first(where: { $0.intersects(rect) }) {
+                rect.origin.y = other.maxY + 1
+            }
+            occupied.append(rect)
+            e.barBg.position.y = rect.midY - pos.y
+            e.hpFill.position.y = e.barBg.position.y
+        }
     }
 
     func towerDestroyed(_ t: Entity) {
@@ -2728,6 +2785,7 @@ final class GameScene: SKScene {
         guard let touch = touches.first else { return }
         let p = touch.location(in: self)
         if let trial = lifeguardTrial { trial.command(at: p, in: self); return }
+        if let trial = bridgeTrial { trial.command(at: p, in: self); return }
         if phase != .playing {
             guard let name = tappedName(at: p) else { return }
             switch name {

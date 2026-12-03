@@ -287,7 +287,14 @@ final class Entity {
     var travelHeading: CGFloat?
     var strikeTime: CGFloat = -1
     var windup: CGFloat = 0
-    var meleePreparation: CGFloat = 0
+    var turnLoad: CGFloat = 0
+    var tailBend: CGFloat = 0
+    var tailGridIndex = 8
+    var recoilTime: CGFloat = 0
+    var recoilVector = CGPoint.zero
+    var contactFrame = false
+    var lungeDuration: CGFloat = 0.26
+    var restBarY: CGFloat = 0
     var turnBlend: CGFloat = 1
     var strideScale: CGFloat = 1
     var figureHeight: CGFloat = 0
@@ -341,6 +348,19 @@ final class Entity {
         self.hpFill = SKSpriteNode(color: teamColors[team], size: CGSize(width: bw, height: 4))
     }
 
+    var visualMass: CGFloat {
+        min(1, max(0, (radius - 6) / 14 * 0.55 + maxHp / 3200 * 0.45))
+    }
+    var contactDelay: CGFloat {
+        switch beh {
+        case "bodybuilder": return 0.32
+        case "bagnino": return 0.23
+        default: return 0.10 + 0.16 * visualMass
+        }
+    }
+    var recoveryDuration: CGFloat {
+        beh == "bodybuilder" ? 0.46 : min(0.38, max(0.18, rate * 0.22))
+    }
     var dead: Bool { return hp <= 0 }
     var flying: Bool { return def?.flying ?? false }
     var swims: Bool { return def?.swims ?? false }

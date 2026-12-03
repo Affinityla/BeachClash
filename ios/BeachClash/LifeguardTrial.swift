@@ -9,35 +9,16 @@ final class LifeguardTrial {
     private(set) var halfSpeed = false
     private var destination: CGPoint?
     private var aiming = false
-    private var preparation: CGFloat = 0
     private let counter = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     private let marker = SKShapeNode(ellipseOf: CGSize(width: 23, height: 11))
     private var speedLabel: SKLabelNode?
-    private let readyTime: CGFloat = 0.30
-
-    private func button(_ title: String, _ key: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat,
-                        in scene: GameScene) -> SKLabelNode {
-        let button = SKShapeNode(rectOf: CGSize(width: width, height: 43), cornerRadius: 13)
-        button.fillColor = UIColor(red: 0.06, green: 0.20, blue: 0.22, alpha: 0.96)
-        button.strokeColor = UIColor(white: 1, alpha: 0.25)
-        button.position = CGPoint(x: x, y: y)
-        button.name = key
-        scene.ui.addChild(button)
-        let label = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-        label.fontSize = 14
-        label.text = title
-        label.verticalAlignmentMode = .center
-        label.name = key
-        button.addChild(label)
-        return label
-    }
 
     func start(in game: GameScene) {
         let field = SKSpriteNode(texture: Sprites.external("guard_training_sand"), size: game.size)
         field.position = CGPoint(x: W / 2, y: H / 2)
         game.arena.addChild(field)
         game.ui.zPosition = 100
-        _ = button("‹ Home", "btnTrialHome", 53, 713, 82, in: game)
+        _ = game.trialButton("‹ Home", "btnTrialHome", 53, 713, 82)
         let heading = outlinedLabel("Prova Bagnino", size: 23, fill: .white, thickness: 1.5)
         heading.position = CGPoint(x: 235, y: 712)
         game.ui.addChild(heading)
@@ -51,8 +32,8 @@ final class LifeguardTrial {
         hint.text = "Tocca la sabbia per muoverti o la boa per colpire."
         hint.position = CGPoint(x: W / 2, y: 91)
         game.ui.addChild(hint)
-        _ = button("Ricomincia", "btnTrialReset", 70, 52, 116, in: game)
-        speedLabel = button("Velocità 1×", "btnTrialSpeed", 196, 52, 120, in: game)
+        _ = game.trialButton("Ricomincia", "btnTrialReset", 70, 52, 116)
+        speedLabel = game.trialButton("Velocità 1×", "btnTrialSpeed", 196, 52, 120)
         counter.fontSize = 14
         counter.verticalAlignmentMode = .center
         counter.position = CGPoint(x: 307, y: 52)
@@ -67,13 +48,13 @@ final class LifeguardTrial {
     }
 
     func reset(in game: GameScene) {
+        game.pendingActions.removeAll()
         game.world.removeAllChildren()
         game.entities.removeAll()
         game.fx.removeAllChildren()
         game.arena.children.filter { $0 !== marker && $0.zPosition > 0 }.forEach { $0.removeFromParent() }
         destination = nil
         aiming = false
-        preparation = 0
         marker.isHidden = true
         hits = 0
         counter.text = "Colpi 0"
@@ -122,7 +103,6 @@ final class LifeguardTrial {
         guard point.y > 122 && point.y < 680, let target = target else { return }
         let delta = CGPoint(x: point.x - target.pos.x, y: point.y - target.pos.y)
         aiming = abs(delta.x) <= 42 && delta.y >= -15 && delta.y <= 92
-        preparation = 0
         let p = aiming ? target.pos : CGPoint(x: min(W - 25, max(25, point.x)), y: min(630, max(145, point.y)))
         destination = p
         marker.position = p
@@ -132,7 +112,6 @@ final class LifeguardTrial {
     func update(in game: GameScene, dt: CGFloat) {
         guard let fighter = fighter, let target = target else { return }
         fighter.moving = false
-        fighter.meleePreparation = 0
         if let goal = destination, fighter.strikeTime < 0 {
             let distance = dist(fighter.pos, goal)
             let reach = aiming ? (fighter.range + fighter.radius + target.radius) : 0
@@ -145,21 +124,40 @@ final class LifeguardTrial {
                 fighter.moving = true
             } else if aiming {
                 game.faceTarget(fighter, target)
-                preparation += dt
-                fighter.meleePreparation = min(1, preparation / readyTime)
-                if preparation >= readyTime {
-                    game.attack(fighter, target)
+                game.attack(fighter, target) { [weak self, weak target] in
+                    guard let self = self, let target = target else { return }
                     target.hp = target.maxHp
-                    hits += 1
-                    counter.text = "Colpi \(hits)"
-                    aiming = false
-                    destination = nil
+                    self.hits += 1
+                    self.counter.text = "Colpi \(self.hits)"
                 }
+                aiming = false
+                destination = nil
             } else {
                 destination = nil
                 marker.isHidden = true
             }
         }
+        fighter.stun = max(0, fighter.stun - dt)
+        game.updatePending(dt: dt)
         game.cleanup(dt: dt)
     }
+}
+
+extension GameScene {
+    func trialButton(_ title: String, _ key: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat) -> SKLabelNode {
+        let button = SKShapeNode(rectOf: CGSize(width: width, height: 43), cornerRadius: 13)
+        button.fillColor = UIColor(red: 0.06, green: 0.20, blue: 0.22, alpha: 0.96)
+        button.strokeColor = UIColor(white: 1, alpha: 0.25)
+        button.position = CGPoint(x: x, y: y)
+        button.name = key
+        ui.addChild(button)
+        let label = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        label.fontSize = 14
+        label.text = title
+        label.verticalAlignmentMode = .center
+        label.name = key
+        button.addChild(label)
+        return label
+    }
+
 }

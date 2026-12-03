@@ -580,6 +580,13 @@ enum Art {
             let contact = SKSpriteNode(texture: shadow)
             contact.size = CGSize(width: r * 3, height: r * 1.3)
             contact.alpha = d.flying ? 0.55 : 1
+            if d.count > 1 {
+                contact.size.width *= 1.18
+                let core = SKShapeNode(ellipseOf: CGSize(width: r * 1.9, height: r * 0.64))
+                core.fillColor = UIColor(white: 0.06, alpha: 0.34)
+                core.strokeColor = .clear
+                sh.addChild(core)
+            }
             sh.addChild(contact)
             sh.position = CGPoint(x: 2, y: d.flying ? -r * 2.4 : -r * 0.75)
             sh.zPosition = -2
