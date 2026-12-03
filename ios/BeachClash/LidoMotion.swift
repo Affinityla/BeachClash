@@ -40,8 +40,8 @@ enum LidoGait {
     init(_ card: CardDef) {
         if card.isBuilding { self = .stationary; return }
         switch card.id {
-        case "moto", "pedalo", "ciclista", "surfista", "kitesurf", "windsurf", "maestra_surf", "aquilone": self = .glide
-        case "polpo", "paguro", "vongole", "granchi", "granchi_veloci", "aragosta", "granchione", "stelle", "tartaruga": self = .scuttle
+        case "moto", "pedalo", "moto_turbo", "pedalo_corazzato", "banana_boat", "barca_capitano", "kayak", "ciclista", "surfista", "kitesurf", "windsurf", "maestra_surf", "aquilone": self = .glide
+        case "polpo", "paguro", "vongole", "granchi", "granchi_veloci", "aragosta", "granchione", "stelle", "tartaruga", "tartaruga_corazzata", "polpo_gigante": self = .scuttle
         default: self = card.flying ? .flight : (card.swims ? .swim : .step)
         }
     }

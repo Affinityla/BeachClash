@@ -8,7 +8,11 @@ final class PresentationTests: XCTestCase {
         let names = try XCTUnwrap(bundle.urls(forResourcesWithExtension: "webp", subdirectory: nil))
             .map { $0.deletingPathExtension().lastPathComponent }
         let portraits = names.filter { $0.hasPrefix("lido_") && !$0.hasPrefix("lido_back_") }
-        XCTAssertEqual(portraits.count, 72)
+        XCTAssertGreaterThanOrEqual(portraits.count, 83)
+        for card in Cards.builtin where !card.isSpell && !card.isBuilding {
+            XCTAssertTrue(names.contains("motion_front_" + card.id), card.id)
+            XCTAssertTrue(names.contains("motion_back_" + card.id), card.id)
+        }
         for portrait in portraits {
             let id = String(portrait.dropFirst(5))
             let clip = try XCTUnwrap(LidoClip.load(id), id)

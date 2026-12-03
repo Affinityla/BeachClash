@@ -31,6 +31,38 @@ extension MenuScene {
         parent.addChild(button)
     }
 
+    private func addDeckCharacterOnPier() {
+        let deck = Profile.deck.compactMap { Cards.byId($0) }
+        guard let card = deck.first(where: { !$0.isBuilding && !$0.isSpell }),
+              let front = LidoClip.load(card.id) else { return }
+        let back = LidoClip.load(card.id, back: true) ?? front
+        let actor = SKNode()
+        actor.name = "navDeck"
+        actor.position = CGPoint(x: 251, y: 481)
+        actor.zPosition = 0.1
+        content.addChild(actor)
+        let shade = SKShapeNode(ellipseOf: CGSize(width: 31, height: 7))
+        shade.fillColor = UIColor(white: 0.06, alpha: 0.27)
+        shade.strokeColor = .clear
+        actor.addChild(shade)
+        let body = SKSpriteNode(texture: front.walk[0])
+        body.size = CGSize(width: 55, height: 55)
+        body.anchorPoint.y = 0.08
+        body.name = "navDeck"
+        actor.addChild(body)
+        let patrol = SKAction.customAction(withDuration: 6) { node, time in
+            let phi = 2 * CGFloat.pi * time / 6
+            let progress = (1 - cos(phi)) * 0.5
+            node.position = CGPoint(x: 251 + 56 * progress, y: 481 - 13 * progress)
+            let returning = time > 3
+            let cycle = (returning ? 1 - progress : progress) * 2
+            let frame = Int(cycle * 16) % 16
+            body.texture = (returning ? back : front).walk[frame]
+            body.xScale = returning ? -1 : 1
+        }
+        actor.run(.repeatForever(patrol))
+    }
+
     func buildBattle() {
         let base = SKSpriteNode(color: seaInk, size: CGSize(width: W, height: H))
         base.position = CGPoint(x: W / 2, y: H / 2)
@@ -45,6 +77,7 @@ extension MenuScene {
         panorama.size = CGSize(width: W, height: 224)
         panorama.position = CGPoint(x: W / 2, y: 526)
         content.addChild(panorama)
+        addDeckCharacterOnPier()
         let shade = SKSpriteNode(texture: Sprites.make("home-sea-fade", CGSize(width: 4, height: 112)) { g, size in
             if let gr = Sprites.gradient([seaInk.withAlphaComponent(0), seaInk.withAlphaComponent(0.98)], [0, 1]) {
                 g.drawLinearGradient(gr, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
