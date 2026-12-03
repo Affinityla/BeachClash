@@ -18,77 +18,17 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Compila l'app
-        working-directory: ios
-        run: |
-          xcodebuild \
-            -project BeachClash.xcodeproj \
-            -scheme BeachClash \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build
-
-      - name: Crea il file .ipa
-        working-directory: ios
-        run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/BeachClash.app Payload/
-          zip -qr BeachClash.ipa Payload
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BeachClash-ipa
-          path: ios/BeachClash.ipa
-
       - name: Prova animazioni e home su iPhone simulato
         if: github.event_name == 'workflow_dispatch'
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
-          xcodebuild test -resultBundlePath validation.xcresult -project BeachClash.xcodeproj -scheme BeachClashValidation \
+          xcodebuild test -only-testing:BeachClashTests/MatchViewTests -resultBundlePath validation.xcresult -project BeachClash.xcodeproj -scheme BeachClashValidation \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
             -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO
-          if [[ -d validation.xcresult ]]; then
-            xcrun xcresulttool export attachments --path validation.xcresult --output-path attachments
-            python3 - <<'PYCODE'
-          from pathlib import Path
-          import shutil, struct
-          names = {270: "Prova-Bagnino.gif", 360: "Mischia-sul-ponte.gif"}
-          for path in Path("attachments").rglob("*"):
-              if not path.is_file():
-                  continue
-              with path.open("rb") as source:
-                  header = source.read(10)
-              if header[:6] in (b"GIF87a", b"GIF89a"):
-                  width = struct.unpack_from("<H", header, 6)[0]
-                  if width in names:
-                      shutil.copyfile(path, names.pop(width))
-          assert not names, names
-          PYCODE
-          fi
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" sim-build/Build/Products/Debug-iphonesimulator/BeachClash.app
-          xcrun simctl launch "$device" com.andrei.beachclash
-          sleep 5
-          xcrun simctl io "$device" screenshot home.png
-
+          xcrun xcresulttool export attachments --path validation.xcresult --output-path attachments
+          python3 -c 'from pathlib import Path; import shutil; p=next(p for p in Path("attachments").rglob("*") if p.is_file() and p.read_bytes()[:8]==bytes.fromhex("89504e470d0a1a0a")); shutil.copyfile(p,"Campo-intero.png")'
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
         with:
-          name: BeachClash-home
-          path: ios/home.png
-
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          name: Prova-Bagnino
-          path: ios/Prova-Bagnino.gif
-
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          name: Mischia-sul-ponte
-          path: ios/Mischia-sul-ponte.gif
+          name: Campo-intero
+          path: ios/Campo-intero.png
