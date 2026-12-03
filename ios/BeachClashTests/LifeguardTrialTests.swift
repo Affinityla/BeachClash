@@ -1,5 +1,6 @@
 import XCTest
 import SpriteKit
+import Metal
 import ImageIO
 import UniformTypeIdentifiers
 @testable import BeachClash
@@ -15,12 +16,14 @@ final class LifeguardTrialTests: XCTestCase {
             .flatMap { $0.windows }.first { $0.isKeyWindow })
         let surface = SKView(frame: window.bounds)
         window.addSubview(surface)
-        defer { surface.presentScene(nil); surface.removeFromSuperview() }
+        defer { surface.removeFromSuperview() }
+        let renderer = SKRenderer(device: try XCTUnwrap(MTLCreateSystemDefaultDevice()))
         let game = GameScene(size: CGSize(width: W, height: H))
         let trial = LifeguardTrial()
         game.scaleMode = .aspectFit
         game.lifeguardTrial = trial
-        surface.presentScene(game)
+        renderer.scene = game
+        game.didMove(to: surface)
         let fighter = try XCTUnwrap(trial.fighter)
         let target = try XCTUnwrap(trial.target)
         let body = try XCTUnwrap(Art.sprite(of: fighter.art))
@@ -30,15 +33,16 @@ final class LifeguardTrialTests: XCTestCase {
         var views = Set<String>()
         var poses = Set<ObjectIdentifier>()
         var images: [CGImage] = []
-        var nextImage = 0.0
-        func advance(until done: () -> Bool, timeout: Double = 8) {
-            let end = CACurrentMediaTime() + timeout
-            while !done() && CACurrentMediaTime() < end {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.055))
+        var tick = 0
+        // Il clock del renderer avanza di un fotogramma anche se la lettura GPU è lenta.
+        func advance(until done: () -> Bool) {
+            let limit = tick + 60 * 8
+            while !done() && tick < limit {
+                tick += 1
+                renderer.update(atTime: Double(tick) / 60)
                 views.insert(fighter.dir)
                 if let texture = body.texture { poses.insert(ObjectIdentifier(texture)) }
-                let now = CACurrentMediaTime()
-                if now >= nextImage && images.count < 90,
+                if tick.isMultiple(of: 5) && images.count < 120,
                    let texture = surface.texture(from: game, crop: CGRect(x: 0, y: 0, width: W, height: H)) {
                     let format = UIGraphicsImageRendererFormat()
                     format.scale = 1
@@ -48,7 +52,6 @@ final class LifeguardTrialTests: XCTestCase {
                         UIImage(cgImage: texture.cgImage()).draw(in: CGRect(origin: .zero, size: size))
                     }
                     if let image = sample.cgImage { images.append(image) }
-                    nextImage = now + 0.12
                 }
             }
         }
@@ -65,8 +68,8 @@ final class LifeguardTrialTests: XCTestCase {
         XCTAssertEqual(trial.hits, 1)
         XCTAssertEqual(target.pos, anchor)
         let stopped = fighter.pos
-        let waitUntil = CACurrentMediaTime() + 0.45
-        advance { CACurrentMediaTime() >= waitUntil }
+        let waitUntil = tick + 27
+        advance { tick >= waitUntil }
         XCTAssertEqual(fighter.pos, stopped)
         XCTAssertEqual(trial.hits, 1)
         XCTAssertGreaterThan(images.count, 8)
@@ -74,7 +77,7 @@ final class LifeguardTrialTests: XCTestCase {
         let gif = try XCTUnwrap(CGImageDestinationCreateWithData(bytes, UTType.gif.identifier as CFString, images.count, nil))
         CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
         for image in images {
-            CGImageDestinationAddImage(gif, image, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.12]] as CFDictionary)
+            CGImageDestinationAddImage(gif, image, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 5.0 / 60.0]] as CFDictionary)
         }
         XCTAssertTrue(CGImageDestinationFinalize(gif))
         let clip = XCTAttachment(data: bytes as Data, uniformTypeIdentifier: UTType.gif.identifier)
