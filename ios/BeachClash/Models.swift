@@ -282,6 +282,9 @@ final class Entity {
     var tick: CGFloat = 0
     var frontClip: LidoClip?
     var backClip: LidoClip?
+    var sideClip: LidoClip?
+    var guardSpeed: CGFloat = 0
+    var guardHeading: CGFloat?
     var strikeTime: CGFloat = -1
     var windup: CGFloat = 0
     var meleePreparation: CGFloat = 0

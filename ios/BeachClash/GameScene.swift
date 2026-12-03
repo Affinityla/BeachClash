@@ -17,6 +17,7 @@ final class GameScene: SKScene {
     var coconutVendor: SKNode?
     var overlayBody: SKLabelNode?
 
+    var lifeguardTrial: LifeguardTrial?
     var phase: Phase = .menu
     var entities: [Entity] = []
     var projectiles: [Projectile] = []
@@ -94,6 +95,7 @@ final class GameScene: SKScene {
         stage.addChild(world)
         stage.addChild(fx)
         addChild(ui)
+        if let trial = lifeguardTrial { trial.start(in: self); return }
         buildArena()
         buildAmbience()
         buildUI()
@@ -671,9 +673,10 @@ final class GameScene: SKScene {
 
     func attachBar(_ e: Entity, alwaysVisible: Bool) {
         let y = e.gait == nil ? e.radius + 8 : e.radius * 2.6 + 4
-        e.barBg.position = CGPoint(x: 0, y: y)
+        let barY = e.sideClip == nil ? y : e.radius * 3.45 + 4
+        e.barBg.position = CGPoint(x: 0, y: barY)
         e.hpFill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: y)
+        e.hpFill.position = CGPoint(x: -e.barWidth / 2, y: barY)
         e.barBg.isHidden = !alwaysVisible
         e.hpFill.isHidden = !alwaysVisible
         e.node.addChild(e.barBg)
@@ -718,6 +721,7 @@ final class GameScene: SKScene {
             }
             if e.frontClip != nil {
                 e.gait = LidoGait(c)
+                if animationId == "bagnino" { e.sideClip = LidoClip.load(animationId, view: "side") }
                 if !c.isBuilding { e.backClip = LidoClip.load(animationId, back: true) }
                 e.dir = team == 0 && e.backClip != nil ? "back" : "front"
             }
@@ -1157,6 +1161,7 @@ final class GameScene: SKScene {
         lastTime = currentTime
         dt = min(max(dt, 0), 1.0 / 20.0)
         guard phase == .playing else { return }
+        if let trial = lifeguardTrial { trial.update(in: self, dt: trial.halfSpeed ? dt * 0.5 : dt); return }
         dt = slowMoDt(dt)
         updateLighting(dt: dt)
         if countdown > 0 {
@@ -1311,9 +1316,10 @@ final class GameScene: SKScene {
         let gap = dist(e.pos, t.pos) - t.radius - e.radius
         if gap <= e.range {
             e.atkTimer -= dt * attackFactor(e)
-            if !e.isStructure && e.range <= 30 && e.atkTimer > 0 && e.atkTimer < 0.18 {
+            let anticipation: CGFloat = e.sideClip == nil ? 0.18 : 0.30
+            if !e.isStructure && e.range <= 30 && e.atkTimer > 0 && e.atkTimer < anticipation {
                 faceTarget(e, t)
-                e.meleePreparation = 1 - e.atkTimer / 0.18
+                e.meleePreparation = 1 - e.atkTimer / anticipation
             }
             if e.atkTimer <= 0 && e.rate > 0 {
                 e.atkTimer = e.rate
@@ -1367,7 +1373,7 @@ final class GameScene: SKScene {
 
     func move(_ e: Entity, toward t: CGPoint, speed: CGFloat, dt: CGFloat) {
         var dest = t
-        if !e.ignoresWater {
+        if lifeguardTrial == nil && !e.ignoresWater {
             let eTop = e.pos.y > riverY
             let tTop = t.y > riverY
             if eTop != tTop {
@@ -1384,11 +1390,24 @@ final class GameScene: SKScene {
         let dy = dest.y - e.pos.y
         let d = hypot(dx, dy)
         if d < 0.01 { return }
-        let step = min(speed * dt, d)
+        var pace = speed
+        if e.sideClip != nil {
+            let desired = atan2(dy, dx)
+            let old = e.guardHeading ?? desired
+            let turn = atan2(sin(desired - old), cos(desired - old))
+            let heading = old + min(10 * dt, max(-10 * dt, turn))
+            e.guardHeading = heading
+            let acceleration = max(1, speed * 5)
+            e.guardSpeed = min(speed, e.guardSpeed + acceleration * dt, sqrt(2 * acceleration * d))
+            pace = e.guardSpeed * max(0.10, cos(turn))
+            orientLifeguard(e, dx: cos(heading), dy: sin(heading))
+        }
+        let step = min(pace * dt, d)
         let np = CGPoint(x: e.pos.x + dx / d * step, y: e.pos.y + dy / d * step)
-        if e.ignoresWater || !illegalRiver(np) || illegalRiver(e.pos) {
+        if lifeguardTrial != nil || e.ignoresWater || !illegalRiver(np) || illegalRiver(e.pos) {
             e.pos = np
         }
+        if e.sideClip != nil { return }
         if abs(dx / d) > 0.25 { e.facing = dx < 0 ? -1 : 1 }
         if e.backClip != nil, abs(dy) > abs(dx) * 0.28 {
             e.dir = dy > 0 ? "back" : "front"
@@ -1531,9 +1550,21 @@ final class GameScene: SKScene {
     }
 
     /// Si gira verso il bersaglio prima di colpire
+    private func orientLifeguard(_ e: Entity, dx: CGFloat, dy: CGFloat) {
+        if abs(dx) > 0.24 { e.facing = dx >= 0 ? 1 : -1 }
+        let threshold: CGFloat = e.dir == "side" ? 0.95 : 1.25
+        e.dir = abs(dx) > abs(dy) * threshold ? "side" : (dy > 0 ? "back" : "front")
+    }
+
     func faceTarget(_ a: Entity, _ t: Entity) {
         guard !a.isStructure else { return }
         let dx = t.pos.x - a.pos.x, dy = t.pos.y - a.pos.y
+        if a.sideClip != nil {
+            let d = max(0.001, hypot(dx, dy))
+            a.guardHeading = atan2(dy, dx)
+            orientLifeguard(a, dx: dx / d, dy: dy / d)
+            return
+        }
         if abs(dx) > 2 { a.facing = dx < 0 ? -1 : 1 }
         if a.backClip != nil, abs(dy) > abs(dx) * 0.28 {
             a.dir = dy > 0 ? "back" : "front"
@@ -2229,7 +2260,7 @@ final class GameScene: SKScene {
                 // camminata: leggero dondolio
                 if let gait = e.gait, let sp = Art.sprite(of: e.art) {
                     updateLidoPose(e, sprite: sp, gait: gait, dt: dt)
-                } else if let art = e.art, !e.isStructure {
+                } else if let art = e.art, !e.isStructure, e.def != nil {
                     let sp = Art.sprite(of: art)
                     // gira il personaggio verso dove cammina, con una transizione morbida
                     if let sp = sp, sp.action(forKey: "spawn") == nil {
@@ -2680,6 +2711,7 @@ final class GameScene: SKScene {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
         let p = touch.location(in: self)
+        if let trial = lifeguardTrial { trial.command(at: p, in: self); return }
         if phase != .playing {
             guard let name = tappedName(at: p) else { return }
             switch name {

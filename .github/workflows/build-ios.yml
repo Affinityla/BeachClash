@@ -48,9 +48,17 @@ jobs:
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
-          xcodebuild test -project BeachClash.xcodeproj -scheme BeachClashValidation \
+          selection=()
+          if [[ "$GITHUB_REF_NAME" == "bagnino-prova" ]]; then
+            selection=(-only-testing:BeachClashTests/LifeguardTrialTests)
+          fi
+          xcodebuild test "${selection[@]}" -resultBundlePath validation.xcresult -project BeachClash.xcodeproj -scheme BeachClashValidation \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
             -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO
+          if [[ "$GITHUB_REF_NAME" == "bagnino-prova" ]]; then
+            xcrun xcresulttool export attachments --path validation.xcresult --output-path attachments
+            python3 -c 'from pathlib import Path; import shutil; p=next(p for p in Path("attachments").rglob("*") if p.is_file() and p.open("rb").read(6) in (b"GIF87a", b"GIF89a")); shutil.copyfile(p,"Prova-Bagnino.gif")'
+          fi
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" sim-build/Build/Products/Debug-iphonesimulator/BeachClash.app
           xcrun simctl launch "$device" com.andrei.beachclash
@@ -62,3 +70,9 @@ jobs:
         with:
           name: BeachClash-home
           path: ios/home.png
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == 'bagnino-prova'
+        with:
+          name: Prova-Bagnino
+          path: ios/Prova-Bagnino.gif

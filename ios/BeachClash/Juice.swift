@@ -247,7 +247,7 @@ extension GameScene {
     func updateTrail(_ e: Entity) {
         guard !e.isStructure, !e.flying, e.moving, e.lastStep != .zero else { e.lastStep = e.pos; return }
         let d = hypot(e.pos.x - e.lastStep.x, e.pos.y - e.lastStep.y)
-        let inWater = abs(e.pos.y - riverY) < 15 && !bridgeXs.contains(where: { abs($0 - e.pos.x) < 28 })
+        let inWater = lifeguardTrial == nil && abs(e.pos.y - riverY) < 15 && !bridgeXs.contains(where: { abs($0 - e.pos.x) < 28 })
         let vehicle = Art.meleeKind(e.id) == "ram"
         let gap: CGFloat = vehicle ? 12 : (inWater ? 10 : max(7, e.radius * 0.9))
         guard d >= gap else { return }
