@@ -63,9 +63,14 @@ final class GestureTests: XCTestCase {
             sawFishingLine = sawFishingLine || game.projectiles.contains { $0.fishingLine?.path != nil }
             if tick.isMultiple(of: 3) {
                 try autoreleasepool {
-                    let texture = try XCTUnwrap(surface.texture(from: game, crop: crop))
+                    let texture = try XCTUnwrap(surface.texture(from: game, crop: CGRect(x: 0, y: 0, width: W, height: H)))
+                    let full = texture.cgImage()
+                    let sx = CGFloat(full.width) / W, sy = CGFloat(full.height) / H
+                    let pixelCrop = CGRect(x: crop.minX * sx, y: (H - crop.maxY) * sy,
+                                           width: crop.width * sx, height: crop.height * sy)
+                    let close = try XCTUnwrap(full.cropping(to: pixelCrop.integral))
                     let frame = capture.image { _ in
-                        UIImage(cgImage: texture.cgImage()).draw(in: CGRect(origin: .zero, size: size))
+                        UIImage(cgImage: close).draw(in: CGRect(origin: .zero, size: size))
                     }
                     CGImageDestinationAddImage(gif, try XCTUnwrap(frame.cgImage),
                         [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.05]] as CFDictionary)

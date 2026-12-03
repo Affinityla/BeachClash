@@ -618,11 +618,16 @@ enum Art {
             sh.position = CGPoint(x: 2, y: d.flying ? -r * 2.4 : -r * 0.75)
             sh.zPosition = -2
             n.addChild(sh)
-            let ring = SKShapeNode(ellipseOf: CGSize(width: r * 2.2, height: r * 1.1))
-            ring.fillColor = teamColors[team].withAlphaComponent(0.25)
-            ring.strokeColor = teamColors[team]
-            ring.lineWidth = 2
-            ring.position = CGPoint(x: 0, y: -r * 0.7)
+            // Il segno della squadra lascia visibile la sabbia sotto i piedi.
+            let mark = CGMutablePath()
+            mark.move(to: CGPoint(x: -r * 0.94, y: -r * 0.10))
+            mark.addQuadCurve(to: CGPoint(x: r * 0.94, y: -r * 0.10),
+                              control: CGPoint(x: 0, y: -r * 0.80))
+            let ring = SKShapeNode(path: mark)
+            ring.lineCap = .round
+            ring.strokeColor = teamColors[team].withAlphaComponent(0.9)
+            ring.lineWidth = d.flying ? 1.5 : 1.9
+            ring.position = CGPoint(x: 0, y: -r * 0.72)
             ring.name = "ring"
             n.addChild(ring)
         }

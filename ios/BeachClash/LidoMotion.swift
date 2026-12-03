@@ -18,6 +18,9 @@ final class LidoClip {
     let strike: [SKTexture]
     let recovery: [SKTexture]
     let rest: SKTexture
+    // Più truppe della stessa carta riusano anche le tavole espulse dalla cache ma ancora in scena.
+    private static let inUse = NSMapTable<NSString, LidoClip>.strongToWeakObjects()
+    private static let cacheLock = NSLock()
     private static let cache: NSCache<NSString, LidoClip> = {
         let c = NSCache<NSString, LidoClip>()
         c.totalCostLimit = 32 * 1024 * 1024
@@ -30,11 +33,15 @@ final class LidoClip {
 
     static func load(_ id: String, view: String) -> LidoClip? {
         let name = "motion_" + view + "_" + id
-        if let clip = cache.object(forKey: name as NSString) { return clip }
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        let key = name as NSString
+        if let clip = cache.object(forKey: key) ?? inUse.object(forKey: key) { return clip }
         guard let path = Bundle.main.path(forResource: name, ofType: "webp"),
               let image = UIImage(contentsOfFile: path) else { return nil }
         let clip = LidoClip(texture: SKTexture(image: image))
-        cache.setObject(clip, forKey: name as NSString, cost: Int(image.size.width * image.size.height) * 4)
+        inUse.setObject(clip, forKey: key)
+        cache.setObject(clip, forKey: key, cost: Int(image.size.width * image.size.height) * 4)
         return clip
     }
 
@@ -90,6 +97,16 @@ private enum TailBend {
             }
         }
         return SKWarpGeometryGrid(columns: 4, rows: 2, sourcePositions: source, destinationPositions: destination)
+    }
+}
+
+private enum SunProjection {
+    // La luce resta fissa quando il personaggio cambia lato.
+    static let grids = [-1, 1].map { sign in
+        let source: [SIMD2<Float>] = [SIMD2(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)]
+        let skew = Float(sign) * 0.26
+        let end: [SIMD2<Float>] = [SIMD2(0, 0), SIMD2(1, 0), SIMD2(skew, 1), SIMD2(1 + skew, 1)]
+        return SKWarpGeometryGrid(columns: 1, rows: 1, sourcePositions: source, destinationPositions: end)
     }
 }
 
@@ -230,5 +247,14 @@ extension GameScene {
         sprite.position.y = e.radius * (ground + lift + 0.065 * pivot - 0.10 * brace)
         sprite.zRotation += (lean + e.travelLean + 0.075 * brace * e.facing - sprite.zRotation) * smoothing
         sprite.yScale = 1 - 0.045 * brace - 0.035 * pivot + 0.009 * sin(e.breathPhase) * (1 - e.strideWeight)
+        if let cast = e.castShadow {
+            if cast.texture !== frame { cast.texture = frame }
+            let height = max(0, e.art?.position.y ?? 0)
+            cast.position = CGPoint(x: (e.flying ? 7 : 1) + height * 0.18, y: -e.radius * 0.70 - height)
+            cast.xScale = sprite.xScale
+            cast.yScale = -0.22 * sprite.yScale
+            let grid = SunProjection.grids[sprite.xScale < 0 ? 0 : 1]
+            if cast.warpGeometry !== grid { cast.warpGeometry = grid }
+        }
     }
 }

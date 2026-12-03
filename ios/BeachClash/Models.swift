@@ -322,6 +322,7 @@ final class Entity {
     var lastStep = CGPoint.zero
     var stepSide: CGFloat = 1
     var shadowBaseY: CGFloat = 0
+    var castShadow: SKSpriteNode?
     var lungeDir = CGPoint.zero
     var abilityUsed = false
     var frenzy: CGFloat = 0

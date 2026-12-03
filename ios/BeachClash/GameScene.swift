@@ -680,6 +680,17 @@ final class GameScene: SKScene {
                     sprite.size = CGSize(width: size, height: size)
                     sprite.anchorPoint = CGPoint(x: 0.5, y: 0.1)
                     sprite.position.y = e.radius * (e.flying ? 0.5 : -0.70)
+                    if !c.isBuilding {
+                        let silhouette = SKSpriteNode(texture: sprite.texture)
+                        silhouette.anchorPoint = sprite.anchorPoint
+                        silhouette.size = sprite.size
+                        silhouette.color = UIColor(red: 0.18, green: 0.13, blue: 0.13, alpha: 1)
+                        silhouette.colorBlendFactor = 1
+                        silhouette.alpha = c.flying ? 0.13 : 0.22
+                        silhouette.zPosition = -1.5
+                        art.addChild(silhouette)
+                        e.castShadow = silhouette
+                    }
                     e.figureHeight = figure.height * scale
                     e.strideScale = min(1.45, max(0.75, abs(figure.measure) / 48))
                 }
