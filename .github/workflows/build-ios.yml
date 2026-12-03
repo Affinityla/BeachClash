@@ -51,6 +51,8 @@ jobs:
           xcodebuild test -project BeachClash.xcodeproj -scheme BeachClashValidation \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
             -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" sim-build/Build/Products/Debug-iphonesimulator/BeachClash.app
           xcrun simctl launch "$device" com.andrei.beachclash
           sleep 5
           xcrun simctl io "$device" screenshot home.png
